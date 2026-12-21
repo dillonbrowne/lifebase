@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { cache } from '../cache'
 import { log, observe, linkWrite } from '../observability'
 import { valueText } from '../contracts/structured'
 import { createHash } from 'node:crypto'
@@ -145,6 +146,7 @@ export async function indexBatch() {
   }
   return queue.length
 }
+const queryVector = z.array(z.number()).min(1).max(16000)
 export function find(input: z.infer<typeof search>) {
   return observe('search', () => searchRecords(input), { operation: input.semantic ? 'hybrid' : 'text' })
 }
@@ -209,10 +211,14 @@ async function searchRecords({ q, kind, semantic }: z.infer<typeof search>) {
     .limit(50)
   const profile = semantic ? await activeProfile('embedding') : null
   const vector = profile
-    ? await embed(q, profile).catch(() => {
-        log('warn', 'search.fallback')
-        return null
-      })
+    ? await cache
+        .remember('embedding', p, [identity(profile), profile.generation, q], queryVector, () =>
+          embed(q, profile),
+        )
+        .catch(() => {
+          log('warn', 'search.fallback')
+          return null
+        })
     : null
   if (vector && profile) {
     const v = JSON.stringify(vector)

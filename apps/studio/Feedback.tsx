@@ -222,6 +222,28 @@ export function SystemHealth() {
         Memory: size(data.memory),
       })}
       <small>Latency uses up to 512 recent samples from this worker.</small>
+      {data.cache && (
+        <>
+          <h3>Valkey cache</h3>
+          {rows({
+            Status: {
+              disabled: 'Disabled',
+              connected: 'Connected',
+              degraded: 'Degraded · using fallback',
+            }[data.cache.status],
+            ...(data.cache.status !== 'disabled'
+              ? {
+                  'Hits / misses': `${data.cache.hits} / ${data.cache.misses}`,
+                  'Bypassed reads': String(data.cache.bypasses),
+                  ...(data.cache.bytes !== undefined ? { 'Server memory': size(data.cache.bytes) } : {}),
+                  ...(data.cache.evicted !== undefined
+                    ? { 'Server evictions': String(data.cache.evicted) }
+                    : {}),
+                }
+              : {}),
+          })}
+        </>
+      )}
       <h3>Telemetry configuration</h3>
       {rows({
         Metrics: data.exporters.metrics,

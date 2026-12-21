@@ -31,6 +31,20 @@ curl -fsS http://127.0.0.1:4310/ready
 
 Sign in at the configured origin, claim the instance owner and save recovery codes. Keep the environment file and `secrets` volume backed up separately. Set a backup schedule and verify a restore in Settings → Backups. For the optional monitoring stack extract `observability.tar.gz` and see `OBSERVABILITY.md`.
 
+## Optional Valkey
+
+The default deployment has no cache dependency. For the bundled service, set `LIFEBASE_CACHE_PASSWORD` in `.env` to a new `openssl rand -hex 32` value. With release assets use:
+
+```sh
+docker compose -f compose.yaml -f valkey.compose.yaml up -d
+```
+
+In a source checkout the second path is `deploy/valkey.compose.yaml`. Include the same overlay on each upgrade. Alternatively, leave out the overlay and configure `LIFEBASE_CACHE_URL=rediss://username:password@host:6379/0` for an existing server. Percent-encode credentials. Use `redis://` only on a trusted private network. Allow `GETRANGE` and `SET` for `lb:v1:*` and authentication and database selection as applicable. `INFO` enables server memory and eviction reporting.
+
+Check **Settings → System health**. Lifebase bypasses unavailable caches and reconnects automatically. Only encrypted query vectors (five minutes) and model catalogs (one minute) are stored. Keys are scoped to the server worker, workspace, user, credential and relevant provider inputs. A restart, rollback or database switch starts cold. No cache backup or data migration is needed.
+
+To disable, remove the bundled container with `docker compose -f compose.yaml -f valkey.compose.yaml rm -sf valkey` if used. Clear `LIFEBASE_CACHE_URL`, omit the overlay and run `docker compose up -d` with your usual project name and other options. Existing external entries expire automatically.
+
 ## Upgrade an installation
 
 1. Read migration and breaking-change notes for every intervening release. Keep the old Compose file, project name (`docker compose ls`), image digest, database selection, `.env`, secrets, attachment storage and encryption keys. A different project name can make existing volumes look empty. Never use `down -v` for upgrades.

@@ -1,9 +1,11 @@
 import OpenAI from 'openai'
+import { cache } from '../cache'
 import { meter, observe } from '../observability'
 import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   aiProvider,
+  aiModels,
   endpoints,
   localModel,
   type Connection,
@@ -206,38 +208,46 @@ async function request<T>(run: () => Promise<T>) {
 export async function catalog(input: Connection) {
   const { p, key } = await prepare(input, true)
   if (p.provider === 'local') return p.model ? [{ id: p.model, title: p.model }] : []
-  return request(async () => {
-    const router = p.provider === 'openrouter'
-    const path = router && p.purpose === 'embedding' ? '/embeddings/models' : '/models'
-    const response: unknown = router
-      ? await fetch(p.url + path, { signal: AbortSignal.timeout(15000), redirect: 'error' }).then(
-          async (r) => {
-            if (!r.ok) throw new Problem(`OpenRouter catalog unavailable (${r.status}).`, 503)
-            return r.json()
-          },
-        )
-      : await (await client(p, key)).get(path)
-    const { data } = z
-      .object({
-        data: z.array(
-          z.object({
-            id: z.string().min(1),
-            name: z.string().optional(),
-            architecture: z.object({ output_modalities: z.array(z.string()).optional() }).nullish(),
-          }),
-        ),
-      })
-      .parse(response)
-    return data
-      .filter((m) => {
-        if (p.provider === 'openai')
-          return p.purpose === 'embedding' ? m.id.includes('embedding') : !m.id.includes('embedding')
-        const output = m.architecture?.output_modalities
-        return !router || p.purpose === 'embedding' || !output || output.includes('text')
-      })
-      .map(({ id, name }) => ({ id, title: name && name !== id ? `${name} · ${id}` : id }))
-      .sort((a, b) => a.id.localeCompare(b.id))
-  })
+  const effectiveKey = key || (p.provider === 'openrouter' ? '' : await credential(p))
+  return cache.remember(
+    'catalog',
+    principal(),
+    [p.provider, p.url, p.purpose, effectiveKey],
+    aiModels,
+    () =>
+      request(async () => {
+        const router = p.provider === 'openrouter'
+        const path = router && p.purpose === 'embedding' ? '/embeddings/models' : '/models'
+        const response: unknown = router
+          ? await fetch(p.url + path, { signal: AbortSignal.timeout(15000), redirect: 'error' }).then(
+              async (r) => {
+                if (!r.ok) throw new Problem(`OpenRouter catalog unavailable (${r.status}).`, 503)
+                return r.json()
+              },
+            )
+          : await (await client(p, effectiveKey)).get(path)
+        const { data } = z
+          .object({
+            data: z.array(
+              z.object({
+                id: z.string().min(1),
+                name: z.string().optional(),
+                architecture: z.object({ output_modalities: z.array(z.string()).optional() }).nullish(),
+              }),
+            ),
+          })
+          .parse(response)
+        return data
+          .filter((m) => {
+            if (p.provider === 'openai')
+              return p.purpose === 'embedding' ? m.id.includes('embedding') : !m.id.includes('embedding')
+            const output = m.architecture?.output_modalities
+            return !router || p.purpose === 'embedding' || !output || output.includes('text')
+          })
+          .map(({ id, name }) => ({ id, title: name && name !== id ? `${name} · ${id}` : id }))
+          .sort((a, b) => a.id.localeCompare(b.id))
+      }),
+  )
 }
 const tokens = meter.createCounter('lifebase.ai.tokens')
 export async function remoteEmbedding(p: Profile, input: string, key = '') {

@@ -41,6 +41,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres/${LIFEBASE_DATABASE:-lifebase}
+      LIFEBASE_CACHE_URL: ${LIFEBASE_CACHE_URL:-}
       LIFEBASE_BACKUP_CRON: ${LIFEBASE_BACKUP_CRON:-}
       LIFEBASE_BACKUP_KEEP: ${LIFEBASE_BACKUP_KEEP:-7}
       LIFEBASE_BACKUP_PROVIDER: ${LIFEBASE_BACKUP_PROVIDER:-}

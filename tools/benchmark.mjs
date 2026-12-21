@@ -49,6 +49,34 @@ try {
   await run('Warm hybrid', async () =>
     assert((await find({ q: 'airfare', semantic: true })).length >= 20),
   )
+  if (process.env.TEST_CACHE_BENCHMARK === 'true') {
+    const { cache } = await import('../packages/cache/index.ts')
+    const { withValkey, until } = await import('../tests/valkey.mjs')
+    const unique = async (id) => find({ q: `airfare ${id}`, semantic: true })
+    const repeat = async () => assert((await find({ q: 'airfare', semantic: true })).length >= 20)
+    await run('Disabled · unique', unique)
+    await withValkey(async ({ endpoint, pause, resume }) => {
+      cache.start(endpoint)
+      try {
+        await until(async () => (await cache.health()).status === 'connected')
+        await run('Cold · unique', unique)
+        await repeat()
+        await run('Valkey · repeated', repeat)
+        const stats = await cache.health()
+        console.log('Valkey benchmark', stats)
+        assert(stats.hits >= 55 && stats.misses >= 55)
+        pause()
+        try {
+          await until(async () => (await cache.health()).status === 'degraded')
+          await run('Unavailable · repeated', repeat)
+        } finally {
+          resume()
+        }
+      } finally {
+        cache.close()
+      }
+    })
+  }
   await disposeModel()
 } finally {
   await db.$client.end()

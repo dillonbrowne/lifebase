@@ -1,0 +1,31 @@
+services:
+  lifebase:
+    environment:
+      LIFEBASE_CACHE_URL: redis://:${LIFEBASE_CACHE_PASSWORD:?Set a separate hex cache password}@valkey:6379
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    user: valkey
+    environment:
+      VALKEYCLI_AUTH: ${LIFEBASE_CACHE_PASSWORD:?Set a separate hex cache password}
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        case "$$VALKEYCLI_AUTH" in *[!a-fA-F0-9]*) echo 'Use a hex cache password'; exit 1;; esac
+        exec valkey-server - <<EOF
+        requirepass $$VALKEYCLI_AUTH
+        save ""
+        appendonly no
+        maxmemory 128mb
+        maxmemory-policy allkeys-lru
+        EOF
+    read_only: true
+    tmpfs: [/data]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 2s
+      retries: 3
+    restart: unless-stopped

@@ -144,6 +144,7 @@ try {
       'lifebase.backup.publish.operations',
       'lifebase.backup.verify.operations',
       'lifebase.sync.auth_failures',
+      'lifebase.cache.operations',
       'GET /health',
       '1234567890abcdef1234567890abcdef',
       'failure',

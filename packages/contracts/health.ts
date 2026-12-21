@@ -26,6 +26,16 @@ export const health = z.object({
   searchP95: n,
   exporters: z.object({ logs: exporter, metrics: exporter, traces: exporter }),
   telemetryErrors: n,
+  cache: z
+    .object({
+      status: z.enum(['disabled', 'connected', 'degraded']),
+      hits: n,
+      misses: n,
+      bypasses: n,
+      bytes: n.optional(),
+      evicted: n.optional(),
+    })
+    .optional(),
   grafana: z.string().optional(),
   backup: z.object({
     scheduled: z.boolean(),

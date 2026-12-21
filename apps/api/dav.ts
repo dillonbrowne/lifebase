@@ -4,7 +4,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { app } from './http'
-import { connected, loginThrottle } from './sync'
+import { basic, connected, loginThrottle } from './sync'
 import { origin } from './identity'
 import { db, rootDB } from '../../packages/db'
 import { Problem, save } from '../../packages/core/service'
@@ -290,14 +290,6 @@ async function cursor(id: string, items: Resource[]) {
     sql`delete from sync_cursors where connection=${id} and token in (select token from sync_cursors where connection=${id} order by created desc offset 32)`,
   )
   return token
-}
-function basic(header: string | undefined) {
-  const credentials = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(header ?? '')?.[1]
-  const [user, token, extra] = Buffer.from(credentials ?? '', 'base64')
-    .toString()
-    .split(':')
-  if (extra !== undefined || !user || !token) throw new Problem('Use an app password', 401)
-  return { user, token }
 }
 for (const service of ['caldav', 'carddav'])
   app.all('/.well-known/' + service, (c) => c.redirect(root, 307))

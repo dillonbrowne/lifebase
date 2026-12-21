@@ -68,7 +68,7 @@ export function photoShape(d: Definition): MediaShape {
   if (d.module?.id === 'contacts' || d.slug === 'people') return 'avatar'
   return d.module?.id === 'kitchen' ? 'landscape' : 'product'
 }
-function fileUrl(value: Value | undefined) {
+export function fileUrl(value: Value | undefined) {
   return typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value) ? value : undefined
 }
 export function assign(data: Data, f: Field, value: Value) {
@@ -267,9 +267,10 @@ export function FieldValue({
   const spec = fieldTypes[f.type]
   if (spec.editor === 'group' && isGroup(value))
     return <Rows label={f.label} type={spec.type} value={value} />
-  if (f.type === 'photo' && typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value))
-    return download ? (
-      <img alt={f.label} src={value} className={`photoValue ${shape}`} />
+  const url = fileUrl(value)
+  if (f.type === 'photo' && value)
+    return download && url ? (
+      <img alt={f.label} src={url} className="photoValue" data-shape={shape} />
     ) : (
       <span>Photo</span>
     )
@@ -290,8 +291,8 @@ export function FieldValue({
       </div>
     )
   }
-  if (f.type === 'file' && typeof value === 'string' && value.startsWith('/api/v1/files/'))
-    return download ? <TextLink href={value}>Download</TextLink> : <span>Attachment</span>
+  if (f.type === 'file' && value)
+    return download && url ? <TextLink href={url}>Download</TextLink> : <span>Attachment</span>
   if (f.type === 'rating' && typeof value === 'number') return <Rating label={f.label} value={value} />
   if (['duration', 'percentage', 'progress', 'date'].includes(f.type))
     return <span>{displayValue(f, value)}</span>

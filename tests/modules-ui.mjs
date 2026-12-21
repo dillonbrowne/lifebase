@@ -279,11 +279,32 @@ try {
   await button('Replace').waitFor()
   await button('Remove').click()
   assert.equal(await page.locator('.mediaPicker img').count(), 0)
+  await label('Upload Photo').setInputFiles({
+    name: 'invalid.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('test'),
+  })
+  await page.getByText('Choose a JPEG, PNG or WebP image.').waitFor()
+  const gate = Promise.withResolvers()
+  await page.route(
+    '**/api/v1/files',
+    async (route) => {
+      await gate.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
   await label('Upload Photo').setInputFiles(photo)
+  await button('Uploading…').waitFor()
+  assert(await button('Create recipe').isDisabled())
   await label('Servings').fill('4')
+  gate.resolve()
   await button('Replace').waitFor()
+  const initialPhoto = await page.locator('.mediaPicker img').getAttribute('src')
   await label('Upload Photo').setInputFiles({ ...photo, name: 'replacement.png' })
   await button('Replace').waitFor()
+  assert.notEqual(await page.locator('.mediaPicker img').getAttribute('src'), initialPhoto)
+  await inspect('recipe-photo')
   await button('Add ingredient to Ingredients').click()
   await label('Ingredient').fill('Flour')
   await label('Quantity').fill('1 1/2')

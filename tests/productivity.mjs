@@ -265,6 +265,45 @@ await isolated(
       const page = await context.newPage()
       page.setDefaultTimeout(9000)
       const button = (name) => page.getByRole('button', { name, exact: true })
+      const workspace = await api('workspace')
+      const definitions = workspace.objects.filter((x) => x.enabled)
+      assert.equal(definitions.length, 33)
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: width < 600 ? 720 : 900 })
+        for (const d of definitions) {
+          await page.goto('/#/object/' + d.slug)
+          const collection = page.locator('.collection')
+          await collection.getByRole('heading', { name: d.label, exact: true }).first().waitFor()
+          const add = collection
+            .getByRole('button', { name: 'New ' + d.singular.toLowerCase(), exact: true })
+            .first()
+          await add.click()
+          const form = page.locator('.recordForm')
+          await form.waitFor()
+          const overflow = await form.evaluate((el) =>
+            [el, el.closest('[role="dialog"]'), ...el.querySelectorAll('.property,.formFooter')]
+              .filter((x) => x && x.scrollWidth > x.clientWidth + 2)
+              .map((x) => x.className + ': ' + (x.scrollWidth - x.clientWidth)),
+          )
+          assert.deepEqual(overflow, [], `${d.slug} at ${width}: ${overflow.join(', ')}`)
+          await page.keyboard.press('Escape')
+          await form.waitFor({ state: 'hidden' })
+          const r = workspace.records.find((x) => x.kind === d.slug && !x.trashed)
+          if (r) {
+            await page.goto('/#/page/' + r.id)
+            const title = page.locator('article.page > h1:not(.sr-only),textarea.pageTitle')
+            await title.waitFor()
+            assert(
+              await title.evaluate(
+                (el) => el.scrollHeight <= el.clientHeight + 2 && el.scrollWidth <= el.clientWidth + 2,
+              ),
+              `clipped ${d.slug} at ${width}`,
+            )
+          }
+        }
+        console.log('Checked every built-in collection, creation form and populated title at', width)
+      }
+      await page.setViewportSize({ width: 1280, height: 720 })
       const inspect = async (name) => {
         const { violations } = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

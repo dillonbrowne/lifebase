@@ -1974,6 +1974,16 @@ textarea.source {
     transition: none !important;
   }
 }
+.exchangeGrant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 10px;
+}
+.exchangeGrant small {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .recordMeta {
   display: flex;
   flex-wrap: wrap;
@@ -2005,7 +2015,7 @@ textarea.source {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.gallery img {
+.gallery img:not([data-shape='avatar']) {
   aspect-ratio: 16/9;
   height: auto;
 }
@@ -2052,6 +2062,10 @@ textarea.source {
   align-content: end;
   min-width: 0;
 }
+.recipeFields .brief > span:first-child {
+  align-self: end;
+  line-height: 1.35;
+}
 .formFooter {
   position: sticky;
   bottom: -1px;
@@ -2062,6 +2076,7 @@ textarea.source {
 }
 .modal:has(.recordForm) {
   width: min(620px, 93vw);
+  padding-bottom: 0;
   scroll-padding-bottom: 78px;
 }
 .recordForm .property:has(.mediaPicker) {

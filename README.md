@@ -99,7 +99,7 @@ The original instance owner can open **Settings → System health** for backup f
 
 ### Personal modules and device sync
 
-See [Direct iPhone sync and mobile access](docs/apple-sync.md) for passwordless setup, task and personal reminder lists, one-time pairing, the optional IMAP preview, Shortcuts, Home Screen installation and push delivery.
+See [Direct iPhone sync and mobile access](docs/apple-sync.md) for the single-account Exchange preview, separate service passwords, one-time QR pairing, the optional IMAP preview, Shortcuts, Home Screen installation and push delivery.
 
 Install modules under **Settings → Modules**. Administrators can attach Contacts to People, Calendar to Meetings and Trips to an existing travel collection. Map compatible properties in the preview. Updates are additive and version checked. **Customize object** controls the ordered set of enabled layouts and the default separately for each object. Hiding a layout preserves saved views for later. Definitions predating layout selection keep all eight layouts.
 

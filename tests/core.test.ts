@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { excerpt, rowText, summary } from '../apps/studio/records/summary'
 import { appleProfile } from '../apps/studio/device-profile'
+import { decode, encode, node as n, tag as t, InvalidMessage } from '../packages/core/exchange/wbxml'
+import { changes, render } from '../packages/core/exchange/records'
 import { reconcile } from '../apps/studio/offline-vault'
 import { connectionInput, pushCommand, suggestedTasks } from '../packages/contracts/sync'
 import ICAL from 'ical.js'
@@ -32,7 +34,7 @@ it('previews prose without Markdown, attachment paths, embed commands or broken 
     excerpt(
       '## **Roadmap**\n\n- [ ] Visit [[Japan trip]]\n- [Read](https://example.org)\n\n![Photo](/api/v1/files/key)\n{{view:tasks}}',
     ),
-  ).toBe('Roadmap Visit Japan trip Read')
+  ).toBe('Roadmap · Visit Japan trip Read')
   expect(excerpt('hello **world** 👋', 13)).toBe('hello world 👋')
   expect(excerpt('hello **world** 👋', 12)).toBe('hello world…')
   expect(rowText('ingredients', { quantity: '1 1/2', unit: 'cups', ingredient: 'flour' })).toBe(
@@ -85,10 +87,79 @@ it('creates HTTPS account profiles without copying reusable credentials', () => 
   expect(xml).toContain('Phone &amp; &lt;tablet&gt;')
   expect(xml).toContain(connection.id)
   expect(xml).not.toMatch(/password|never-copy-this/i)
+  const services = [{ service: 'Tasks' as const, kind: 'tasks', write: true, trash: false }]
+  const eas = appleProfile('https://example.org', phone, [
+    { ...connection, protocol: 'exchange', services },
+  ])
+  expect(eas).toContain('com.apple.eas.account')
+  expect(eas).toContain(connection.id + '@example.org')
+  expect(eas).toContain('<key>EnableReminders</key><true/>')
+  expect(eas).toContain('<key>EnableMail</key><false/>')
+  expect(eas).toContain('<key>EnableNotes</key><false/>')
+  expect(eas).not.toMatch(/password|never-copy-this/i)
+  const input = { label: 'Phone', protocol: 'exchange', kind: 'tasks', services }
+  expect(connectionInput.safeParse(input).success).toBe(true)
+  for (const overrides of [
+    { services: [] },
+    { services: [...services, ...services] },
+    { protocol: 'caldav' },
+    { write: true },
+    { folder: 'Secret' },
+    { services: [{ ...services[0], write: false, trash: true }] },
+  ])
+    expect(connectionInput.safeParse({ ...input, ...overrides }).success).toBe(false)
   expect(() => appleProfile('http://example.org', phone, [connection])).toThrow()
   expect(() =>
     appleProfile('https://example.org', phone, [{ ...connection, protocol: 'subscription' }]),
   ).toThrow()
+})
+it('encodes an independent FolderSync fixture and rejects malformed WBXML', () => {
+  const fixture = Buffer.from('03016a00000756520330000101', 'hex')
+  const root = n(t.FolderSync, [n(t.FolderKey, 0)])
+  expect(encode(root)).toEqual(fixture)
+  expect(decode(fixture)).toEqual(root)
+  for (const invalid of [
+    fixture.subarray(0, -1),
+    fixture.subarray(0, -3),
+    Buffer.concat([fixture, fixture]),
+    Buffer.from('03016a0045c3ff', 'hex'),
+    Buffer.from('03016a004503fe0001', 'hex'),
+  ])
+    expect(() => decode(invalid)).toThrow(InvalidMessage)
+})
+it('round trips calendar instants across DST without losing custom fields or rich content', () => {
+  const d = object('Meetings', 'Meeting', 'Calendar', '#336688', [
+    property('Date', 'date'),
+    property('Start', 'time'),
+    property('End date', 'date'),
+    property('End', 'time'),
+    property('Time zone', 'timezone'),
+  ])
+  const folder = { d, kind: d.slug, service: 'Calendar' as const, write: true, trash: false }
+  const r = record.parse({
+    id: crypto.randomUUID(),
+    kind: d.slug,
+    title: 'Morning',
+    body: 'Protected',
+    doc: { type: 'doc' },
+    version: 2,
+    created: '2026-02-01',
+    updated: '2026-02-01',
+    data: {
+      date: '2026-03-08',
+      start: '01:30',
+      end: '03:30',
+      time_zone: 'America/New_York',
+      custom: 'Keep',
+    },
+  })
+  const app = render(folder, r)
+  expect(app.children.find((x) => x.id === t.Start)?.value).toBe('20260308T063000Z')
+  expect(app.children.find((x) => x.id === t.End)?.value).toBe('20260308T073000Z')
+  expect(changes(folder, app, r).data).toMatchObject(r.data)
+  expect(() =>
+    changes(folder, n(t.ApplicationData, [n(t.Body, [n(t.BodyType, 1), n(t.Data, 'Replacement')])]), r),
+  ).toThrow(InvalidMessage)
 })
 it('validates push services without throwing on malformed endpoints', () => {
   const accepts = (endpoint: string) =>

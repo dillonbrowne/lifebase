@@ -199,6 +199,7 @@ grant update(digest,suspended,write,label,used,last_success,failure) on sync_con
 grant select,insert,update,delete on sync_devices,sync_policy to lifebase_runtime;
 grant select,insert on sync_messages to lifebase_runtime;
 grant select,insert,update(next_uid) on sync_mailboxes to lifebase_runtime;
+grant select,insert,update on exchange_state to lifebase_runtime;
 grant update(pairing,pair_until) on sync_connections to lifebase_runtime;
 grant select,insert,update,delete on push_targets,push_sent to lifebase_runtime;
 grant select,insert,update,delete on sync_resources to lifebase_runtime;

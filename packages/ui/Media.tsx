@@ -116,7 +116,8 @@ export function MediaPicker({
   }
   return (
     <div
-      className={`mediaPicker ${shape}${inline ? ' compactMedia' : ''}`}
+      className={`mediaPicker${inline ? ' compactMedia' : ''}`}
+      data-shape={shape}
       aria-busy={busy}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {

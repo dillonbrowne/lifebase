@@ -20,6 +20,7 @@ import './workflows'
 import './backups'
 import './health'
 import './dav'
+import './exchange'
 import './productivity'
 import { claimed } from './identity'
 

@@ -27,13 +27,13 @@
   gap: 9px;
   min-width: 0;
 }
-.mediaPicker:not(.file, .compactMedia) {
+.mediaPicker:not([data-shape='file'], .compactMedia) {
   background: var(--soft);
   border: 1px dashed var(--border-strong);
   padding: 14px;
   border-radius: 10px;
 }
-.mediaPicker.file {
+.mediaPicker[data-shape='file'] {
   align-items: flex-start;
 }
 .mediaPicker img,
@@ -43,20 +43,20 @@
   border-radius: 8px;
   max-height: 245px;
 }
-.mediaPicker.landscape img,
-.photoValue.landscape {
+.mediaPicker[data-shape='landscape'] img,
+.photoValue[data-shape='landscape'] {
   aspect-ratio: 16/9;
   object-fit: cover;
 }
-.mediaPicker.avatar img,
-.photoValue.avatar {
+.mediaPicker[data-shape='avatar'] img,
+.photoValue[data-shape='avatar'] {
   width: 90px;
   height: 90px;
   border-radius: 50%;
   object-fit: cover;
 }
-.mediaPicker.compactMedia img,
-td .photoValue {
+.mediaPicker.compactMedia[data-shape] img,
+td .photoValue[data-shape] {
   width: 48px;
   height: 48px;
 }

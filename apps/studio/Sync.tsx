@@ -15,12 +15,14 @@ import {
 } from '../../packages/ui'
 import {
   isMail,
+  exchangeAddress,
   suggestedTasks,
   type SyncProtocol,
   type TaskFields,
 } from '../../packages/contracts/sync'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import { appleProfile, serviceNames } from './device-profile'
+import { ExchangeSetup, serviceLabel } from './Exchange'
 import { api, run, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
 import { toast } from 'sonner'
@@ -179,10 +181,10 @@ function TaskMapping({
     </Disclosure>
   )
 }
-function profile(device: string, rows: Connection[]) {
+function profile(server: string, device: string, rows: Connection[]) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([appleProfile(location.origin, device, rows)], {
+    new Blob([appleProfile(server, device, rows)], {
       type: 'application/x-apple-aspen-config',
     }),
   )
@@ -206,6 +208,7 @@ export function Sync() {
       (d.module?.id === 'contacts' && d.module.source === 'people' && can.download(d.slug)),
   )
   const groups = useQuery({ queryKey: ['devices', api.namespace], queryFn: () => api.devices() })
+  const server = groups.data?.server ?? location.origin
   const [device, setDevice] = useState('')
   const [folder, setFolder] = useState('')
   const [trash, setTrash] = useState(false)
@@ -312,7 +315,12 @@ export function Sync() {
           {serviceNames[x.protocol]} · {x.label}
         </strong>
         <small>
-          {x.kind}
+          {x.services
+            ?.map(
+              (grant) =>
+                `${serviceLabel(grant.service)} (${!x.write || !grant.write ? 'read only' : grant.trash ? 'edit & trash' : 'edit'})`,
+            )
+            .join(', ') ?? x.kind}
           {x.folder ? ' / ' + x.folder : ''} ·{' '}
           {x.suspended
             ? 'Suspended'
@@ -389,28 +397,29 @@ export function Sync() {
   }
   const sharing = current?.protocol === 'subscription'
   const editable = current && !sharing && can.deviceWrite(current.d.slug)
-  async function issue() {
-    if (!current) return
+  async function issue(input: Parameters<typeof api.issueConnection>[0]) {
     wait(true)
     try {
-      reveal(
-        await api.issueConnection({
-          protocol: current.protocol,
-          kind: current.d.slug,
-          label,
-          ...(device && !sharing ? { device } : {}),
-          ...(fields ? { mapping: fields } : {}),
-          ...(folder && (task || personal || mail) ? { folder } : {}),
-          trash,
-          write: !!editable && (write || capture),
-          ...(expires ? { expires: new Date(expires).toISOString() } : {}),
-        }),
-      )
+      reveal(await api.issueConnection(input))
       setLabel('')
       await refresh()
     } finally {
       wait(false)
     }
+  }
+  async function standalone() {
+    if (!current) return
+    await issue({
+      protocol: current.protocol,
+      kind: current.d.slug,
+      label,
+      ...(device && !sharing ? { device } : {}),
+      ...(fields ? { mapping: fields } : {}),
+      ...(folder && (task || personal || mail) ? { folder } : {}),
+      trash,
+      write: !!editable && (write || capture),
+      ...(expires ? { expires: new Date(expires).toISOString() } : {}),
+    })
   }
   async function download(kind: string) {
     const { format, text } = await api.exportCollection(kind)
@@ -425,9 +434,7 @@ export function Sync() {
   return (
     <div className="stack">
       <h3>App passwords</h3>
-      <p>
-        Connect a device without sharing your account sign-in. Use a separate password for each service.
-      </p>
+      <p>Use one iPhone account or create a separate app password for each service.</p>
       {pairing ? (
         <div className="panel stack">
           <strong>Pair with this workspace?</strong>
@@ -448,19 +455,46 @@ export function Sync() {
           <small>Save these details now. They’re shown only once.</small>
           <label>
             {issued.password ? 'Server' : 'Subscription URL'}
-            <Input readOnly value={issued.url} onFocus={(e) => e.target.select()} />
+            <Input
+              readOnly
+              value={issued.protocol === 'exchange' ? new URL(issued.url).hostname : issued.url}
+              onFocus={(e) => e.target.select()}
+            />
           </label>
           {issued.password ? (
             <>
               <label>
-                Username
-                <Input readOnly value={issued.id} onFocus={(e) => e.target.select()} />
+                {issued.protocol === 'exchange' ? 'Email and username' : 'Username'}
+                <Input
+                  readOnly
+                  value={
+                    issued.protocol === 'exchange' ? exchangeAddress(issued.id, issued.url) : issued.id
+                  }
+                  onFocus={(e) => e.target.select()}
+                />
               </label>
               <label>
                 App password
                 <Input readOnly value={issued.password} onFocus={(e) => e.target.select()} />
               </label>
-              {isMail(issued.protocol) ? (
+              {issued.protocol === 'exchange' ? (
+                <>
+                  <small>
+                    On iPhone, open Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft
+                    Exchange. Enter the email above to discover Lifebase. For manual setup use the same
+                    username, leave Domain blank and enable SSL.
+                  </small>
+                  <small>
+                    Turn on {issued.services?.map((s) => serviceLabel(s.service)).join(', ')}. Leave Mail
+                    off.
+                  </small>
+                  {server.startsWith('https:') && !new URL(server).port && (
+                    <Button variant="outline" onClick={() => profile(server, issued.id, [issued])}>
+                      Download password-free Apple profile
+                    </Button>
+                  )}
+                </>
+              ) : isMail(issued.protocol) ? (
                 <small>
                   Use the incoming IMAP host and port above with SSL. Enable Notes only. Lifebase does
                   not send mail.
@@ -487,6 +521,7 @@ export function Sync() {
                 Copy app password
               </Button>
               {location.protocol === 'https:' &&
+                server === location.origin &&
                 (qr ? (
                   <>
                     <img width="210" alt="Single-use device pairing code" src={qr} />
@@ -531,6 +566,7 @@ export function Sync() {
                 setService(v)
               }}
             >
+              <Option value="exchange">One iPhone account · Exchange preview</Option>
               <Option value="dav">Calendars & contacts</Option>
               <Option value="reminders">Reminders · Tasks</Option>
               <Option value="personal">Personal record reminders</Option>
@@ -538,12 +574,14 @@ export function Sync() {
               {groups.data?.notes && <Option value="capture">Notes · capture only</Option>}
             </Select>
           </label>
-          {current ? (
+          {service === 'exchange' ? (
+            <ExchangeSetup server={server} objects={objects} busy={busy} issue={issue} />
+          ) : current ? (
             <Form
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault()
-                run(issue())
+                run(standalone())
               }}
             >
               <label>
@@ -691,11 +729,14 @@ export function Sync() {
               </Form>
               {connections(rows)}
               <div className="row wrap">
-                {location.protocol === 'https:' && !!active.length && !suspended && (
-                  <Button variant="outline" onClick={() => profile(id, active)}>
-                    Apple profile without passwords
-                  </Button>
-                )}
+                {server.startsWith('https:') &&
+                  !!active.length &&
+                  !suspended &&
+                  !(new URL(server).port && active.some((x) => x.protocol === 'exchange')) && (
+                    <Button variant="outline" onClick={() => profile(server, id, active)}>
+                      Apple profile without passwords
+                    </Button>
+                  )}
                 <Button
                   variant="outline"
                   onClick={() => run(change({ action: 'pauseDevice', id, suspended: !suspended }))}

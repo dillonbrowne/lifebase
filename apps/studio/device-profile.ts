@@ -1,4 +1,4 @@
-import type { SyncProtocol } from '../../packages/contracts/sync'
+import { exchangeAddress, type ExchangeService, type SyncProtocol } from '../../packages/contracts/sync'
 
 export const serviceNames: Record<SyncProtocol, string> = {
   caldav: 'Calendar',
@@ -8,6 +8,7 @@ export const serviceNames: Record<SyncProtocol, string> = {
   subscription: 'Subscription link',
   notes: 'Notes',
   capture: 'Notes · capture only',
+  exchange: 'iPhone · Exchange',
 }
 const xml = (s: string) =>
   s
@@ -32,11 +33,40 @@ function dict(values: Record<string, string | boolean | number>) {
 export function appleProfile(
   server: string,
   device: string,
-  connections: readonly { id: string; protocol: SyncProtocol; label: string }[],
+  connections: readonly {
+    id: string
+    protocol: SyncProtocol
+    label: string
+    services?: ExchangeService[] | null | undefined
+  }[],
 ) {
   const url = new URL(server)
   if (url.protocol !== 'https:') throw Error('Set up HTTPS before downloading a profile.')
-  const payloads = connections.map(({ id, protocol, label }) => {
+  const payloads = connections.map(({ id, protocol, label, services }) => {
+    if (protocol === 'exchange') {
+      if (!services?.length || url.port)
+        throw Error('Exchange profiles need a service and HTTPS on port 443.')
+      const has = (name: ExchangeService['service']) => services.some((x) => x.service === name)
+      const address = exchangeAddress(id, server)
+      return `<dict>${dict({
+        PayloadType: 'com.apple.eas.account',
+        PayloadVersion: 1,
+        PayloadIdentifier: `org.lifebase.sync.${id}`,
+        PayloadUUID: crypto.randomUUID(),
+        PayloadDisplayName: `Lifebase · ${label}`,
+        Host: url.hostname,
+        UserName: address,
+        EmailAddress: address,
+        SSL: true,
+        OAuth: false,
+        EnableMail: false,
+        EnableMailUserOverridable: false,
+        EnableCalendars: has('Calendar'),
+        EnableContacts: has('Contacts'),
+        EnableNotes: has('Notes'),
+        EnableReminders: has('Tasks'),
+      })}</dict>`
+    }
     if (protocol === 'subscription' || protocol === 'notes' || protocol === 'capture')
       throw Error('Choose a DAV account.')
     const type = protocol === 'carddav' ? 'CardDAV' : 'CalDAV'

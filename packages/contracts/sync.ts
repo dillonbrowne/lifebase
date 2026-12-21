@@ -9,7 +9,35 @@ export const syncProtocol = z.enum([
   'personal',
   'notes',
   'capture',
+  'exchange',
 ])
+export const exchangeService = z.strictObject({
+  service: z.enum(['Calendar', 'Contacts', 'Tasks', 'Notes']),
+  kind: key,
+  write: z.boolean(),
+  trash: z.boolean(),
+})
+export type ExchangeService = z.infer<typeof exchangeService>
+export function exchangeKind(d: Definition): ExchangeService['service'] | undefined {
+  if (d.module?.id === 'calendar' && d.module.source === 'meetings') return 'Calendar'
+  if (d.module?.id === 'contacts' && d.module.source === 'people') return 'Contacts'
+  if (d.module?.id === 'finance') return
+  if (d.slug === 'tasks' && suggestedTasks(d)?.status === 'status') return 'Tasks'
+  if (d.slug === 'notes') return 'Notes'
+  return undefined
+}
+const services = z
+  .array(exchangeService)
+  .min(1)
+  .max(4)
+  .refine(
+    (rows) =>
+      new Set(rows.map((x) => x.service)).size === rows.length &&
+      new Set(rows.map((x) => x.kind)).size === rows.length &&
+      rows.every((x) => !x.trash || x.write),
+    'Choose distinct services and collections',
+  )
+export const exchangeAddress = (id: string, server: string) => `${id}@${new URL(server).hostname}`
 export const isMail = (protocol: SyncProtocol) => protocol === 'notes' || protocol === 'capture'
 export const taskFields = z
   .strictObject({
@@ -51,6 +79,7 @@ export const connectionInput = z
     label: name,
     kind: key,
     protocol: syncProtocol,
+    services: services.optional(),
     device: id.optional(),
     mapping: taskFields.optional(),
     folder: folderPath.optional(),
@@ -60,11 +89,23 @@ export const connectionInput = z
   })
   .refine((x) => x.protocol !== 'subscription' || !x.write, 'Subscriptions are read-only')
   .refine((x) => x.protocol !== 'capture' || (x.write && !x.trash), 'Capture only creates notes')
+  .refine(
+    (x) =>
+      x.protocol === 'exchange'
+        ? x.services?.[0]?.kind === x.kind &&
+          !x.mapping &&
+          x.folder === undefined &&
+          !x.trash &&
+          !x.write
+        : !x.services,
+    'Invalid Exchange service selection',
+  )
 export const connectionInfo = z.object({
   id,
   label: name,
   kind: key,
   protocol: syncProtocol,
+  services: services.nullish(),
   write: z.boolean(),
   expires: z.string().nullable(),
   used: z.string().nullable(),
@@ -78,6 +119,7 @@ export const connectionInfo = z.object({
 })
 export const issuedConnection = connectionInfo.extend({ url: z.url(), password: z.string().optional() })
 export const devices = z.object({
+  server: z.url().optional(),
   enabled: z.boolean(),
   notes: z.boolean(),
   pushKey: z.string().nullable(),

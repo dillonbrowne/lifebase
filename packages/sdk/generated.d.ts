@@ -1495,7 +1495,7 @@ export interface paths {
         get: operations["syncConnections"];
         put?: never;
         /**
-         * Issue a single-collection app password or subscription link
+         * Issue a scoped app password or subscription link
          * @description Minimum access: owner.
          */
         post: operations["issueConnection"];
@@ -14864,6 +14864,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** Format: uri */
+                        server?: string;
                         enabled: boolean;
                         notes: boolean;
                         pushKey: string | null;
@@ -15033,7 +15035,14 @@ export interface operations {
                             label: string;
                             kind: string;
                             /** @enum {string} */
-                            protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
+                            protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture" | "exchange";
+                            services?: {
+                                /** @enum {string} */
+                                service: "Calendar" | "Contacts" | "Tasks" | "Notes";
+                                kind: string;
+                                write: boolean;
+                                trash: boolean;
+                            }[] | null;
                             write: boolean;
                             expires: string | null;
                             used: string | null;
@@ -15292,7 +15301,14 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture" | "exchange";
+                        services?: {
+                            /** @enum {string} */
+                            service: "Calendar" | "Contacts" | "Tasks" | "Notes";
+                            kind: string;
+                            write: boolean;
+                            trash: boolean;
+                        }[] | null;
                         write: boolean;
                         expires: string | null;
                         used: string | null;
@@ -15414,7 +15430,14 @@ export interface operations {
                     label: string;
                     kind: string;
                     /** @enum {string} */
-                    protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
+                    protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture" | "exchange";
+                    services?: {
+                        /** @enum {string} */
+                        service: "Calendar" | "Contacts" | "Tasks" | "Notes";
+                        kind: string;
+                        write: boolean;
+                        trash: boolean;
+                    }[];
                     /** Format: uuid */
                     device?: string;
                     mapping?: {
@@ -15451,7 +15474,14 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture" | "exchange";
+                        services?: {
+                            /** @enum {string} */
+                            service: "Calendar" | "Contacts" | "Tasks" | "Notes";
+                            kind: string;
+                            write: boolean;
+                            trash: boolean;
+                        }[] | null;
                         write: boolean;
                         expires: string | null;
                         used: string | null;

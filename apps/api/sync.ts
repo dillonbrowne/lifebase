@@ -33,18 +33,29 @@ import {
   collectionExport,
   exchangeFile,
   type SyncProtocol,
+  type ExchangeService,
+  exchangeAddress,
+  exchangeKind,
 } from '../../packages/contracts/sync'
 import { exportData } from '../../packages/core/dav'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import type { SyncDefinition } from '../../packages/core/tasks-dav'
 import { vapid } from '../../packages/jobs/push'
 
-const list = sql`id,label,protocol,kind,write,expires::text,used::text,device,suspended,last_success::text as "lastSuccess",failure,mapping,folder,trash`
+const list = sql`id,label,protocol,kind,write,expires::text,used::text,device,suspended,last_success::text as "lastSuccess",failure,mapping,folder,trash,services`
 const path = base + '/sync'
 const notesEnabled = !!process.env['LIFEBASE_IMAP_PORT']
 const unavailable = () => new Problem('Connection unavailable', 401)
+export function basic(header: string | undefined) {
+  const credentials = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(header ?? '')?.[1]
+  const [user, token, extra] = Buffer.from(credentials ?? '', 'base64')
+    .toString()
+    .split(':')
+  if (extra !== undefined || !user || !token) throw unavailable()
+  return { user, token }
+}
 const rejected = meter.createCounter('lifebase.sync.auth_failures')
-export function loginThrottle(protocol: 'dav' | 'imap') {
+export function loginThrottle(protocol: 'dav' | 'imap' | 'exchange') {
   const failures = new Map<string, { start: number; count: number }>()
   return {
     async blocked(peer: string) {
@@ -82,6 +93,8 @@ function fresh(at?: number) {
 }
 function issued(row: unknown, token: string) {
   const result = connectionInfo.parse(row)
+  if (result.protocol === 'exchange')
+    return { ...result, url: origin + '/Microsoft-Server-ActiveSync', password: token }
   if (isMail(result.protocol))
     return {
       ...result,
@@ -102,6 +115,7 @@ app.openapi(
     c.json(
       devices.parse({
         enabled: await enabled(),
+        server: origin,
         notes: notesEnabled,
         pushKey: vapid?.publicKey ?? null,
         devices: await db.execute(sql`select id,label,suspended from sync_devices order by label,id`),
@@ -153,7 +167,7 @@ app.openapi(
       if (!row) throw new Problem('Pairing unavailable or expired', 404)
       if (input.action === 'pair') return c.json({ ...success, pairing: token }, 200)
       const item = connectionInfo.parse(row)
-      await collection(item.kind, item.protocol, item.mapping, item.folder)
+      await validateConnection(item)
       return c.json({ ...success, issued: issued(row, token) }, 200)
     }
     if (input.action === 'policy') {
@@ -194,7 +208,7 @@ app.openapi(
         )
       if (input.action === 'rotate') {
         const item = connectionInfo.parse(row)
-        await collection(item.kind, item.protocol, item.mapping, item.folder)
+        await validateConnection(item)
         return c.json({ ...success, issued: issued(row, token) }, 200)
       }
     }
@@ -205,6 +219,28 @@ export function protocol(d: Definition) {
   if (d.module?.id === 'contacts' && d.module.source === 'people') return 'carddav'
   if (d.module?.id === 'calendar' && d.module.source === 'meetings') return 'caldav'
   return undefined
+}
+export async function exchangeCollections(services: ExchangeService[]) {
+  const objects = await definitions()
+  return services.map((grant) => {
+    const d = objects.find((x) => x.slug === grant.kind)
+    if (!d?.enabled || exchangeKind(d) !== grant.service)
+      throw new Problem('Incompatible Exchange collection', 409)
+    if (
+      !globalPermission('records.export') ||
+      !canReadAllFields(d.slug) ||
+      !permits('schema.read', d.slug)
+    )
+      throw new Problem('Full collection read and export permissions required', 403)
+    return { ...grant, d }
+  })
+}
+async function validateConnection(item: z.infer<typeof connectionInfo>) {
+  if (item.protocol !== 'exchange')
+    return collection(item.kind, item.protocol, item.mapping, item.folder)
+  const first = (await exchangeCollections(item.services ?? []))[0]
+  if (!first) throw unavailable()
+  return first.d
 }
 async function collection(
   kind: string,
@@ -292,24 +328,20 @@ app.openapi(
     ),
 )
 app.openapi(
-  route(
-    'issueConnection',
-    'Sync',
-    'Issue a single-collection app password or subscription link',
-    'owner',
-    {
-      method: 'post',
-      path,
-      request: body(connectionInput),
-      responses: ok(issuedConnection),
-    },
-  ),
+  route('issueConnection', 'Sync', 'Issue a scoped app password or subscription link', 'owner', {
+    method: 'post',
+    path,
+    request: body(connectionInput),
+    responses: ok(issuedConnection),
+  }),
   async (c) => {
     const { label, protocol: method, kind, write, expires } = c.req.valid('json')
     fresh(c.var.verifiedAt)
     if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
     const input = c.req.valid('json')
-    const d = await collection(kind, method, input.mapping, input.folder)
+    const exchange = input.services ? await exchangeCollections(input.services) : undefined
+    const d: SyncDefinition =
+      exchange?.[0]?.d ?? (await collection(kind, method, input.mapping, input.folder))
     if (
       (input.mapping && method !== 'reminders') ||
       (input.folder != null && !d.todo && !isMail(method))
@@ -335,9 +367,25 @@ app.openapi(
           ]
         : []),
     ]
+    const grants = exchange?.map((service) => {
+      const allow = ['records.read', 'schema.read']
+      if (service.write) {
+        if (
+          !writer() ||
+          rule(service.kind)?.writeFields ||
+          !permits('records.update', service.kind) ||
+          !permits('records.create', service.kind) ||
+          (service.trash && !permits('records.archive', service.kind))
+        )
+          throw new Problem('Full edit access required', 403)
+        allow.push('records.create', 'records.update')
+        if (service.trash) allow.push('records.archive')
+      }
+      return { kind: service.kind, allow }
+    })
     const restrictions = await freeze(
       credentialOptions.parse({
-        policy: { global: ['records.export'], objects: [{ kind, allow: allowed }] },
+        policy: { global: ['records.export'], objects: grants ?? [{ kind, allow: allowed }] },
         rate: 600,
       }),
     )
@@ -360,8 +408,8 @@ app.openapi(
       device = z.uuid().parse(created?.['id'])
     }
     const [row] =
-      await db.execute(sql`insert into sync_connections(label,protocol,kind,write,digest,restrictions,expires,device,mapping,folder,trash)
-    values(${label},${method},${kind},${write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null},${device ?? null},${mapping ? JSON.stringify(mapping) : null}::jsonb,${input.folder ?? null},${trash}) returning ${list}`)
+      await db.execute(sql`insert into sync_connections(label,protocol,kind,write,digest,restrictions,expires,device,mapping,folder,trash,services)
+    values(${label},${method},${kind},${exchange?.some((x) => x.write) ?? write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null},${device ?? null},${mapping ? JSON.stringify(mapping) : null}::jsonb,${input.folder ?? null},${trash},${input.services ? JSON.stringify(input.services) : null}::jsonb) returning ${list}`)
     return c.json(issued(row, token), 200)
   },
 )
@@ -406,7 +454,7 @@ export async function connected<T>(
   user: string | undefined,
   operation: string,
   work: (d: SyncDefinition, connection: z.infer<typeof connectionInfo>) => Promise<T>,
-  channel: 'dav' | 'imap' = 'dav',
+  channel: 'dav' | 'imap' | 'exchange' = 'dav',
 ) {
   if (!/^[\w-]{43}$/.test(token)) throw unavailable()
   const hash = digest(token)
@@ -419,7 +467,10 @@ export async function connected<T>(
   if (!row) throw unavailable()
   const device = connectionInfo.parse(row)
   if (isMail(device.protocol) !== (channel === 'imap')) throw unavailable()
-  if (device.protocol === 'subscription' ? user !== undefined : device.id !== user) throw unavailable()
+  if ((device.protocol === 'exchange') !== (channel === 'exchange')) throw unavailable()
+  const expectedUser = device.protocol === 'exchange' ? exchangeAddress(device.id, origin) : device.id
+  if (device.protocol === 'subscription' ? user !== undefined : expectedUser !== user)
+    throw unavailable()
   const current = await member(row.principal, row.tenant)
   const p = await authorize(
     { ...current, credential: device.id, restrictions: row.restrictions },
@@ -430,7 +481,7 @@ export async function connected<T>(
   const start = performance.now()
   try {
     const result = await scoped(p, async () => {
-      const d = await collection(device.kind, device.protocol, device.mapping, device.folder)
+      const d = await validateConnection(device)
       if (device.mapping) {
         const [meta] = await db.execute(sql`select field_ids from object_types where slug=${d.slug}`)
         const fields = z.record(z.string(), z.uuid()).parse(meta?.['field_ids'])
@@ -455,10 +506,11 @@ export async function connected<T>(
         write:
           device.write &&
           writer() &&
-          !rule(d.slug)?.writeFields &&
-          (device.protocol === 'capture'
-            ? permits('records.create', d.slug)
-            : device.protocol === 'personal' || permits('records.update', d.slug)),
+          (device.protocol === 'exchange' ||
+            (!rule(d.slug)?.writeFields &&
+              (device.protocol === 'capture'
+                ? permits('records.create', d.slug)
+                : device.protocol === 'personal' || permits('records.update', d.slug)))),
       })
       status = result instanceof Response ? result.status : 200
       if (
@@ -495,6 +547,13 @@ export async function connected<T>(
       'APPEND',
       'STORE',
       'EXPUNGE',
+      'Sync',
+      'FolderSync',
+      'GetItemEstimate',
+      'Autodiscover',
+      'Settings',
+      'Provision',
+      'OPTIONS',
     ].includes(operation)
       ? operation
       : 'other'

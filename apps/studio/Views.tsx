@@ -31,7 +31,7 @@ import {
 } from '../../packages/contracts'
 import { computeRows, select } from '../../packages/core/query'
 import { useWorkspace, active, change, show, openRecord, Glyph, go, api, refresh, run } from './store'
-import { assign } from './Fields'
+import { assign, fileUrl, photoShape } from './Fields'
 import { RecordList, TaskCheck } from './Home'
 
 export function Filter({
@@ -440,13 +440,20 @@ function Board({ d, v, rawRows, filtered }: ViewProps) {
 function Gallery({ rows, d }: ViewProps) {
   const can = useCapabilities()
   const photo = d.fields.find((x) => x.type === 'photo')
-  const thumbnail = (r: Entry) => (photo && can.download(r.kind) ? valueText(r.data[photo.key]) : '')
+  const thumbnail = (r: Entry) =>
+    photo && can.download(r.kind) ? fileUrl(r.data[photo.key]) : undefined
   return (
     <div className="gallery">
       {rows.map((r) => (
         <Action key={r.id} className="panel stack" onClick={() => openRecord(r.id)}>
-          {/^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(thumbnail(r)) ? (
-            <img alt="" className="w-full h-32 object-cover rounded-lg" src={thumbnail(r)} />
+          {thumbnail(r) ? (
+            <img
+              alt=""
+              loading="lazy"
+              className="photoValue"
+              data-shape={photoShape(d)}
+              src={thumbnail(r)}
+            />
           ) : (
             <Glyph record={r} tile size={22} />
           )}

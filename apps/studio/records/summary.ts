@@ -11,6 +11,10 @@ function text(tokens: Token[]): string {
         case 'image':
         case 'def':
           return ''
+        case 'heading': {
+          const heading = text(t.tokens ?? []).trim()
+          return heading + (/[.:?!]$/.test(heading) ? ' ' : ' · ')
+        }
         case 'list':
           return t.items.map((item: { tokens: Token[] }) => text(item.tokens)).join(' ') + ' '
         case 'table':
@@ -22,7 +26,7 @@ function text(tokens: Token[]): string {
         default:
           return (
             ('tokens' in t && t.tokens ? text(t.tokens) : 'text' in t ? String(t.text) : '') +
-            (['paragraph', 'heading', 'blockquote', 'list_item', 'code'].includes(t.type) ? ' ' : '')
+            (['paragraph', 'blockquote', 'list_item', 'code'].includes(t.type) ? ' ' : '')
           )
       }
     })
@@ -37,7 +41,7 @@ export function excerpt(body: string, limit = 140) {
     .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
   let plain = ''
   try {
-    plain = text(Lexer.lex(source)).replace(/\s+/g, ' ').trim()
+    plain = text(Lexer.lex(source)).replace(/\s+/g, ' ').trim().replace(/ ·$/, '')
   } catch {
     return ''
   }

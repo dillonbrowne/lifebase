@@ -136,6 +136,28 @@ export class Lifebase {
   devices() {
     return this.request('/sync/devices', devices)
   }
+  async checkExchange(server: string) {
+    const url = new URL(server)
+    const check = async (path: string, header: string, expected: string) => {
+      try {
+        const res = await fetch(new URL(path, url.origin), {
+          method: 'OPTIONS',
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(5000),
+        })
+        return res.ok && !!res.headers.get(header)?.includes(expected)
+      } catch {
+        return false
+      }
+    }
+    const [discovery, sync] = await Promise.all([
+      check('/autodiscover/autodiscover.xml', 'X-Lifebase-Discovery', 'MobileSync'),
+      check('/Microsoft-Server-ActiveSync', 'MS-ASProtocolCommands', 'FolderSync'),
+    ])
+    return { https: url.protocol === 'https:' && !url.port, discovery, sync }
+  }
   manageSync(command: z.input<typeof syncCommand>) {
     return this.request('/sync/devices', syncResult, 'POST', syncCommand.parse(command))
   }

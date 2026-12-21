@@ -877,6 +877,19 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     const url = await page.getByLabel('Subscription URL').inputValue()
     assert.equal((await fetch(url)).status, 200)
     await button('Done').click()
+    await page.getByLabel('Service', { exact: true }).click()
+    await page.getByRole('option', { name: /One iPhone account/ }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const name of ['Notes', 'Calendar', 'Contacts', 'Reminders']) {
+      await page.getByLabel(name + ' access', { exact: true }).click()
+      await page
+        .getByRole('option', { name: name === 'Notes' ? 'Read & edit' : 'Read only', exact: true })
+        .click()
+    }
+    await page.getByLabel('Device name', { exact: true }).first().fill('Unified phone')
+    await page.getByText('Check server setup', { exact: true }).click()
+    await button('Run connection check').click()
+    await page.getByText(/Autodiscover: ready · ActiveSync: ready/).waitFor()
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze()
@@ -885,6 +898,16 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
       [],
     )
     await page.screenshot({ path: 'test-results/device-sync.png' })
+    await button('Create iPhone account').click()
+    assert.match(await page.getByLabel('Email and username').inputValue(), /@localhost$/)
+    assert.match(await page.getByLabel('App password', { exact: true }).inputValue(), /^[\w-]{43}$/)
+    await button('Done').click()
+    const unified = (await api('sync')).find((x) => x.label === 'Unified phone')
+    assert.equal(unified.services.length, 4)
+    assert.deepEqual(
+      unified.services.filter((x) => x.write).map((x) => x.service),
+      ['Notes'],
+    )
     console.log('Studio subscription creation and accessibility passed')
   } finally {
     await browser.close()
@@ -928,6 +951,23 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     await send(owner, 'permissions/assign', { target: 'user', subject, profile: initial.id })
     const setup = { label: 'Calendar', protocol: 'caldav', write: true, kind: 'meetings' }
     const device = await send(editor, 'sync', setup)
+    const exchange = await send(editor, 'sync', {
+      ...setup,
+      protocol: 'exchange',
+      write: false,
+      services: [{ service: 'Calendar', kind: 'meetings', write: true, trash: false }],
+    })
+    const exchangeStatus = async () =>
+      (
+        await fetch(exchange.url, {
+          method: 'OPTIONS',
+          headers: {
+            authorization:
+              'Basic ' + Buffer.from(`${exchange.id}@localhost:${exchange.password}`).toString('base64'),
+          },
+        })
+      ).status
+    assert.equal(await exchangeStatus(), 200)
     const link = await send(editor, 'sync', { ...setup, protocol: 'subscription', write: false })
     const address = folder + 'restricted.ics'
     await dav(device, 'PUT', address, 201, ics.replace('sync-test', 'restricted'))
@@ -946,6 +986,7 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     await dav(device, 'PUT', address, 403, ics)
     await send(editor, 'sync', setup, 403)
     await grant({ readFields: ['$title'] }, partial)
+    assert.equal(await exchangeStatus(), 403)
     await dav(device, 'GET', address, 403)
     await dav(device, 'REPORT', folder, 404, day, { depth: '1' })
     await send(editor, 'sync/export/meetings', undefined, 403)

@@ -425,6 +425,12 @@ const migrations = [
     alter table sync_messages alter column uid drop identity,drop constraint sync_messages_pkey,add primary key(connection,uid);
     alter table sync_mailboxes enable row level security;
     create policy own_counter on sync_mailboxes using(connection::text=current_setting('lb.credential',true));`,
+  sql`alter table sync_connections add column services jsonb;
+    create table exchange_state(
+      connection uuid not null references sync_connections on delete cascade,
+      folder text not null, state jsonb not null, primary key(connection,folder));
+    alter table exchange_state enable row level security;
+    create policy own_exchange on exchange_state using(connection::text=current_setting('lb.credential',true));`,
 ]
 export async function checkSchema() {
   const [row] = await rootDB.$client`select max(version) as version from schema_migrations`

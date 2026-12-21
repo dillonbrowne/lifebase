@@ -10,6 +10,8 @@ import postgres from 'postgres'
 import { withValkey } from './valkey.mjs'
 import { mailbox } from './recovery.mjs'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { child, decode, encode, field, node as n, tag as t } from '../packages/core/exchange/wbxml.ts'
+import { exchangeAddress } from '../packages/contracts/sync.ts'
 
 const env = process.env
 const url = new URL(env.TEST_DATABASE_URL)
@@ -248,6 +250,49 @@ try {
       package: { ...calendar.manifest.package, bindings },
     })
     const grant = await api(b, 'sync', { kind: 'meetings', protocol: 'caldav', label: 'Phone' })
+    const phone = await api(a, 'sync', {
+      kind: 'notes',
+      protocol: 'exchange',
+      label: 'Unified',
+      services: [{ service: 'Notes', kind: 'notes', write: true, trash: false }],
+    })
+    async function exchange(p, key, commands = [], status = 200) {
+      const res = await fetch(
+        p.base + '/Microsoft-Server-ActiveSync?Cmd=Sync&DeviceId=DEVICE1&DeviceType=iPhone',
+        {
+          method: 'POST',
+          headers: {
+            authorization:
+              'Basic ' +
+              Buffer.from(exchangeAddress(phone.id, phone.url) + ':' + phone.password).toString(
+                'base64',
+              ),
+          },
+          body: encode(
+            n(t.Sync, [
+              n(t.Collections, [n(t.Collection, [n(t.Key, key), n(t.CollectionId, 10), ...commands])]),
+            ]),
+          ),
+        },
+      )
+      assert.equal(res.status, status)
+      if (status === 200)
+        return child(child(decode(new Uint8Array(await res.arrayBuffer())), t.Collections), t.Collection)
+    }
+    const syncKey = field(await exchange(a, 0), t.Key)
+    const write = [
+      n(t.Commands, [
+        n(t.Add, [
+          n(t.ClientId, 'new1'),
+          n(t.ApplicationData, [n(t.NoteSubject, 'Cross replica note')]),
+        ]),
+      ]),
+    ]
+    const [first, second] = await Promise.all([exchange(b, syncKey, write), exchange(e, syncKey, write)])
+    assert.deepEqual(first, second)
+    assert.equal((await db`select id from records where value->>'title'='Cross replica note'`).length, 1)
+    await api(d, 'sync/' + phone.id, undefined, 'DELETE')
+    await exchange(a, field(first, t.Key), [], 401)
     const dav = (p, auth) =>
       fetch(p.base + '/dav/calendars/meetings/', {
         method: 'PROPFIND',

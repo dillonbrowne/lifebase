@@ -33,9 +33,11 @@ async function request(path, data, method = data ? 'POST' : 'GET') {
   return response.json()
 }
 try {
-  await page.goto('/', { waitUntil: 'networkidle' })
-  if (await button('Sign in').isVisible()) {
-    await label('Workspace password').fill(process.env.LIFEBASE_PASSWORD ?? '')
+  await page.goto('/')
+  // The isolated fixture requires sign-in. The login options request can
+  // finish after networkidle, so wait for the actual form before proceeding.
+  if (process.env.LIFEBASE_PASSWORD) {
+    await label('Workspace password').fill(process.env.LIFEBASE_PASSWORD)
     await button('Sign in').click()
   }
   await page.locator('.landscape').waitFor()

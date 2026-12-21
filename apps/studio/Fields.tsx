@@ -499,7 +499,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           ))}
       </Select>
       <Input
-        autoFocus
+        autoFocus={!capture || !matchMedia('(pointer: coarse)').matches}
         className="titleField"
         required
         aria-label="Title"

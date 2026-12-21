@@ -6,7 +6,7 @@ Lifebase writes structured JSON to stdout. No external telemetry is enabled by d
 
 ## Run the bundled stack
 
-From a checkout use `deploy/observability`; with release assets use the extracted `observability` directory. Set a private `GRAFANA_PASSWORD` in that directory's `.env`, then run `docker compose up -d` there. Sign in as `admin` at http://127.0.0.1:3000. The stack provisions Grafana, Alloy, Prometheus, Loki, Tempo, seven dashboards and Prometheus alert rules. Grafana and Alloy's OTLP ports bind to loopback. The receivers have no authentication; keep them on trusted networks.
+From a checkout use `deploy/observability`; with release assets use the extracted `observability` directory. Set a private `GRAFANA_PASSWORD` in that directory's `.env`, then run `docker compose up -d` there. Sign in as `admin` at http://127.0.0.1:3000. The stack provisions Grafana, Alloy, Prometheus, Loki, Tempo, eight dashboards and Prometheus alert rules. Grafana and Alloy's OTLP ports bind to loopback. The receivers have no authentication; keep them on trusted networks.
 
 For a native API process export `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`. For the Compose application, create `compose.override.yaml` alongside the application Compose file:
 
@@ -40,6 +40,10 @@ For gRPC use `http://alloy:4317` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. An exis
 - `LIFEBASE_LOG_LEVEL=info` is the default. `LIFEBASE_LOG_REQUESTS=true` adds routine request logs. Request IDs are generated server-side. W3C `traceparent` connects inbound calls and configured webhook deliveries. In-process indexing uses bounded, best-effort links to recent writes. No record IDs are exported as labels.
 - `LIFEBASE_BROWSER_TELEMETRY=true` separately enables bounded counts and timings via `/api/v1/studio-metrics` (Web Vitals, navigation, API, autosave, sync and failures). The schema accepts only event and value, at most 32 per batch. No exception text, URLs, record contents, prompts, query text, cookies or tokens are required. Keep operator-provided resource attributes free of secrets.
 - `OTEL_SDK_DISABLED=true` switches off all exports and Studio measurements. Restart after configuration changes. Logs on stdout and local System health remain available.
+
+## Check device synchronization
+
+Use **Lifebase · Device sync** for throughput, direction, latency, conflicts and login failures. `lifebase_device_operations_total` uses only protocol, operation, direction and outcome. `lifebase_sync_auth_failures_total` counts failed DAV and IMAP logins by protocol, and `lifebase_push_deliveries_total` counts push attempts by outcome. For an individual connection, check **Settings → Device sync** in the owning account. See [device setup and troubleshooting](apple-sync.md).
 
 ## Verify a backup end to end
 

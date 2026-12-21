@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { appleProfile } from '../apps/studio/device-profile'
 import { reconcile } from '../apps/studio/offline-vault'
-import { connectionInput, suggestedTasks } from '../packages/contracts/sync'
+import { connectionInput, pushCommand, suggestedTasks } from '../packages/contracts/sync'
 import ICAL from 'ical.js'
 import {
   calendarData,
@@ -62,6 +62,21 @@ it('creates HTTPS account profiles without copying reusable credentials', () => 
   expect(() =>
     appleProfile('https://example.org', phone, [{ ...connection, protocol: 'subscription' }]),
   ).toThrow()
+})
+it('validates push services without throwing on malformed endpoints', () => {
+  const accepts = (endpoint: string) =>
+    pushCommand.safeParse({ action: 'unsubscribe', endpoint }).success
+  for (const host of ['web.push.apple.com', 'fcm.googleapis.com', 'updates.push.services.mozilla.com']) {
+    expect(accepts(`https://${host}/subscription`)).toBe(true)
+    for (const bad of [
+      `https://${host}.example.org/`,
+      `https://${host}:9000/`,
+      `https://${host}@example.org/`,
+      `http://${host}/`,
+    ])
+      expect(accepts(bad)).toBe(false)
+  }
+  expect(accepts('not a url')).toBe(false)
 })
 it('suggests custom checkbox completion and requires a date for time mapping', () => {
   const d = object('Chores', 'Chore', 'List', '#aaaaaa', [

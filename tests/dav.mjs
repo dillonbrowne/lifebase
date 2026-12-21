@@ -3,10 +3,17 @@ import { chromium, request } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
+import { generateVAPIDKeys, WebPushError } from 'web-push'
 import { isolated } from './isolated.mjs'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
 import { object, property } from '../packages/module-sdk/index.ts'
 
+const vapid = generateVAPIDKeys()
+const pushEnv = {
+  LIFEBASE_PUSH_PUBLIC: vapid.publicKey,
+  LIFEBASE_PUSH_PRIVATE: vapid.privateKey,
+  LIFEBASE_PUSH_SUBJECT: 'mailto:fixture@example.org',
+}
 await isolated(async ({ origin, sql }) => {
   const login = await fetch(origin + '/api/login', {
     method: 'POST',
@@ -156,12 +163,19 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
   const sendPush = async (target) => {
     pushes.push(target.endpoint)
   }
-  await sql`insert into push_targets(tenant,principal,endpoint,keys,include_native,created)
-    select tenant,recipient,'https://web.push.apple.com/test','{}',false,now()-interval '2 minutes' from notices where id=${alarmId}`
+  const subscription = {
+    action: 'subscribe',
+    endpoint: 'https://web.push.apple.com/test',
+    keys: { p256dh: vapid.publicKey, auth: 'a'.repeat(22) },
+  }
+  assert.equal((await api('sync/devices')).pushKey, vapid.publicKey)
+  await assert.rejects(api('sync/push', { ...subscription, endpoint: 'not a url' }), /400/)
+  await api('sync/push', subscription)
+  await sql`update push_targets set created=now()-interval '2 minutes'`
   await sql`update notices set created=now()-interval '1 minute' where id=${alarmId}`
   await deliverReminders(sendPush)
   assert.equal(pushes.length, 0)
-  await sql`update push_targets set include_native=true`
+  await api('sync/push', { ...subscription, includeNative: true })
   await deliverReminders(async () => {
     throw Error('Temporary delivery failure')
   })
@@ -169,6 +183,14 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
   await deliverReminders(sendPush)
   await deliverReminders(sendPush)
   assert.equal(pushes.length, 1)
+  await sql`update notices set created=now()-interval '30 seconds' where id=${alarmId}`
+  await deliverReminders(async () => {
+    throw new WebPushError('Expired', 410, {}, '', subscription.endpoint)
+  })
+  assert.equal((await sql`select count(*)::int n from push_targets`)[0].n, 0)
+  await api('sync/push', subscription)
+  await api('sync/push', { action: 'unsubscribe', endpoint: subscription.endpoint })
+  assert.equal((await sql`select count(*)::int n from push_targets`)[0].n, 0)
   await dav(
     personal,
     'PUT',
@@ -934,4 +956,4 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
   } finally {
     await Promise.all([owner.dispose(), editor.dispose()])
   }
-})
+}, pushEnv)

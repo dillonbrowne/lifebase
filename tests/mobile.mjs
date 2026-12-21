@@ -6,7 +6,10 @@ import { Lifebase } from '../packages/sdk/index.ts'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
 
 await isolated(async ({ origin }) => {
-  const browser = await chromium.launch({ channel: 'chrome' })
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--use-fake-device-for-media-stream'],
+  })
   try {
     const context = await browser.newContext({ baseURL: origin })
     const r = await context.request.post('/api/login', {
@@ -158,6 +161,37 @@ await isolated(async ({ origin }) => {
     await button('Clear').click()
     await button('Save offline copy').waitFor()
     console.log('PWA shell, encrypted offline launch, queued edit, reconciliation and clearing passed')
+    const phone = await browser.newContext({
+      baseURL: origin,
+      storageState: await context.storageState(),
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      permissions: ['microphone'],
+    })
+    const mobile = await phone.newPage()
+    mobile.setDefaultTimeout(12000)
+    await mobile.goto('/#/capture')
+    const title = mobile.getByLabel('Title', { exact: true })
+    await title.waitFor()
+    assert(!(await title.evaluate((el) => el === document.activeElement)))
+    await title.fill('Camera and audio fixture')
+    const camera = mobile.getByLabel(/Camera/)
+    assert.equal(await camera.getAttribute('capture'), 'environment')
+    await camera.setInputFiles('public/icon-192.png')
+    await mobile.getByRole('button', { name: 'Record voice memo' }).click()
+    const save = mobile.getByRole('button', { name: 'Save to inbox' })
+    await mobile.getByRole('button', { name: 'Stop and attach' }).waitFor()
+    assert(await save.isDisabled())
+    await mobile.getByRole('button', { name: 'Stop and attach' }).click()
+    await save.click()
+    await title.waitFor({ state: 'hidden' })
+    const captured = (await api('workspace')).records.find((r) => r.title === 'Camera and audio fixture')
+    assert.match(captured.body, /!\[Photo\]\(\/api\/v1\/files\//)
+    assert.match(captured.body, /\[Voice memo\]\(\/api\/v1\/files\//)
+    await mobile.getByRole('navigation', { name: 'Mobile navigation' }).getByText('Inbox').click()
+    await mobile.getByText(captured.title, { exact: true }).first().waitFor()
+    console.log('Touch capture launch, camera file, simulated microphone upload and mobile inbox passed')
   } finally {
     await browser.close()
   }

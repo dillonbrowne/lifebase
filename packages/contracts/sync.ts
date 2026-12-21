@@ -103,6 +103,7 @@ const pushEndpoint = z
   .url()
   .max(2048)
   .refine((s) => {
+    if (!URL.canParse(s)) return false
     const u = new URL(s)
     return (
       u.protocol === 'https:' &&

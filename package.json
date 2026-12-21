@@ -2,7 +2,7 @@
   "name": "lifebase",
   "version": "0.1.0-rc.1",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "LIFEBASE_ORIGIN=${LIFEBASE_ORIGIN:-http://127.0.0.1:5173} concurrently --kill-others \"tsx watch --include 'apps/api/**/*.ts' --include 'packages/**/*.ts' apps/api/server.ts\" \"vite\"",
@@ -45,9 +45,10 @@
     "test:exchange": "node --import tsx tests/exchange.mjs",
     "test:productivity": "node --import tsx tests/productivity.mjs",
     "verify:release": "node tools/verify-release.mjs",
+    "release:notes": "node tools/release.ts --notes",
     "verify": "pnpm check && pnpm lint && pnpm format:check && pnpm sdk:check && pnpm test:unit && pnpm test:integration && pnpm build",
     "format": "oxfmt --write .storybook apps packages tests tools *.ts *.json index.html compose.yaml pnpm-workspace.yaml",
-    "test": "vitest run --hookTimeout 45000 --testTimeout 30000",
+    "test": "vitest run --dir tests --hookTimeout 45000 --testTimeout 30000",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

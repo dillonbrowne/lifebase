@@ -1,6 +1,6 @@
 # Contributing to Lifebase
 
-Start with a reproducible issue or a short proposal for the behavior you want to change. Use synthetic data. Report security issues through [SECURITY.md](SECURITY.md). The project is preparing its first release; external code contributions are on hold until the repository owner adopts a license.
+Start with a reproducible issue or a short proposal for the behavior you want to change. Use synthetic data. Report security issues through [SECURITY.md](SECURITY.md). Submit only work you have the right to contribute under the license of the affected component: [AGPL-3.0-only](LICENSE) for the application and [Apache-2.0](LICENSE-APACHE) for the SDKs, shared contracts, OpenAPI output and standalone CLI. See [NOTICE](NOTICE) for exact paths.
 
 ## Development
 

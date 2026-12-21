@@ -138,6 +138,7 @@ const config = {
   info: {
     title: 'Lifebase',
     version: build.version,
+    license: { name: 'Apache-2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' },
     description:
       'Manage workspaces and share pages. Sign in to Studio or supply a workspace API key. MCP also accepts resource-bound OAuth tokens. Permissions are evaluated for every resource. Send the last known version on edits to detect conflicts.',
   },

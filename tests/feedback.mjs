@@ -22,6 +22,8 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
     const button = (name) => page.getByRole('button', { name, exact: true })
     await page.goto(url)
     await button('Help & feedback').click()
+    const source = await page.getByRole('link', { name: /Source code/ }).getAttribute('href')
+    assert.equal(source, 'https://github.com/dillonbrowne/lifebase/tree/main')
     await button('Report a bug').click()
     await page.getByLabel('Title', { exact: true }).fill('Editor & search #1')
     await page.getByLabel('What went wrong?').fill('A & B')

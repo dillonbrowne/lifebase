@@ -157,6 +157,10 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     steps:
+      - name: Reserve space for native models, image export and scanning on the hosted runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
@@ -177,9 +181,16 @@ jobs:
           base=${base:-98624b1ab0717b8f97220754c17bea6d695f53e3}
           git archive "$base" | docker build -t lifebase:previous -
           node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
+          docker image rm lifebase:previous
+          docker builder prune --all --force
+      - name: Release build cache before exporting the tested image
+        run: |
+          docker buildx prune --all --force
+          df -h /
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: lifebase:${{ matrix.arch }}
+          timeout: 10m
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'

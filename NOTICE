@@ -1,8 +1,21 @@
 Lifebase
 https://github.com/dillonbrowne/lifebase
 
-This notice identifies third-party components. It does not grant a license to
-the Lifebase source code. The repository owner has not yet selected a license.
+Copyright 2026 Dillon Browne and Lifebase contributors
+
+Unless otherwise noted, Lifebase is licensed under the GNU Affero General
+Public License version 3 only (AGPL-3.0-only); see LICENSE.
+
+The following first-party components are licensed under the Apache License,
+Version 2.0 (Apache-2.0); see LICENSE-APACHE:
+  packages/sdk/ (including the generated TypeScript client declarations)
+  packages/contracts/
+  packages/module-sdk/
+  apps/cli.ts
+  the generated openapi.json API description
+
+This software is provided without warranty. See the applicable license for
+terms, permissions and limitations.
 
 The local embedding model is the Xenova ONNX conversion of
 sentence-transformers/all-MiniLM-L6-v2 (Apache-2.0), distributed via

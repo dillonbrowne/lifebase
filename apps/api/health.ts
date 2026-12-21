@@ -11,7 +11,17 @@ import { principal } from '../../packages/db'
 const browser =
   process.env['LIFEBASE_BROWSER_TELEMETRY'] === 'true' &&
   process.env['OTEL_SDK_DISABLED']?.toLowerCase() !== 'true'
-const info = { ...build, browser }
+const sourceUrl = process.env['LIFEBASE_SOURCE_URL'] || ''
+const source =
+  URL.canParse(sourceUrl) &&
+  /^https?:\/\//.test(sourceUrl) &&
+  !new URL(sourceUrl).username &&
+  !new URL(sourceUrl).password &&
+  !new URL(sourceUrl).search &&
+  !new URL(sourceUrl).hash
+    ? sourceUrl
+    : undefined
+const info = { ...build, browser, source }
 const target = process.env['LIFEBASE_GRAFANA_URL'] || ''
 const grafana =
   URL.canParse(target) &&

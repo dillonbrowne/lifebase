@@ -23,7 +23,12 @@ function useDetails() {
   })
   const { theme, accent } = document.documentElement.dataset
   const reference = useStudio((s) => s.arg)
-  return diagnostics(data, navigator.userAgent, theme ?? 'System', accent ?? 'Forest', reference)
+  return {
+    technical: diagnostics(data, navigator.userAgent, theme ?? 'System', accent ?? 'Forest', reference),
+    source:
+      data?.source ??
+      `${repository}/tree/${data?.revision && data.revision !== 'dev' ? data.revision : 'main'}`,
+  }
 }
 function copy(text: string) {
   run(
@@ -33,7 +38,7 @@ function copy(text: string) {
   )
 }
 export function Help() {
-  const technical = useDetails()
+  const { technical, source } = useDetails()
   return (
     <div className="stack">
       <h3>Help &amp; feedback</h3>
@@ -48,6 +53,9 @@ export function Help() {
         </Button>
       </div>
       <div className="healthList">
+        <TextLink href={source} {...external} className="row between">
+          Source code · AGPL-3.0 <ArrowUpRight size={16} />
+        </TextLink>
         {Object.entries({
           'Browse existing issues': '/issues',
           Documentation: '#readme',
@@ -71,7 +79,7 @@ export function Help() {
   )
 }
 export function Reporter({ kind }: { kind: Kind }) {
-  const technical = useDetails()
+  const { technical } = useDetails()
   const bug = kind === 'bug'
   const [title, setTitle] = useState(''),
     [problem, setProblem] = useState(''),

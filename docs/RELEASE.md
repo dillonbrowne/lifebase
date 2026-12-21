@@ -4,7 +4,7 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 
 ## Before public distribution
 
-1. Obtain the owner's license and visibility decisions. Add the approved `LICENSE`, update the README, NOTICE, contribution policy and package metadata, review third-party license texts, fonts and model redistribution terms. Review history for secrets and private data before changing visibility.
+1. Keep the repository private until the owner separately authorizes public distribution. Check `LICENSE`, `LICENSE-APACHE` and `NOTICE`, review third-party license texts, fonts and model redistribution terms. Review history for secrets and private data before changing visibility. Confirm the source link in Studio works for users of the distributed build.
 2. Enable GitHub private vulnerability reporting, Issues and dependency graph. Check form links from a non-maintainer account. Configure Actions to allow pinned actions, GHCR writes, attestations and OIDC for the promotion job. Verify GHCR package visibility separately.
 3. Require the `gate` check on `main`, prevent force pushes/deletion and protect release tags. Configure `edge` and `release` environments for `main` only; require review for `release`. Set `RELEASE_PLEASE_TOKEN` to a narrowly scoped token able to create branches, PRs and labels and trigger PR checks. The default bot token requires permission to create PRs and its events may not trigger checks.
 4. The private repository can rehearse CI. CodeQL and dependency review run on public repositories. Edge publishing, version promotion and Release Please are disabled while private. No Actions run is proof of a release until signing, attestations and user installation have been verified.

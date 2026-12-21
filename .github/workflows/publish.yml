@@ -30,6 +30,7 @@ jobs:
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           test -s LICENSE
+          test -s LICENSE-APACHE
           node tools/release.ts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -81,7 +82,8 @@ jobs:
         name: Package immutable installation assets
         run: |
           node tools/distribution.mjs
-          cp quality/openapi.json images/*.spdx.json LICENSE NOTICE docs/UPGRADES.md docs/OBSERVABILITY.md dist/release/
+          cp quality/openapi.json images/*.spdx.json LICENSE LICENSE-APACHE NOTICE docs/UPGRADES.md docs/OBSERVABILITY.md dist/release/
+          git archive --prefix="lifebase-$VERSION/" --format=tar.gz -o "dist/release/lifebase-$VERSION-source.tar.gz" "$GITHUB_SHA"
           cp docs/images/recovery.webp dist/release/
           sed -i 's|images/recovery.webp|recovery.webp|' dist/release/OBSERVABILITY.md
           tar -czf dist/release/observability.tar.gz -C deploy observability

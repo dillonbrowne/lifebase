@@ -1,6 +1,11 @@
 import { z } from 'zod'
 
-export const release = z.object({ version: z.string(), revision: z.string(), browser: z.boolean() })
+export const release = z.object({
+  version: z.string(),
+  revision: z.string(),
+  browser: z.boolean(),
+  source: z.url().optional(),
+})
 const n = z.number().nonnegative()
 const exporter = z.enum(['none', 'otlp', 'prometheus'])
 export const health = z.object({

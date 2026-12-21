@@ -6,7 +6,9 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { parse } from 'yaml'
 
+const { services } = parse(await readFile('deploy/observability/compose.yaml', 'utf8'))
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 const network = 'lb-otel-' + process.pid
 await mkdir('test-results', { recursive: true })
@@ -104,7 +106,7 @@ try {
     '-v',
     `${resolve('deploy/observability/config.alloy')}:/alloy/config.alloy:ro`,
     ...['METRICS', 'LOGS', 'TRACES'].flatMap((s) => ['-e', `${s}_ENDPOINT=${sinks}`]),
-    'grafana/alloy:v1.22.0',
+    services.alloy.image,
     'run',
     '/alloy/config.alloy',
   )

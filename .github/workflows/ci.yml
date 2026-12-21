@@ -147,8 +147,9 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:telemetry
       - run: |
-          docker run --rm -v "$PWD/deploy/observability:/etc/prometheus:ro" --entrypoint=/bin/promtool quay.io/prometheus/prometheus:v3.14.0 check config /etc/prometheus/prometheus.yml
-          GRAFANA_PASSWORD=ci docker compose -f deploy/observability/compose.yaml config -q
+          stack=$(GRAFANA_PASSWORD=ci docker compose -f deploy/observability/compose.yaml config --format json)
+          docker run --rm -v "$PWD/deploy/observability:/etc/prometheus:ro" --entrypoint=/bin/promtool "$(jq -er .services.prometheus.image <<< "$stack")" check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/deploy/observability/tempo.yaml:/etc/tempo.yaml:ro" "$(jq -er .services.tempo.image <<< "$stack")" -config.file=/etc/tempo.yaml -config.verify=true
   images:
     strategy:
       fail-fast: false

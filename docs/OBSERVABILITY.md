@@ -47,7 +47,7 @@ For gRPC use `http://alloy:4317` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. An exis
 
 **Settings → System health** shows Disabled, Connected or Degraded plus hits, misses and bypasses since worker startup. **Lifebase · Cache** shows the read hit rate, fallbacks, command p95, memory and evictions. Server memory and cumulative evictions cover the whole Valkey instance and require `INFO` access. The cache dashboard is empty when disabled.
 
-`lifebase_cache_operations_total` uses `workload` (`embedding` or `catalog`), `operation` and `outcome`. `invalid` means an unusable value was treated as a miss; `bypass` and read `error` use the original provider. Write errors leave the live result available. Check server reachability, password and TLS if degraded. `/ready` depends on PostgreSQL, independently of Valkey. [Enable or disable Valkey](UPGRADES.md#optional-valkey).
+`lifebase_cache_operations_total` uses `workload` (`embedding` or `catalog`), `operation` and `outcome`. `invalid` means an unusable value was treated as a miss; `bypass` and read `error` use the original provider. Write errors leave the live result available. Cache commands time out after 50 ms. After a failure the worker bypasses the cache for one second or until it reconnects, so later searches can proceed immediately. Check server reachability, password and TLS if degraded. `/ready` depends on PostgreSQL, independently of Valkey. [Enable or disable Valkey](UPGRADES.md#optional-valkey).
 
 ## Check device synchronization
 

@@ -24,6 +24,8 @@ gitleaks git --redact
 
 The rehearsal uses generated databases, directories, sandbox sockets, S3 storage and Compose projects. It checks strict types, formatting, lint, generated SDK, units, builds, Storybook, accessibility, browser flows, accounts, DAV, modules, permissions, observability, backup and recovery, scale and performance. It verifies both a clean installation and upgrade with all modules, history, attachment reads, membership fingerprints, native embeddings and rollback from the pre-upgrade snapshot. Review `test-results/` locally; do not upload real instance data.
 
+The cache suite starts a disposable Valkey instance from the optional overlay. Check that searches still return current records after edits, revoked credentials fail immediately, and `/ready` stays healthy during an outage. Compare repeated and unique searches with caching disabled and enabled in the performance log. Unique queries pay the cost of a cache miss and write; use the hit rate and latency on your own workload to decide whether to enable caching.
+
 Run **Lifebase → Run workflow** on `main` with **publish unchecked** for the hosted rehearsal. Nightly and manual jobs include backups, three browser engines, scale, performance and previous-version upgrade tests; push and manual runs test both native Linux architectures. Review Trivy output, SPDX inventories, test evidence, quality/coverage and OpenAPI assets. If a required job fails, fix and restart from the reviewed commit.
 
 ## Promote

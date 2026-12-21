@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 import { Redis } from 'ioredis'
 import type { z } from 'zod'
 import type { health } from '../contracts/health'
@@ -25,13 +26,16 @@ function open(endpoint: string) {
     !/^\/?\d*$/.test(url.pathname)
   )
     return
+  const host = url.hostname.replace(/^\[|\]$/g, '')
   return new Redis({
-    host: url.hostname.replace(/^\[|\]$/g, ''),
+    host,
     port: Number(url.port || 6379),
     db: Number(url.pathname.slice(1)),
     ...(url.username && { username: decodeURIComponent(url.username) }),
     ...(url.password && { password: decodeURIComponent(url.password) }),
-    ...(url.protocol === 'rediss:' && { tls: { rejectUnauthorized: true } }),
+    ...(url.protocol === 'rediss:' && {
+      tls: { rejectUnauthorized: true, ...(!isIP(host) && { servername: host }) },
+    }),
     lazyConnect: true,
     enableOfflineQueue: false,
     enableReadyCheck: false,
@@ -51,10 +55,16 @@ export class Cache {
   private readonly dataKey = randomBytes(32)
   private client: Redis | undefined
   private enabled = false
-  private failed = false
+  private retryAt = 0
   private hits = 0
   private misses = 0
   private bypasses = 0
+
+  // A stalled socket can stay "ready" long after a command times out.
+  // Don't charge every concurrent search the full timeout during that window.
+  private defer() {
+    this.retryAt = performance.now() + 1000
+  }
 
   start(endpoint = process.env['LIFEBASE_CACHE_URL']?.trim()) {
     if (!endpoint || this.enabled) return
@@ -64,17 +74,13 @@ export class Cache {
       if (!client) return
       this.client = client
       // Never log provider errors, URLs or command arguments.
-      client.on('error', () => {
-        this.failed = true
-      })
+      client.on('error', () => this.defer())
       client.on('ready', () => {
-        this.failed = false
+        this.retryAt = 0
       })
-      void client.connect().catch(() => {
-        this.failed = true
-      })
+      void client.connect().catch(() => this.defer())
     } catch {
-      this.failed = true
+      this.defer()
     }
   }
 
@@ -88,7 +94,7 @@ export class Cache {
     const client = this.client
     let stats: Pick<CacheHealth, 'bytes' | 'evicted'> = {}
     let responsive = false
-    if (client?.status === 'ready') {
+    if (client?.status === 'ready' && performance.now() >= this.retryAt) {
       try {
         const info = await client.info()
         responsive = true
@@ -102,11 +108,12 @@ export class Cache {
       } catch (error) {
         // Managed providers may allow key operations without INFO.
         responsive = error instanceof Error && error.message.startsWith('NOPERM')
+        if (!responsive) this.defer()
       }
     }
     const status = !this.enabled
       ? 'disabled'
-      : responsive && client?.status === 'ready' && !this.failed
+      : responsive && client?.status === 'ready'
         ? 'connected'
         : 'degraded'
     if (this.enabled) connected.record(Number(status === 'connected'))
@@ -131,7 +138,7 @@ export class Cache {
       if (start !== undefined)
         latency.record((performance.now() - start) / 1000, { workload, operation })
     }
-    if (client?.status !== 'ready') {
+    if (client?.status !== 'ready' || performance.now() < this.retryAt) {
       this.bypasses++
       report('read', 'bypass')
       return load()
@@ -148,7 +155,7 @@ export class Cache {
       // Bound even a malformed external value before allocating or decoding it.
       raw = await client.getrangeBuffer(key, 0, limit)
     } catch {
-      this.failed = true
+      this.defer()
       this.bypasses++
       report('read', 'error', start)
       return load()
@@ -161,7 +168,6 @@ export class Cache {
         const plain = Buffer.concat([cipher.update(raw.subarray(28)), cipher.final()])
         if (plain.readDoubleBE() > Date.now()) {
           const value = schema.parse(JSON.parse(plain.subarray(8).toString()))
-          this.failed = false
           this.hits++
           report('read', 'hit', start)
           return value
@@ -174,6 +180,7 @@ export class Cache {
     report('read', raw.length ? 'invalid' : 'miss', start)
     // Source failures must propagate exactly once and must never be cached.
     const value = await load()
+    if (client.status !== 'ready' || performance.now() < this.retryAt) return value
     const write = performance.now()
     try {
       const body = Buffer.from(JSON.stringify(value))
@@ -188,10 +195,9 @@ export class Cache {
       expiry.writeDoubleBE(Date.now() + lifetime[workload] * 1000)
       const data = Buffer.concat([cipher.update(expiry), cipher.update(body), cipher.final()])
       await client.set(key, Buffer.concat([iv, cipher.getAuthTag(), data]), 'EX', lifetime[workload])
-      this.failed = false
       report('write', 'stored', write)
     } catch {
-      this.failed = true
+      this.defer()
       report('write', 'error', write)
     }
     return value

@@ -47,6 +47,7 @@ it('bypasses absent and malformed cache configuration without swallowing source 
   }
 })
 it('returns fresh values when a cache write fails or exceeds the entry limit', async () => {
+  vi.useFakeTimers()
   cache.start('redis://localhost')
   const get = () => cache.remember('catalog', scope, [], schema, async () => [3])
   const failure = vi.spyOn(store, 'set').mockImplementationOnce(() => {
@@ -58,11 +59,33 @@ it('returns fresh values when a cache write fails or exceeds the entry limit', a
   } finally {
     failure.mockRestore()
   }
+  expect(await get()).toEqual([3])
+  expect(store.size).toBe(0)
+  vi.advanceTimersByTime(1000)
   const large = 'a'.repeat(512 * 1024)
   expect(await cache.remember('catalog', scope, [], z.string(), async () => large)).toBe(large)
   expect(store.size).toBe(0)
   expect(await get()).toEqual([3])
   expect(store.size).toBe(1)
+})
+it('bypasses a stalled socket after one failed read and resumes when the cooldown ends', async () => {
+  vi.useFakeTimers()
+  cache.start('redis://localhost')
+  const get = () => cache.remember('embedding', scope, ['test'], schema, async () => [1])
+  const reads = vi.spyOn(store, 'get').mockImplementationOnce(() => {
+    throw Error('timeout')
+  })
+  try {
+    await get()
+    await get()
+    expect(reads).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000)
+    await get()
+    expect(reads).toHaveBeenCalledTimes(2)
+    expect(store.size).toBe(1)
+  } finally {
+    reads.mockRestore()
+  }
 })
 it('binds encrypted values to the worker, principal, workspace, credential and exact input', async () => {
   cache.start('redis://localhost')

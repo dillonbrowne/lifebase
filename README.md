@@ -101,7 +101,7 @@ Folders are labels within one object, so moving a record between folders does no
 
 ## Develop
 
-Use Node 24 and pnpm 10.33. From the root, point `DATABASE_URL` at a database with the `vector` and `pg_trgm` extensions available, or use this disposable local setup:
+Use Node 26 LTS and pnpm 10.33. From the root, point `DATABASE_URL` at a database with the `vector` and `pg_trgm` extensions available, or use this disposable local setup:
 
 ```sh
 docker run --name lifebase-dev-pg -d -p 127.0.0.1:55439:5432 \

@@ -73,7 +73,7 @@ function drain() {
       await shutdownTelemetry()
     })
     .then(() => {
-      if (process.connected) process.send?.('drained', () => process.disconnect())
+        if (process.connected) process.send?.('drained', () => process.disconnect?.())
     })
     .catch(() => process.exit(1))
 }

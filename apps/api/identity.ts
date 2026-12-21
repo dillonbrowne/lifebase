@@ -210,7 +210,11 @@ function passwordless() {
             )
             if (!used || !(await localLogin(used.account))) throw denied()
             user = await adapter.findUserById(used.account)
-            if (user) await adapter.deleteUserSessions(user.id)
+            if (user) {
+              await rootDB.execute(sql`update sync_connections set suspended=true
+                where principal in (select id from principals where account_id=${user.id})`)
+              await adapter.deleteUserSessions(user.id)
+            }
           } else {
             if (!magic) throw denied()
             const record = await adapter.consumeVerificationValue('mail:' + digest(input.token))

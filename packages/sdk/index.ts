@@ -2,7 +2,15 @@ import { z } from 'zod'
 import { release, health, batch, type Measurement } from '../contracts/health'
 import { moduleSchema } from '../module-sdk'
 import { backupAction, backupStatus, backupResult } from '../contracts/backups'
-import { connectionInfo, connectionInput, issuedConnection, exchangeFile } from '../contracts/sync'
+import {
+  connectionInfo,
+  connectionInput,
+  issuedConnection,
+  exchangeFile,
+  devices,
+  syncCommand,
+  syncResult,
+} from '../contracts/sync'
 import { codexQuery, codexResult, moduleRun, type CodexQuery } from '../contracts/productivity'
 import { oidcTeam, serviceStatus } from '../contracts/permissions'
 import {
@@ -123,6 +131,12 @@ export class Lifebase {
   }
   connections() {
     return this.request('/sync', z.array(connectionInfo))
+  }
+  devices() {
+    return this.request('/sync/devices', devices)
+  }
+  manageSync(command: z.input<typeof syncCommand>) {
+    return this.request('/sync/devices', syncResult, 'POST', syncCommand.parse(command))
   }
   issueConnection(data: z.input<typeof connectionInput>) {
     return this.request('/sync', issuedConnection, 'POST', connectionInput.parse(data))

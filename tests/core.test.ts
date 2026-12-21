@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { appleProfile } from '../apps/studio/device-profile'
+import { connectionInput, suggestedTasks } from '../packages/contracts/sync'
 import ICAL from 'ical.js'
 import {
   calendarData,
@@ -22,6 +24,39 @@ import {
 import { ancestors, descendants, folderPaths, outline } from '../packages/contracts/hierarchy'
 import { money, timezone } from '../packages/contracts/structured'
 import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
+
+it('creates HTTPS account profiles without copying reusable credentials', () => {
+  const phone = crypto.randomUUID()
+  const connection = {
+    id: crypto.randomUUID(),
+    label: 'Phone & <tablet>',
+    protocol: 'reminders' as const,
+    password: 'never-copy-this',
+  }
+  const xml = appleProfile('https://example.org:8443/', phone, [connection])
+  expect(xml).toContain('<integer>8443</integer>')
+  expect(xml).toContain('Phone &amp; &lt;tablet&gt;')
+  expect(xml).toContain(connection.id)
+  expect(xml).not.toMatch(/password|never-copy-this/i)
+  expect(() => appleProfile('http://example.org', phone, [connection])).toThrow()
+  expect(() =>
+    appleProfile('https://example.org', phone, [{ ...connection, protocol: 'subscription' }]),
+  ).toThrow()
+})
+it('suggests custom checkbox completion and requires a date for time mapping', () => {
+  const d = object('Chores', 'Chore', 'List', '#aaaaaa', [
+    property('Finished', 'checkbox'),
+    property('Deadline', 'date'),
+  ])
+  const input = { protocol: 'reminders', label: 'Home', kind: d.slug, mapping: suggestedTasks(d) }
+  expect(connectionInput.parse(input)).toMatchObject({
+    write: false,
+    mapping: { status: 'finished', due: 'deadline' },
+  })
+  expect(
+    connectionInput.safeParse({ ...input, mapping: { status: 'finished', time: 'alarm' } }).success,
+  ).toBe(false)
+})
 import { initial } from '../packages/core/seed'
 import { select } from '../packages/core/query'
 import { retention } from '../packages/contracts/backups'

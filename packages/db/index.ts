@@ -379,6 +379,24 @@ const migrations = [
     create trigger guard_postings after insert or update of value,kind on records for each row execute function lb_guard_postings();`,
   sql`alter table notices add column frequency text, add column zone text, add column anchor timestamptz;
     create index next_notice on notices(recipient,created desc);`,
+  sql`create table sync_devices(
+    id uuid primary key default gen_random_uuid(),tenant uuid not null default lb_tenant(),principal text not null default lb_user(),
+    label text not null,suspended boolean not null default false,unique(tenant,principal,id),
+    foreign key(tenant,principal) references members on delete cascade);
+    alter table sync_devices enable row level security;
+    create policy own_devices on sync_devices using(tenant=lb_tenant() and principal=lb_user() and current_setting('lb.credential',true)='');
+    alter table sync_connections add column device uuid,add column suspended boolean not null default false,
+      add column created timestamptz default now(),add column last_success timestamptz,add column failure int,
+      add foreign key(tenant,principal,device) references sync_devices(tenant,principal,id) on delete cascade;
+    insert into sync_devices(id,tenant,principal,label) select id,tenant,principal,label from sync_connections where protocol!='subscription';
+    update sync_connections set device=id where protocol!='subscription';
+    create table sync_policy(tenant uuid primary key references tenants on delete cascade default lb_tenant(), enabled boolean not null);
+    alter table sync_policy enable row level security;
+    create policy read_sync_policy on sync_policy for select using(tenant=lb_tenant());
+    create policy admin_sync_policy on sync_policy using(tenant=lb_tenant() and current_setting('lb.credential',true)='' and exists(
+      select from members m where m.tenant=lb_tenant() and m.principal=lb_user() and m.role in ('owner','admin')));
+    create index device_connections on sync_connections(tenant,principal,device);`,
+  sql`alter table sync_connections add column mapping jsonb,add column folder text,add column trash boolean not null default true;`,
 ]
 export async function migrate() {
   await db.transaction(async (tx) => {

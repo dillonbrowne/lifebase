@@ -8,6 +8,9 @@ import { connected } from './sync'
 import { origin } from './identity'
 import { db, rootDB } from '../../packages/db'
 import { Problem, save } from '../../packages/core/service'
+import { dismissPersonal } from '../../packages/core/tasks-dav'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { meter } from '../../packages/observability'
 import {
   resources,
   etag,
@@ -320,6 +323,8 @@ app.all('/calendar/:file', async (c) => {
   }
 })
 app.use('/dav/*', bodyLimit({ maxSize: 24 * 1024 * 1024 }))
+const failures = new Map<string, { start: number; count: number }>()
+const rejected = meter.createCounter('lifebase.sync.auth_failures')
 app.all('/dav/*', async (c) => {
   c.header('Cache-Control', 'private, no-store')
   c.header('DAV', '1, 3, calendar-access, addressbook, sync-collection')
@@ -329,12 +334,16 @@ app.all('/dav/*', async (c) => {
   if (method === 'OPTIONS') return c.body(null, 204)
   if (c.req.header('origin') && c.req.header('origin') !== origin) return c.body(null, 403)
   let parsed: ReturnType<typeof davRequest>
+  const peer = c.env ? (getConnInfo(c).remote.address ?? 'local') : 'local'
+  const attempts = failures.get(peer)
+  if (attempts && Date.now() - attempts.start >= 60000) failures.delete(peer)
+  else if (attempts && attempts.count >= 60) return c.body(null, 429, { 'Retry-After': '60' })
   try {
     const { user, token } = basic(c.req.header('authorization'))
     return await connected(token, user, method, async (d, device) => {
-      const cal = isCalendar(d)
+      const cal = isCalendar(d) || !!d.todo
       const home = root + (cal ? 'calendars' : 'addressbooks') + '/'
-      const folder = home + d.slug + '/'
+      const folder = home + (d.todo ? device.id : d.slug) + '/'
       const type = cal ? 'text/calendar' : 'text/vcard'
       const address = (r: Resource) => folder + r.href
       const collection = [root, principalPath, home, folder].find(
@@ -348,7 +357,7 @@ app.all('/dav/*', async (c) => {
         if (!parsed) return c.body(null, 400)
       }
       if (method === 'REPORT' && parsed?.request === 'free-busy-query') {
-        if (!cal || collection === principalPath) return c.body(null, 403)
+        if (!cal || d.todo || collection === principalPath) return c.body(null, 403)
         if (!collection)
           return c.body(null, (await resources(d)).some((r) => r.href === file) ? 403 : 404)
         const range = freeBusyQuery.parse(parsed.detail)['time-range']
@@ -386,7 +395,11 @@ app.all('/dav/*', async (c) => {
       }
       if (!collection && !current) return c.body(null, 404)
       if (method === 'DELETE' && current) {
-        if (!permits('records.archive', d.slug)) return c.body(null, 403)
+        if (d.todo?.personal) {
+          await dismissPersonal(current)
+          return c.body(null, 204)
+        }
+        if (!device.trash || !permits('records.archive', d.slug)) return c.body(null, 403)
         await save({ trashed: true, version: current.entry.version }, 'DAV', current.entry.id)
         await db.execute(sql`delete from sync_resources where record=${current.entry.id}`)
         return c.body(null, 204)
@@ -432,7 +445,7 @@ app.all('/dav/*', async (c) => {
       const prefix = cal ? 'c:calendar' : 'a:addressbook'
       const supported = (name: string) =>
         `<d:supported-report><d:report><${name}/></d:report></d:supported-report>`
-      const busyReport = cal ? supported('c:free-busy-query') : ''
+      const busyReport = cal && !d.todo ? supported('c:free-busy-query') : ''
       const reports =
         [prefix + '-query', prefix + '-multiget', 'd:sync-collection'].map(supported).join('') +
         busyReport
@@ -451,7 +464,7 @@ app.all('/dav/*', async (c) => {
             '<d:privilege><d:read/></d:privilege>' +
             (device.write ? '<d:privilege><d:write/></d:privilege>' : ''),
         }
-        if (cal && url !== principalPath) {
+        if (cal && !d.todo && url !== principalPath) {
           values['d:supported-report-set'] = busyReport
           values['d:current-user-privilege-set'] += '<d:privilege><c:read-free-busy/></d:privilege>'
         }
@@ -461,7 +474,9 @@ app.all('/dav/*', async (c) => {
           values['cs:getctag'] = token
           values['d:supported-report-set'] = reports
           if (cal) {
-            values['c:supported-calendar-component-set'] = '<c:comp name="VEVENT"/>'
+            values['c:supported-calendar-component-set'] = d.todo
+              ? '<c:comp name="VTODO"/>'
+              : '<c:comp name="VEVENT"/>'
             values['c:supported-calendar-data'] =
               '<c:calendar-data content-type="text/calendar" version="2.0"/>'
             values['i:calendar-color'] = xml(d.color + 'FF')
@@ -555,6 +570,13 @@ app.all('/dav/*', async (c) => {
       if (parsed?.request === 'free-busy-query') return c.body(null, 404)
     }
     if (error instanceof Problem && error.status === 401) {
+      if (c.req.header('authorization')) {
+        if (failures.size >= 4096) failures.delete(failures.keys().next().value ?? '')
+        const bucket = failures.get(peer) ?? { start: Date.now(), count: 0 }
+        bucket.count++
+        failures.set(peer, bucket)
+        rejected.add(1, { protocol: 'dav' })
+      }
       c.header('WWW-Authenticate', 'Basic realm="Lifebase", charset="UTF-8"')
       return c.body(null, 401)
     }

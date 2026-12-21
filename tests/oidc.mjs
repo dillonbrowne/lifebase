@@ -115,6 +115,15 @@ export async function oidcFixture(alice, origin) {
       assert.equal(response.headers.get('location'), origin + '/')
       assert(challengeVerified)
       if (link) return
+      if (!alice) {
+        const setup = await fetch(origin + '/api/v1/sync', {
+          method: 'POST',
+          headers: { origin, cookie: cookies(response), 'content-type': 'application/json' },
+          body: JSON.stringify({ label: 'SSO phone', protocol: 'reminders', kind: 'tasks' }),
+        })
+        assert.equal(setup.status, 200)
+        assert((await setup.json()).password)
+      }
       return (
         await fetch(origin + '/api/v1/collaboration', { headers: { cookie: cookies(response) } })
       ).json()

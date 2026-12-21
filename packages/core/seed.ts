@@ -7,6 +7,8 @@ export const defaults: Workspace['objects'] = [
   object('Tasks', 'Task', 'CircleCheckBig', '#33866e', [
     status,
     f('Due', 'date'),
+    f('Due time', 'time'),
+    f('Time zone', 'timezone'),
     f('Priority', 'select', ['High', 'Medium', 'Low']),
     f('Project', 'relation', [], 'projects'),
     f('Repeat', 'select', ['Daily', 'Weekly', 'Monthly']),

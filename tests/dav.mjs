@@ -49,6 +49,100 @@ await isolated(async ({ origin, sql }) => {
     return { text, etag: response.headers.get('etag'), type: response.headers.get('content-type') }
   }
   const folder = '/dav/calendars/meetings/'
+  const todo = await api('sync', {
+    label: 'Shopping',
+    protocol: 'reminders',
+    device: cal.device,
+    kind: 'tasks',
+    folder: 'Shopping',
+    write: true,
+  })
+  const list = `/dav/calendars/${todo.id}/`
+  const file = list + 'bread.ics'
+  const manage = (data) => api('sync/devices', data)
+  assert.match((await dav(todo, 'PROPFIND', list, 207)).text, /VTODO/)
+  await dav(todo, 'GET', folder, 404)
+  await dav(cal, 'GET', list, 404)
+  const task = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:bread
+SUMMARY:Bread
+DESCRIPTION:Bake a loaf
+DUE;TZID=America/New_York:20260308T101500
+PRIORITY:1
+RRULE:FREQ=WEEKLY
+STATUS:NEEDS-ACTION
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Bake bread
+TRIGGER:-PT10M
+END:VALARM
+END:VTODO
+END:VCALENDAR`.replaceAll('\n', '\r\n')
+  const add = await dav(todo, 'PUT', file, 201, task, { 'if-none-match': '*' })
+  const get = await dav(todo, 'GET', file, 200)
+  assert.match(get.text, /DUE;TZID=America\/New_York:20260308T101500/)
+  assert.match(get.text, /TRIGGER:-PT10M/)
+  assert.equal(add.etag, get.etag)
+  const filter = (day) =>
+    `<c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:"><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"><c:time-range start="202603${day}T140000Z" end="202603${day}T150000Z"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`
+  assert.match((await dav(todo, 'REPORT', list, 207, filter('08'))).text, /bread\.ics/)
+  assert.doesNotMatch((await dav(todo, 'REPORT', list, 207, filter('09'))).text, /bread\.ics/)
+  assert.equal((await dav(todo, 'PUT', file, 204, get.text)).etag, get.etag)
+  const done = get.text.replace('NEEDS-ACTION', 'COMPLETED')
+  await dav(todo, 'PUT', file, 204, done, { 'if-match': get.etag })
+  await dav(todo, 'PUT', file, 412, done, { 'if-match': get.etag })
+  await dav(todo, 'DELETE', file, 403)
+  const loaf = (await api('workspace')).records.filter((r) => r.title === 'Bread')
+  assert.equal(loaf.length, 2)
+  assert(
+    loaf.every(
+      (r) => r.folderPath === 'Shopping' && r.data.priority === 'High' && r.data.due_time === '10:15',
+    ),
+  )
+  assert.equal(loaf.find((r) => r.data.status === 'To do').data.due, '2026-03-15')
+  const note = await api('records', { kind: 'notes', title: 'Review', body: 'Do not publish this text' })
+  await api('collaboration/' + note.id, { action: 'remind', at: '2027-03-08T12:00:00Z' })
+  const personal = await api('sync', {
+    label: 'Record alerts',
+    kind: 'notes',
+    protocol: 'personal',
+    write: true,
+  })
+  const alerts = `/dav/calendars/${personal.id}/`
+  const message = (await dav(personal, 'GET', alerts, 200)).text
+  assert.match(message, /Review/)
+  assert.doesNotMatch(message, /Do not publish/)
+  const alarmId = message.match(/UID:([a-f0-9-]+)/)[1]
+  await dav(
+    personal,
+    'PUT',
+    alerts + alarmId + '.ics',
+    204,
+    message.replace('NEEDS-ACTION', 'COMPLETED'),
+  )
+  assert.doesNotMatch((await dav(personal, 'GET', alerts, 200)).text, /Review/)
+  assert.deepEqual(await api('records/' + note.id), note)
+  await manage({ action: 'rename', id: cal.device, label: 'iPhone' })
+  assert((await api('sync/devices')).devices.some((d) => d.label === 'iPhone'))
+  await manage({ action: 'pauseDevice', id: cal.device, suspended: true })
+  await dav(cal, 'PROPFIND', '/dav/', 401)
+  await dav(todo, 'GET', file, 401)
+  await manage({ action: 'pauseDevice', id: cal.device, suspended: false })
+  const { issued: rotated } = await manage({ action: 'rotate', id: todo.id })
+  await dav(todo, 'GET', file, 401)
+  await dav(rotated, 'GET', file, 200)
+  await manage({ action: 'readOnly', id: todo.id })
+  await dav(rotated, 'PUT', file, 403, done)
+  await manage({ action: 'policy', enabled: false })
+  await dav(cal, 'PROPFIND', '/dav/', 401)
+  await manage({ action: 'policy', enabled: true })
+  await manage({ action: 'revokeDevice', id: personal.device })
+  await dav(personal, 'GET', alerts, 401)
+  console.log(
+    'VTODO lists, time zones, recurrence, private record reminders and grouped device lifecycle passed',
+  )
   const books = '/dav/addressbooks/people/'
   const event = folder + 'meeting.ics'
   const contact = books + 'friend.vcf'

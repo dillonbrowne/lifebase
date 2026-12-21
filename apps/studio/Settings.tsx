@@ -745,6 +745,12 @@ export default function Settings() {
         })}
       </nav>
       <section aria-label={tab} tabIndex={0} key={tab}>
+        {tab === 'Security' && (
+          <Button variant="outline" onClick={() => set('Device sync')}>
+            <Smartphone />
+            App passwords
+          </Button>
+        )}
         <Panel />
       </section>
     </div>

@@ -1437,6 +1437,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my devices and workspace policy
+         * @description Minimum access: owner.
+         */
+        get: operations["syncDevices"];
+        put?: never;
+        /**
+         * Manage devices and rotate app passwords
+         * @description Minimum access: owner.
+         */
+        post: operations["manageSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync": {
         parameters: {
             query?: never;
@@ -14785,6 +14809,293 @@ export interface operations {
             };
         };
     };
+    syncDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        devices: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            suspended: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    manageSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "policy";
+                    enabled: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "rename";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                } | {
+                    /** @enum {string} */
+                    action: "revokeDevice";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @enum {string} */
+                    action: "pauseDevice";
+                    /** Format: uuid */
+                    id: string;
+                    suspended: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "pause";
+                    /** Format: uuid */
+                    id: string;
+                    suspended: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "readOnly";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @enum {string} */
+                    action: "rotate";
+                    /** Format: uuid */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                        issued?: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            kind: string;
+                            /** @enum {string} */
+                            protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                            write: boolean;
+                            expires: string | null;
+                            used: string | null;
+                            /** Format: uuid */
+                            device: string | null;
+                            suspended: boolean;
+                            lastSuccess: string | null;
+                            failure: number | null;
+                            mapping: {
+                                status: string;
+                                /** @default To do */
+                                open?: string;
+                                /** @default Done */
+                                done?: string;
+                                due?: string;
+                                time?: string;
+                                zone?: string;
+                                priority?: string;
+                                repeat?: string;
+                            } | null;
+                            folder: string | null;
+                            trash: boolean;
+                            /** Format: uri */
+                            url: string;
+                            password?: string;
+                        };
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     syncConnections: {
         parameters: {
             query?: never;
@@ -14806,10 +15117,29 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
                         write: boolean;
                         expires: string | null;
                         used: string | null;
+                        /** Format: uuid */
+                        device: string | null;
+                        suspended: boolean;
+                        lastSuccess: string | null;
+                        failure: number | null;
+                        mapping: {
+                            status: string;
+                            /** @default To do */
+                            open?: string;
+                            /** @default Done */
+                            done?: string;
+                            due?: string;
+                            time?: string;
+                            zone?: string;
+                            priority?: string;
+                            repeat?: string;
+                        } | null;
+                        folder: string | null;
+                        trash: boolean;
                     }[];
                 };
             };
@@ -14909,7 +15239,23 @@ export interface operations {
                     label: string;
                     kind: string;
                     /** @enum {string} */
-                    protocol: "caldav" | "carddav" | "subscription";
+                    protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                    /** Format: uuid */
+                    device?: string;
+                    mapping?: {
+                        status: string;
+                        /** @default To do */
+                        open?: string;
+                        /** @default Done */
+                        done?: string;
+                        due?: string;
+                        time?: string;
+                        zone?: string;
+                        priority?: string;
+                        repeat?: string;
+                    };
+                    folder?: string;
+                    trash?: boolean;
                     /** @default false */
                     write?: boolean;
                     /** Format: date-time */
@@ -14930,10 +15276,29 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
                         write: boolean;
                         expires: string | null;
                         used: string | null;
+                        /** Format: uuid */
+                        device: string | null;
+                        suspended: boolean;
+                        lastSuccess: string | null;
+                        failure: number | null;
+                        mapping: {
+                            status: string;
+                            /** @default To do */
+                            open?: string;
+                            /** @default Done */
+                            done?: string;
+                            due?: string;
+                            time?: string;
+                            zone?: string;
+                            priority?: string;
+                            repeat?: string;
+                        } | null;
+                        folder: string | null;
+                        trash: boolean;
                         /** Format: uri */
                         url: string;
                         password?: string;

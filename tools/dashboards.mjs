@@ -64,6 +64,15 @@ const panels = {
     'Backup duration · seconds':
       'lifebase_backup_duration_seconds_sum / lifebase_backup_duration_seconds_count',
   },
+  'Device sync': {
+    'Operations / s': rate('device', 'protocol,operation'),
+    'Traffic direction': rate('device', 'direction,protocol'),
+    'Results / s': rate('device', 'protocol,outcome'),
+    'Device p95 · seconds': latency('lifebase_device'),
+    'Conflicts in 1 h':
+      'sum by(protocol)(increase(lifebase_device_operations_total{outcome="conflict"}[1h]))',
+    'Failed logins in 5 min': 'sum by(protocol)(increase(lifebase_sync_auth_failures_total[5m]))',
+  },
   Integrations: {
     'DAV requests / s': rate('sync', 'method,status'),
     'Webhook backlog': 'lifebase_webhook_pending',

@@ -5,7 +5,7 @@ import { app, base, route, body, ok, success, params } from './http'
 import { origin, digest } from './identity'
 import { db, principal, rootDB, scoped } from '../../packages/db'
 import { definitions } from '../../packages/db/repository'
-import { member, writer } from '../../packages/permissions'
+import { administrator, member, writer } from '../../packages/permissions'
 import {
   authorize,
   canReadAllFields,
@@ -15,32 +15,124 @@ import {
   rule,
 } from '../../packages/permissions/policy'
 import { Problem } from '../../packages/core/service'
+import { duration, meter } from '../../packages/observability'
 import { credentialOptions } from '../../packages/contracts/permissions'
 import {
   connectionInput,
   connectionInfo,
   issuedConnection,
+  devices,
+  syncCommand,
+  syncResult,
+  suggestedTasks,
+  type TaskFields,
   collectionExport,
   exchangeFile,
   type SyncProtocol,
 } from '../../packages/contracts/sync'
 import { exportData } from '../../packages/core/dav'
-import type { Definition } from '../../packages/contracts'
+import { hierarchyEnabled, type Definition } from '../../packages/contracts'
+import type { SyncDefinition } from '../../packages/core/tasks-dav'
 
-const list = sql`id,label,protocol,kind,write,expires::text,used::text`
+const list = sql`id,label,protocol,kind,write,expires::text,used::text,device,suspended,last_success::text as "lastSuccess",failure,mapping,folder,trash`
 const path = base + '/sync'
 const unavailable = () => new Problem('Connection unavailable', 401)
+const enabled = async () => !(await db.execute(sql`select 1 from sync_policy where not enabled`)).length
+function fresh(at?: number) {
+  if (!at || Date.now() - at > 600000 || principal().credential)
+    throw new Problem('Sign in again to authorize device access. Use your usual sign-in method.', 403)
+}
+function issued(row: unknown, token: string) {
+  const result = connectionInfo.parse(row)
+  return result.protocol === 'subscription'
+    ? { ...result, url: origin + '/calendar/' + token + '.ics' }
+    : { ...result, url: origin + '/dav/', password: token }
+}
+app.openapi(
+  route('syncDevices', 'Sync', 'List my devices and workspace policy', 'owner', {
+    method: 'get',
+    path: path + '/devices',
+    responses: ok(devices),
+  }),
+  async (c) =>
+    c.json(
+      devices.parse({
+        enabled: await enabled(),
+        devices: await db.execute(sql`select id,label,suspended from sync_devices order by label,id`),
+      }),
+      200,
+    ),
+)
+
+app.openapi(
+  route('manageSync', 'Sync', 'Manage devices and rotate app passwords', 'owner', {
+    method: 'post',
+    path: path + '/devices',
+    request: body(syncCommand),
+    responses: ok(syncResult),
+  }),
+  async (c) => {
+    const input = c.req.valid('json')
+    const success = { ok: true as const }
+    if (input.action === 'policy') {
+      if (!administrator() || principal().policy)
+        throw new Problem('Workspace administrator required', 403)
+      if (input.enabled) fresh(c.var.verifiedAt)
+      await db.execute(
+        sql`insert into sync_policy(enabled) values(${input.enabled}) on conflict(tenant) do update set enabled=excluded.enabled`,
+      )
+    } else {
+      const { id } = input
+      if (
+        input.action === 'rotate' ||
+        ((input.action === 'pauseDevice' || input.action === 'pause') && !input.suspended)
+      ) {
+        fresh(c.var.verifiedAt)
+        if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
+      }
+      const token = randomBytes(32).toString('base64url')
+      // The RLS policy admits only credentials belonging to this member in this workspace.
+      const [row] = await db.execute(
+        input.action === 'rename'
+          ? sql`update sync_devices set label=${input.label} where id=${id} returning id`
+          : input.action === 'revokeDevice'
+            ? sql`delete from sync_devices where id=${id} returning id`
+            : input.action === 'pauseDevice'
+              ? sql`update sync_devices set suspended=${input.suspended} where id=${id} returning id`
+              : input.action === 'pause'
+                ? sql`update sync_connections set suspended=${input.suspended} where id=${id} returning id`
+                : input.action === 'readOnly'
+                  ? sql`update sync_connections set write=false where id=${id} returning id`
+                  : sql`update sync_connections set digest=${digest(token)},used=null,last_success=null,failure=null where id=${id} and (expires is null or expires>now()) returning ${list}`,
+      )
+      if (!row) throw new Problem('Device or connection unavailable', 404)
+      if (input.action === 'rotate') {
+        const item = connectionInfo.parse(row)
+        await collection(item.kind, item.protocol, item.mapping, item.folder)
+        return c.json({ ...success, issued: issued(row, token) }, 200)
+      }
+    }
+    return c.json(success, 200)
+  },
+)
 export function protocol(d: Definition) {
   if (d.module?.id === 'contacts' && d.module.source === 'people') return 'carddav'
   if (d.module?.id === 'calendar' && d.module.source === 'meetings') return 'caldav'
   return undefined
 }
-async function collection(kind: string, method?: SyncProtocol) {
+async function collection(
+  kind: string,
+  method?: SyncProtocol,
+  mapping?: TaskFields | null,
+  folder?: string | null,
+): Promise<SyncDefinition> {
   const d = (await definitions()).find((x) => x.slug === kind)
+  const tasks = method === 'reminders'
+  const special = tasks || method === 'personal'
   if (
     !d?.enabled ||
-    !protocol(d) ||
-    (method && protocol(d) !== (method === 'subscription' ? 'caldav' : method))
+    (!special &&
+      (!protocol(d) || (method && protocol(d) !== (method === 'subscription' ? 'caldav' : method))))
   )
     throw new Problem('Install the matching module first', 409)
   if (
@@ -48,10 +140,50 @@ async function collection(kind: string, method?: SyncProtocol) {
     !canReadAllFields(kind) ||
     !permits('schema.read', kind) ||
     (method === 'subscription' && (!writer() || !permits('sharing.links', kind))) ||
-    (protocol(d) === 'carddav' && !permits('files.read', kind))
+    (!special && protocol(d) === 'carddav' && !permits('files.read', kind))
   )
     throw new Problem('Full collection read and export permissions required', 403)
-  return d
+  if (!special) return d
+  if (folder != null && !hierarchyEnabled(d)) throw new Problem('Hierarchy is disabled', 409)
+  if (method === 'personal')
+    return { ...d, todo: { personal: true, origin, folder }, label: `${d.label} · Personal reminders` }
+  if (d.module?.id === 'finance' || protocol(d)) throw new Problem('Choose a task-compatible object')
+  const fields = mapping ?? suggestedTasks(d)
+  if (!fields) throw new Problem('Map a completion field')
+  const get = (k: string) => d.fields.find((f) => f.key === k)
+  const status = get(fields.status)
+  const priority = fields.priority && get(fields.priority)
+  const names = [
+    fields.status,
+    fields.due,
+    fields.time,
+    fields.zone,
+    fields.priority,
+    fields.repeat,
+  ].filter((k): k is string => !!k)
+  if (
+    new Set(names).size !== names.length ||
+    !status ||
+    (status.type !== 'checkbox' &&
+      (!['select', 'status'].includes(status.type) ||
+        ![fields.open, fields.done].every((s) => status.options.includes(s)))) ||
+    (fields.due && get(fields.due)?.type !== 'date') ||
+    (fields.time && get(fields.time)?.type !== 'time') ||
+    (fields.zone && get(fields.zone)?.type !== 'timezone') ||
+    (fields.priority &&
+      (!priority ||
+        priority.type !== 'select' ||
+        !['High', 'Medium', 'Low'].every((v) => priority.options.includes(v)))) ||
+    (fields.repeat &&
+      (fields.repeat !== 'repeat' ||
+        kind !== 'tasks' ||
+        fields.status !== 'status' ||
+        fields.done !== 'Done' ||
+        fields.due !== 'due' ||
+        !get(fields.repeat)))
+  )
+    throw new Problem('Incompatible reminder fields', 409)
+  return { ...d, todo: { personal: false, fields, origin, folder }, label: folder || d.label }
 }
 app.openapi(
   route('syncConnections', 'Sync', 'List my devices and calendar subscriptions', 'owner', {
@@ -82,8 +214,14 @@ app.openapi(
   ),
   async (c) => {
     const { label, protocol: method, kind, write, expires } = c.req.valid('json')
-    if (principal().credential) throw unavailable()
-    await collection(kind, method)
+    fresh(c.var.verifiedAt)
+    if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
+    const input = c.req.valid('json')
+    const d = await collection(kind, method, input.mapping, input.folder)
+    if ((input.mapping && method !== 'reminders') || (input.folder != null && !d.todo))
+      throw new Problem('Invalid mapping')
+    const mapping = d.todo?.fields ?? null
+    const trash = write && method !== 'personal' && (input.trash ?? method !== 'reminders')
     if (expires && Date.parse(expires) <= Date.now()) throw new Problem('Choose a future expiration')
     if (write && (!writer() || rule(kind)?.writeFields || !permits('records.update', kind)))
       throw new Problem('Full edit access required', 403)
@@ -92,11 +230,11 @@ app.openapi(
       'schema.read',
       ...(method === 'carddav' ? ['files.read'] : []),
       ...(method === 'subscription' ? ['sharing.links'] : []),
-      ...(write
+      ...(write && method !== 'personal'
         ? [
             'records.create',
             'records.update',
-            'records.archive',
+            ...(trash ? ['records.archive'] : []),
             ...(method === 'carddav' ? ['files.upload'] : []),
           ]
         : []),
@@ -108,19 +246,27 @@ app.openapi(
       }),
     )
     const token = randomBytes(32).toString('base64url')
+    let device = c.req.valid('json').device
+    if (method === 'subscription') device = undefined
+    else if (device) {
+      if (
+        !(
+          await db.execute(
+            sql`select id from sync_devices where id=${device} and not suspended for share`,
+          )
+        ).length
+      )
+        throw new Problem('Device unavailable', 404)
+    } else {
+      const [created] = await db.execute(
+        sql`insert into sync_devices(label) values(${label}) returning id`,
+      )
+      device = z.uuid().parse(created?.['id'])
+    }
     const [row] =
-      await db.execute(sql`insert into sync_connections(label,protocol,kind,write,digest,restrictions,expires)
-    values(${label},${method},${kind},${write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null}) returning ${list}`)
-    const result = connectionInfo.parse(row)
-    return c.json(
-      {
-        ...result,
-        ...(method === 'subscription'
-          ? { url: origin + '/calendar/' + token + '.ics' }
-          : { url: origin + '/dav/', password: token }),
-      },
-      200,
-    )
+      await db.execute(sql`insert into sync_connections(label,protocol,kind,write,digest,restrictions,expires,device,mapping,folder,trash)
+    values(${label},${method},${kind},${write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null},${device ?? null},${mapping ? JSON.stringify(mapping) : null}::jsonb,${input.folder ?? null},${trash}) returning ${list}`)
+    return c.json(issued(row, token), 200)
   },
 )
 app.openapi(
@@ -154,11 +300,16 @@ app.openapi(
   },
 )
 
+const operations = meter.createCounter('lifebase.device.operations')
+const elapsed = duration('lifebase.device.duration')
+const active = sql`not suspended and (expires is null or expires>clock_timestamp())
+  and (device is null or exists(select from sync_devices d where d.id=sync_connections.device and not d.suspended))
+  and not exists(select from sync_policy p where p.tenant=sync_connections.tenant and not p.enabled)`
 export async function connected<T>(
   token: string,
   user: string | undefined,
   operation: string,
-  work: (d: Definition, connection: z.infer<typeof connectionInfo>) => Promise<T>,
+  work: (d: SyncDefinition, connection: z.infer<typeof connectionInfo>) => Promise<T>,
 ) {
   if (!/^[\w-]{43}$/.test(token)) throw unavailable()
   const hash = digest(token)
@@ -167,7 +318,7 @@ export async function connected<T>(
     tenant: string
     restrictions: unknown
   }>(sql`select ${list},principal,tenant,restrictions from sync_connections
-    where digest=${hash} and (expires is null or expires>now())`)
+    where digest=${hash} and ${active}`)
   if (!row) throw unavailable()
   const device = connectionInfo.parse(row)
   if (device.protocol === 'subscription' ? user !== undefined : device.id !== user) throw unavailable()
@@ -177,27 +328,92 @@ export async function connected<T>(
     'rest',
   )
   let decision = 'denied'
+  let status = 500
+  const start = performance.now()
   try {
     const result = await scoped(p, async () => {
-      const d = await collection(device.kind, device.protocol)
+      const d = await collection(device.kind, device.protocol, device.mapping, device.folder)
+      if (device.mapping) {
+        const [meta] = await db.execute(sql`select field_ids from object_types where slug=${d.slug}`)
+        const fields = z.record(z.string(), z.uuid()).parse(meta?.['field_ids'])
+        const bound = z
+          .object({
+            ceilings: z.array(
+              z.object({
+                identities: z.array(
+                  z.object({ slug: z.string(), fields: z.record(z.string(), z.uuid()) }),
+                ),
+              }),
+            ),
+          })
+          .parse(row.restrictions)
+        const before = bound.ceilings[0]?.identities.find((x) => x.slug === d.slug)?.fields
+        for (const [k, v] of Object.entries(device.mapping))
+          if (v && k !== 'done' && k !== 'open' && (!fields[v] || before?.[v] !== fields[v]))
+            throw new Problem('Remap replaced reminder fields', 409)
+      }
       const result = await work(d, {
         ...device,
         write:
-          device.write && writer() && !rule(d.slug)?.writeFields && permits('records.update', d.slug),
+          device.write &&
+          writer() &&
+          !rule(d.slug)?.writeFields &&
+          (device.protocol === 'personal' || permits('records.update', d.slug)),
       })
+      status = result instanceof Response ? result.status : 200
       if (
         !(
           await rootDB.execute(
-            sql`update sync_connections set used=now() where id=${device.id} and digest=${hash} and (expires is null or expires>now()) returning id`,
+            sql`update sync_connections set used=now(),failure=${status >= 400 ? status : null},
+            last_success=case when ${status}::int<400 then now() else last_success end
+            where id=${device.id} and digest=${hash} and write=${device.write} and ${active} returning id`,
           )
         ).length
       )
         throw unavailable()
       return result
     })
-    decision = 'allowed'
+    if (status < 400) decision = 'allowed'
     return result
+  } catch (error) {
+    status = error instanceof Problem ? error.status : error instanceof z.ZodError ? 400 : 500
+    await rootDB.execute(
+      sql`update sync_connections set failure=${status},used=now() where id=${device.id} and digest=${hash} and ${active}`,
+    )
+    throw error
   } finally {
+    const verb = [
+      'GET',
+      'HEAD',
+      'PROPFIND',
+      'REPORT',
+      'PUT',
+      'DELETE',
+      'LOGIN',
+      'SELECT',
+      'FETCH',
+      'APPEND',
+      'STORE',
+      'EXPUNGE',
+    ].includes(operation)
+      ? operation
+      : 'other'
+    const outcome =
+      status === 409 || status === 412
+        ? 'conflict'
+        : status >= 500
+          ? 'failure'
+          : status >= 400
+            ? 'rejected'
+            : 'success'
+    const tags = {
+      protocol: device.protocol,
+      operation: verb,
+      direction: ['PUT', 'DELETE', 'STORE', 'EXPUNGE', 'APPEND'].includes(verb) ? 'upload' : 'download',
+      outcome,
+    }
+    operations.add(1, tags)
+    elapsed.record((performance.now() - start) / 1000, tags)
     await rootDB.execute(sql`insert into audit_events(tenant,actor,credential,operation,resource,decision,request)
     values(${p.tenant},${p.id},${device.id},${device.protocol + '.' + operation},${device.kind},${decision},${crypto.randomUUID()})`)
   }

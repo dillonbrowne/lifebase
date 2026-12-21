@@ -45,6 +45,8 @@ docker compose -f deploy/cluster.compose.yaml up -d --scale api=5 --scale worker
 
 The migration service must exit successfully. The loopback gateway listens on `LIFEBASE_PORT` (4310 by default) and refreshes Docker DNS. Terminate TLS at your ingress. Allow DNS to settle after scaling. To release resources use `docker compose -f deploy/cluster.compose.yaml down`. The database runs independently.
 
+For Code Mode on a single Docker host, append `-f deploy/cluster-code.compose.yaml` after `-f deploy/cluster.compose.yaml` on every command. The isolated runner receives neither the shared environment nor network access. The only shared volume holds a disposable Unix socket. A PostgreSQL transaction holds one of three execution slots per credential across API replicas. Losing the API connection releases its slots. Do not attach a sandbox to the API network.
+
 ## Kubernetes
 
 Replace `lifebase:release` in both manifests with your immutable private image reference. Apply in the intended namespace, with an existing Secret named `lifebase` or one created from the configuration above. The Service has no external ingress by default.

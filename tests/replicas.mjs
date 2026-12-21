@@ -189,6 +189,58 @@ try {
     assert.equal((await api(d, path, undefined, 'GET', token)).body, '')
     await api(b, 'keys/' + key.hash, undefined, 'DELETE')
     await api(d, path, undefined, 'GET', token, 401)
+    const program = await api(a, 'keys', {
+      label: 'distributed-code',
+      scope: 'custom',
+      permissions: {
+        interfaces: ['code'],
+        policy: {
+          global: ['mcp.code'],
+          objects: [{ kind: 'notes', allow: ['records.create', 'records.read', 'schema.read'] }],
+        },
+      },
+    })
+    const execute = async (node, code) => {
+      const response = await fetch(node.base + '/api/v1/mcp', {
+        method: 'POST',
+        headers: {
+          origin,
+          authorization: 'Bearer ' + program.secret,
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'execute', arguments: { code } },
+        }),
+      })
+      assert.equal(response.status, 200)
+      return (await response.json()).result
+    }
+    // Hold the workspace write fence to keep all three sandboxes in flight.
+    const attempts = await db.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(27414811)`
+      const pending = [a, b, c].map((p) =>
+        execute(p, `async()=>lifebase.records.create({record:{kind:"notes",title:"interrupted"}})`),
+      )
+      await until(
+        async () =>
+          Number(
+            (
+              await db`select count(*) n from pg_locks where database=(select oid from pg_database where datname=current_database()) and locktype='advisory' and classid between 27414860 and 27414862 and granted`
+            )[0].n,
+          ) === 3,
+      )
+      assert.match((await execute(d, 'async()=>true')).content[0].text, /Too many executions/)
+      const grant = (await api(e, 'keys')).find((x) => x.label === 'distributed-code')
+      await api(e, 'keys/' + grant.id, { suspended: true }, 'PATCH')
+      return { pending }
+    })
+    for (const result of await Promise.all(attempts.pending)) assert.equal(result.isError, true)
+    assert.equal((await db`select id from records where value->>'title'='interrupted'`).length, 0)
+    console.log('Distributed Code Mode limits and in-flight revocation passed')
     const calendar = library.find((m) => m.id === 'calendar')
     const bindings = suggestedBindings(calendar, (await api(a, 'workspace')).objects)
     await api(a, 'modules', {

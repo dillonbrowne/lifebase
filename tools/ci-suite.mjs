@@ -51,12 +51,14 @@ try {
     LIFEBASE_BACKUP_CONFIG_DIR: join(dir, 'config'),
     LIFEBASE_BACKUPS_DIR: join(dir, 'backups'),
   })
-  if (suite === 'integration' || suite === 'productivity') {
+  if (['integration', 'productivity', 'replicas'].includes(suite)) {
     env.LIFEBASE_SANDBOX = join(dir, 'q.sock')
-    env.ACCOUNT_BROWSER = 'true'
     await ready(start('apps/sandbox/runner.mjs'), async () =>
       (await stat(env.LIFEBASE_SANDBOX)).isSocket(),
     )
+  }
+  if (suite === 'integration' || suite === 'productivity') {
+    env.ACCOUNT_BROWSER = 'true'
     await run(suite)
   } else if (['modules', 'dav', 'passwordless', 'performance', 'cache'].includes(suite)) {
     if (suite === 'performance') env.TEST_CACHE_BENCHMARK = 'true'

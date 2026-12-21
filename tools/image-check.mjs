@@ -107,6 +107,8 @@ async function clusterCheck(id, checkDevice, cursor) {
         '-f',
         'deploy/cluster.compose.yaml',
         '-f',
+        'deploy/cluster-code.compose.yaml',
+        '-f',
         overlay,
         ...args,
       ],
@@ -139,6 +141,17 @@ async function clusterCheck(id, checkDevice, cursor) {
       await delay(500)
     }
     const health = await api('system-health')
+    assert.equal(
+      cluster(
+        'exec',
+        '-T',
+        'api',
+        'node',
+        '-e',
+        `require('node:net').connect(process.env.LIFEBASE_SANDBOX,function(){console.log('connected');this.end()})`,
+      ).trim(),
+      'connected',
+    )
     assert.deepEqual(health.replicas, { apis: 2, workers: 1 })
     assert.equal(health.cache.status, 'disabled')
     assert.equal(await checkDevice(), cursor)
@@ -154,7 +167,7 @@ async function clusterCheck(id, checkDevice, cursor) {
     )
   } finally {
     try {
-      cluster('down', '--remove-orphans')
+      cluster('down', '-v', '--remove-orphans')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

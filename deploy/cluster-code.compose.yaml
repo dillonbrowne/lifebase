@@ -1,0 +1,28 @@
+# Optional single-host Code Mode. Only a Unix socket crosses this boundary.
+services:
+  sandbox:
+    image: ${LIFEBASE_IMAGE:?Set the tested Lifebase image}
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 32
+    mem_limit: 512m
+    cpus: 1
+    command: ['node', 'apps/sandbox/runner.mjs']
+    volumes:
+      - sandbox:/run/lifebase
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'test', '-S', '/run/lifebase/code.sock']
+      interval: 5s
+      retries: 5
+  api:
+    depends_on:
+      sandbox: { condition: service_healthy }
+    environment:
+      LIFEBASE_SANDBOX: /run/lifebase/code.sock
+    volumes:
+      - sandbox:/run/lifebase:ro
+volumes:
+  sandbox:

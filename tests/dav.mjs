@@ -152,6 +152,143 @@ END:VCARD`.replaceAll('\n', '\r\n')
   assert.match((await dav(cal, 'REPORT', folder, 207, query('05'))).text, /amended\.ics/)
   assert.doesNotMatch((await dav(cal, 'REPORT', folder, 207, query('08'))).text, /amended\.ics/)
   assert.doesNotMatch(await (await fetch(sub.url)).text(), /overrides|Moved earlier/)
+  const comp = (name, children = '') => `<c:comp-filter name="${name}">${children}</c:comp-filter>`
+  const alarm = (children = '') => comp('VALARM', children)
+  const absent = '<c:is-not-defined/>'
+  const prop = (name, children = '') => `<c:prop-filter name="${name}">${children}</c:prop-filter>`
+  const textMatch = (name, value) => prop(name, `<c:text-match>${value}</c:text-match>`)
+  const during = (start, end) => `<c:time-range start="${start}" end="${end}"/>`
+  const find = async (criteria, status = 207) => {
+    const body = `<c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:">
+      <d:prop><d:getetag/></d:prop><c:filter>${comp('VCALENDAR', criteria)}</c:filter>
+    </c:calendar-query>`
+    const { text } = await dav(cal, 'REPORT', folder, status, body, { depth: '1' })
+    if (status !== 207) {
+      assert.match(text, /<c:valid-filter\/>/)
+      return []
+    }
+    const rows = new XMLParser({ removeNSPrefix: true }).parse(text).multistatus.response ?? []
+    return [rows]
+      .flat()
+      .map((r) => r.href)
+      .sort((a, b) => a.localeCompare(b))
+  }
+  const findEvent = (criteria) => find(comp('VEVENT', criteria))
+  const amendedPath = folder + 'amended.ics'
+  const both = [amendedPath, event]
+  const firstTrigger = during('20260307T150500Z', '20260307T150501Z')
+  const nextTrigger = during('20260308T140500Z', '20260308T140501Z')
+  const movedTime = during('20260305T143000Z', '20260305T144500Z')
+  assert.deepEqual(await findEvent(alarm()), both)
+  assert.deepEqual(await findEvent(textMatch('UID', 'holiday') + alarm(absent)), [allDay])
+  assert.deepEqual(await findEvent(textMatch('UID', 'sync-test') + alarm(absent)), [])
+  assert.deepEqual(await findEvent(alarm(firstTrigger)), both)
+  assert.deepEqual(await findEvent(alarm(nextTrigger + textMatch('ACTION', 'display'))), [event])
+  assert.deepEqual(await findEvent(alarm(during('20260308T140400Z', '20260308T140500Z'))), [])
+  assert.deepEqual(await findEvent(movedTime + alarm()), [])
+  assert.deepEqual(await findEvent(movedTime + alarm(absent)), [amendedPath])
+  assert.deepEqual(await findEvent(movedTime + textMatch('SUMMARY', 'Tea')), [])
+  assert.deepEqual(
+    await findEvent(during('20260307T151500Z', '20260307T161500Z') + alarm(nextTrigger)),
+    [],
+  )
+  assert.deepEqual(await find(textMatch('VERSION', '3.0') + comp('VEVENT', alarm())), [])
+  assert.deepEqual(await find(comp('VEVENT', alarm()) + comp('VTIMEZONE', absent)), both)
+  assert.deepEqual(await find(comp('VEVENT', absent)), [])
+  const reminders = folder + 'reminders.ics'
+  await dav(
+    cal,
+    'PUT',
+    reminders,
+    201,
+    `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:alarm-series
+SUMMARY:Two alarms
+DTSTART:20310401T100000Z
+DURATION:PT1H
+RRULE:FREQ=DAILY;COUNT=4
+EXDATE:20310403T100000Z
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Wrap up
+TRIGGER;RELATED=END:-PT5M
+DURATION:PT10M
+REPEAT:2
+END:VALARM
+BEGIN:VALARM
+ACTION:AUDIO
+TRIGGER;VALUE=DATE-TIME:20310331T080000Z
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:alarm-series
+RECURRENCE-ID:20310402T100000Z
+DTSTART:20310405T120000Z
+DURATION:PT1H
+SUMMARY:Moved alarm
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Moved
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:alarm-series
+RECURRENCE-ID:20310404T100000Z
+DTSTART:20310404T100000Z
+DURATION:PT1H
+STATUS:CANCELLED
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER;RELATED=END:-PT5M
+DESCRIPTION:Cancelled
+END:VALARM
+END:VEVENT
+END:VCALENDAR`.replaceAll('\n', '\r\n'),
+  )
+  const display = textMatch('ACTION', 'DISPLAY')
+  const audio = textMatch('ACTION', 'AUDIO')
+  const absolute = during('20310331T080000Z', '20310331T080001Z')
+  const lastRepeat = during('20310401T111500Z', '20310401T111501Z')
+  const endParam = '<c:param-filter name="RELATED"><c:text-match>END</c:text-match></c:param-filter>'
+  const relative = alarm(lastRepeat + display + prop('TRIGGER', endParam))
+  assert.deepEqual(await findEvent(relative), [reminders])
+  assert.deepEqual(await findEvent(alarm(absolute + audio + prop('DESCRIPTION', absent))), [reminders])
+  const valueParam =
+    '<c:param-filter name="VALUE"><c:text-match>DATE-TIME</c:text-match></c:param-filter>'
+  assert.deepEqual(await findEvent(alarm(absolute + prop('TRIGGER', valueParam))), [reminders])
+  assert.deepEqual(await findEvent(alarm(lastRepeat + prop('TRIGGER', valueParam))), [])
+  assert.deepEqual(await findEvent(alarm(absolute + display)), [])
+  assert.deepEqual(await findEvent(alarm(lastRepeat + audio)), [])
+  assert.deepEqual(await findEvent(alarm(audio + textMatch('DESCRIPTION', 'Wrap up'))), [])
+  assert.deepEqual(await findEvent(alarm(audio) + relative), [reminders])
+  assert.deepEqual(await findEvent(alarm(audio) + alarm(textMatch('ACTION', 'EMAIL'))), [])
+  assert.deepEqual(
+    await findEvent(prop('DTEND', during('20310401T110000Z', '20310401T110001Z')) + relative),
+    [reminders],
+  )
+  assert.deepEqual(await findEvent(alarm(during('20310401T112500Z', '20310401T112501Z'))), [])
+  for (const day of ['02', '03', '04']) {
+    assert.deepEqual(await findEvent(alarm(during(`203104${day}T105500Z`, `203104${day}T105501Z`))), [])
+  }
+  const movedAlarm = alarm(during('20310405T114500Z', '20310405T114501Z') + display)
+  assert.deepEqual(await findEvent(textMatch('SUMMARY', 'Moved alarm') + movedAlarm), [reminders])
+  assert.deepEqual(await findEvent(textMatch('SUMMARY', 'Two alarms') + movedAlarm), [])
+  for (const invalid of [
+    alarm(),
+    comp('VEVENT', alarm(absent + display)),
+    comp('VEVENT', alarm(firstTrigger + nextTrigger)),
+    comp('VEVENT', alarm('<c:time-range/>')),
+    comp('VEVENT', alarm(prop('ACTION', firstTrigger))),
+    comp('VEVENT', alarm(prop('ACTION', absent + '<c:text-match>AUDIO</c:text-match>'))),
+  ])
+    await find(invalid, 403)
+  await dav(cal, 'DELETE', reminders, 204)
+  console.log(
+    'Recursive CalDAV filters: scoped absence, sibling alarms, absolute, start/end-relative and repeated triggers, DST, excluded/cancelled and moved instances passed',
+  )
   const multiget = (path, options) =>
     `<c:calendar-multiget xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:">
       <d:prop><d:getetag/><d:getcontentlength/><c:calendar-data>${options}</c:calendar-data></d:prop>

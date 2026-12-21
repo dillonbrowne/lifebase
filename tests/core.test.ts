@@ -4,6 +4,8 @@ import {
   calendarData,
   calendarWindow,
   calendarIntersects,
+  calendarMatches,
+  type ComponentFilter,
   freeBusyComponent,
 } from '../packages/core/calendar-report'
 import {
@@ -21,6 +23,29 @@ import { retention } from '../packages/contracts/backups'
 import { scaleQuantity, globMatches, checklist } from '../packages/contracts/productivity'
 import { amount, formatAmount } from '../packages/contracts/finance'
 import { nextReminder } from '../packages/core/reminders'
+it('distinguishes local-day alarms from elapsed hours across the fall DST transition', () => {
+  const doc = (trigger: string) =>
+    ICAL.Component.fromString(`BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:fall-back
+DTSTART;TZID=America/New_York:20261101T100000
+BEGIN:VALARM
+TRIGGER:${trigger}
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+END:VALARM
+END:VEVENT
+END:VCALENDAR`)
+  const component = (
+    name: string,
+    children: ComponentFilter[],
+    range?: ReturnType<typeof calendarWindow>,
+  ): ComponentFilter => ({ name, children, range, absent: false, properties: [] })
+  const before = calendarWindow('20261031T140000Z', '20261031T140001Z')
+  const filter = component('vcalendar', [component('vevent', [component('valarm', [], before)])])
+  expect(calendarMatches(doc('-P1D'), filter)).toBe(true)
+  expect(calendarMatches(doc('-PT24H'), filter)).toBe(false)
+})
 it('merges busy and tentative periods independently, omitting transparent and zero-length events', () => {
   const event = (start: string, duration: string, extra = '') =>
     ICAL.Component.fromString(

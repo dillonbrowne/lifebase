@@ -4,6 +4,7 @@ import { Problem } from './service'
 
 type Component = InstanceType<typeof ICAL.Component>
 type Time = InstanceType<typeof ICAL.Time>
+type Duration = InstanceType<typeof ICAL.Duration>
 type Event = InstanceType<typeof ICAL.Event>
 type Property = InstanceType<typeof ICAL.Property>
 export type CalendarSelection = {
@@ -158,6 +159,158 @@ function* instances(
 
 export function calendarIntersects(doc: Component, range: CalendarWindow) {
   return !instances(doc, range).next().done
+}
+
+type ValueFilter = { name: string; match: (values: string[]) => boolean }
+export type CalendarPropertyFilter = ValueFilter & {
+  range: CalendarWindow | undefined
+  parameters: ValueFilter[]
+}
+export type ComponentFilter = {
+  name: string
+  absent: boolean
+  range: CalendarWindow | undefined
+  properties: CalendarPropertyFilter[]
+  children: ComponentFilter[]
+}
+
+const contains = (range: CalendarWindow, time: number) => range.from <= time && time < range.to
+
+function matchesProperty(part: Component, filter: CalendarPropertyFilter, slot?: Instance) {
+  const { name, match, parameters, range } = filter
+  const props = part.getAllProperties(name)
+  // RFC 4791 §9.9 also defines the effective DTEND for a DURATION.
+  if (
+    range &&
+    part.name === 'vevent' &&
+    name === 'dtend' &&
+    !props.length &&
+    part.hasProperty('duration')
+  )
+    return !parameters.length && (!slot || contains(range, slot.to))
+  if (!props.length) return match([])
+  return props.some((prop) => {
+    if (
+      !parameters.every((param) => {
+        // ical.js stores an explicit non-default VALUE in the jCal type slot.
+        const value =
+          param.name === 'value' && prop.type !== prop.getDefaultType()
+            ? prop.type
+            : prop.getParameter(param.name)
+        return param.match(value === undefined ? [] : Array.isArray(value) ? value.map(String) : [value])
+      })
+    )
+      return false
+    if (!range) return match(prop.getValues().map(String))
+    if (part.name === 'vevent' && (name === 'dtstart' || name === 'dtend'))
+      return !slot || contains(range, name === 'dtstart' ? slot.from : slot.to)
+    const time = prop.getFirstValue()
+    return time instanceof ICAL.Time && contains(range, unix(time, prop))
+  })
+}
+
+function relativeTrigger(slot: Instance, end: boolean, trigger: Duration) {
+  const anchor = end ? slot.to : slot.from
+  const seconds = trigger.toSeconds()
+  const days = (trigger.days + trigger.weeks * 7) * (trigger.isNegative ? -1 : 1)
+  if (!days) return anchor + seconds
+  // A day before a meeting is the same local time on the previous date,
+  // whereas 24 hours before it is always exactly 86400 seconds earlier.
+  const part = slot.item.component
+  const prop = (end && part.getFirstProperty('dtend')) || part.getFirstProperty('dtstart')
+  const tzid = prop?.getParameter('tzid')
+  const source = prop?.getFirstValue()
+  if (typeof tzid !== 'string' || !(source instanceof ICAL.Time)) return anchor + seconds
+  const remainder = seconds - days * 86400
+  if (source.zone.tzid === 'floating')
+    return (
+      Temporal.Instant.fromEpochMilliseconds(anchor * 1000)
+        .toZonedDateTimeISO(tzid)
+        .add({ days }).epochMilliseconds /
+        1000 +
+      remainder
+    )
+  const local = utc(anchor).convertToZone(source.zone)
+  local.day += days
+  return local.toUnixTime() + remainder
+}
+
+function alarmMatches(alarm: Component, range: CalendarWindow, slot?: Instance) {
+  const prop = alarm.getFirstProperty('trigger')
+  const trigger = prop?.getFirstValue()
+  let first: number
+  if (trigger instanceof ICAL.Time) first = unix(trigger, prop)
+  else if (trigger instanceof ICAL.Duration) {
+    // During the static pass a relative alarm still needs an occurrence.
+    if (!slot) return true
+    const end = String(prop?.getParameter('related')).toUpperCase() === 'END'
+    first = relativeTrigger(slot, end, trigger)
+  } else return false
+  if (contains(range, first)) return true
+  const repeat = alarm.getFirstPropertyValue('repeat')
+  const duration = alarm.getFirstPropertyValue('duration')
+  if (typeof repeat !== 'number' || repeat <= 0 || !(duration instanceof ICAL.Duration)) return false
+  const step = duration.toSeconds()
+  if (step <= 0) return false
+  // Jump directly to the first possible repeat, even for large REPEAT values.
+  const index = Math.max(1, Math.ceil((range.from - first) / step))
+  return index <= repeat && contains(range, first + index * step)
+}
+
+function matchesPart(part: Component, filter: ComponentFilter, slot?: Instance): boolean {
+  if (filter.range && part.name === 'valarm' && !alarmMatches(part, filter.range, slot)) return false
+  if (!filter.properties.every((p) => matchesProperty(part, p, slot))) return false
+  return filter.children.every((child) => {
+    const parts = part.getAllSubcomponents(child.name)
+    if (child.absent) return parts.length === 0
+    if (child.name === 'vevent') return matchesEvents(part, parts, child)
+    return parts.some((nested) => matchesPart(nested, child, slot))
+  })
+}
+
+function matchesEvents(doc: Component, parts: Component[], filter: ComponentFilter) {
+  if (filter.range && !filter.properties.length && !filter.children.length)
+    return calendarIntersects(doc, filter.range)
+  // Reject unrelated components before expanding possibly unbounded rules.
+  const candidates = new Set(parts.filter((p) => matchesPart(p, filter)))
+  if (!candidates.size) return false
+  let timed = !!filter.range
+  let to = filter.range?.to ?? Infinity
+  for (const property of filter.properties) {
+    if (property.range && (property.name === 'dtstart' || property.name === 'dtend')) {
+      timed = true
+      to = Math.min(to, property.range.to)
+    }
+  }
+  for (const child of filter.children) {
+    if (child.name !== 'valarm' || !child.range) continue
+    timed = true
+    // The parent can start after the requested alarm window. A negative
+    // trigger widens the iterator cutoff; absolute alarms have no such bound.
+    let latest = -Infinity
+    for (const part of candidates) {
+      for (const alarm of part.getAllSubcomponents('valarm')) {
+        if (!matchesPart(alarm, child)) continue
+        const trigger = alarm.getFirstPropertyValue('trigger')
+        if (!(trigger instanceof ICAL.Duration)) latest = Infinity
+        else {
+          const zoneSlack = trigger.days || trigger.weeks ? 86400 : 0
+          latest = Math.max(latest, child.range.to - trigger.toSeconds() + zoneSlack)
+        }
+      }
+    }
+    to = Math.min(to, latest)
+  }
+  if (!timed) return true
+  for (const slot of instances(doc, { from: filter.range?.from ?? -Infinity, to })) {
+    const part = slot.item.component
+    if (candidates.has(part) && matchesPart(part, filter, slot)) return true
+  }
+  return false
+}
+
+export function calendarMatches(doc: Component, filter: ComponentFilter) {
+  return filter.absent ? doc.name !== filter.name : doc.name === filter.name && matchesPart(doc, filter)
 }
 
 function project(part: Component, selection: CalendarSelection) {

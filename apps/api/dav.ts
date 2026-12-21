@@ -16,14 +16,16 @@ import {
   exportData,
   freeBusy,
   isCalendar,
-  intersects,
-  matchesResource,
+  matchesCalendar,
+  matchesCard,
   type Resource,
 } from '../../packages/core/dav'
 import { permits } from '../../packages/permissions/policy'
 import {
   CalendarLimit,
   calendarWindow,
+  type ComponentFilter,
+  type CalendarPropertyFilter,
   type CalendarReport,
   type CalendarSelection,
 } from '../../packages/core/calendar-report'
@@ -114,12 +116,11 @@ function selectComponent(input: unknown): [string, CalendarSelection] {
 const calendarInterval = z
   .strictObject({ '@_start': z.string(), '@_end': z.string() })
   .transform((v) => calendarWindow(v['@_start'], v['@_end']))
-const freeBusyQuery = z.strictObject({
-  'time-range': z
-    .strictObject({ '@_start': z.string().optional(), '@_end': z.string().optional() })
-    .refine((v) => v['@_start'] !== undefined || v['@_end'] !== undefined)
-    .transform((v) => calendarWindow(v['@_start'], v['@_end'])),
-})
+const timeRange = z
+  .strictObject({ '@_start': z.string().optional(), '@_end': z.string().optional() })
+  .refine((v) => v['@_start'] !== undefined || v['@_end'] !== undefined)
+  .transform((v) => calendarWindow(v['@_start'], v['@_end']))
+const freeBusyQuery = z.strictObject({ 'time-range': timeRange })
 const dataRequest = z.strictObject({
   '@_content-type': z.literal('text/calendar').optional(),
   '@_version': z.literal('2.0').optional(),
@@ -186,6 +187,78 @@ function propertyFilter(raw: unknown) {
     },
   }
 }
+const namedFilter = z.strictObject({
+  '@_name': calendarName,
+  'is-not-defined': z.literal('').optional(),
+})
+const parameterCriteria = namedFilter.extend({ 'text-match': z.unknown().optional() })
+const propertyCriteria = parameterCriteria.extend({
+  'time-range': timeRange.optional(),
+  'param-filter': z.unknown().optional(),
+})
+const componentCriteria = namedFilter.extend({
+  'time-range': timeRange.optional(),
+  'prop-filter': z.unknown().optional(),
+  'comp-filter': z.unknown().optional(),
+})
+function checkAbsence(filter: z.infer<typeof namedFilter>) {
+  const absent = filter['is-not-defined'] !== undefined
+  if (absent && Object.keys(filter).length !== 2) throw new Problem('Conflicting absence test')
+  return absent
+}
+const dateProperties = new Set([
+  'completed',
+  'created',
+  'dtend',
+  'dtstamp',
+  'dtstart',
+  'due',
+  'last-modified',
+])
+function calendarPropertyFilter(input: unknown): CalendarPropertyFilter {
+  const part = propertyCriteria.parse(input)
+  checkAbsence(part)
+  const range = part['time-range']
+  if (range && (!dateProperties.has(part['@_name']) || part['text-match'] !== undefined))
+    throw new Problem('Invalid property time range')
+  const parameters = array(part['param-filter']).map((raw) => {
+    const param = parameterCriteria.parse(raw)
+    checkAbsence(param)
+    return propertyFilter(param)
+  })
+  return { ...propertyFilter(part), range, parameters }
+}
+const parents: Record<string, string[]> = {
+  vcalendar: [''],
+  vevent: ['vcalendar'],
+  vtodo: ['vcalendar'],
+  vjournal: ['vcalendar'],
+  vfreebusy: ['vcalendar'],
+  vtimezone: ['vcalendar'],
+  standard: ['vtimezone'],
+  daylight: ['vtimezone'],
+  valarm: ['vevent', 'vtodo'],
+}
+function componentFilter(input: unknown, parent = ''): ComponentFilter {
+  const part = componentCriteria.parse(input)
+  const name = part['@_name']
+  const range = part['time-range']
+  if (
+    !(Object.hasOwn(parents, name) && parents[name]?.includes(parent)) &&
+    !(parent && name.startsWith('x-'))
+  )
+    throw new Problem('Invalid calendar component hierarchy')
+  if (range && !['vevent', 'valarm', 'vtodo', 'vjournal', 'vfreebusy'].includes(name))
+    throw new Problem('Invalid component time range')
+  return {
+    name,
+    range,
+    absent: checkAbsence(part),
+    properties: array(part['prop-filter']).map(calendarPropertyFilter),
+    children: array(part['comp-filter']).map((child) => componentFilter(child, name)),
+  }
+}
+const calendarFilter = z.strictObject({ 'comp-filter': z.unknown() })
 const missing = (path: string) =>
   `<d:response>${href(path)}<d:status>HTTP/1.1 404 Not Found</d:status></d:response>`
 const response = (path: string, values: Record<string, string>, requested: string[]) => {
@@ -449,31 +522,27 @@ app.all('/dav/*', async (c) => {
         return multi(results.join(''))
       }
       if (request !== target + '-query') return c.body(null, 403)
-      const filter = object(detail['filter'])
-      let conditions = filter
-      let candidates = items
       if (cal) {
-        const component = object(object(filter['comp-filter'])['comp-filter'])
-        if (component['@_name'] && component['@_name'] !== 'VEVENT') return multi('')
-        const range = object(component['time-range'])
-        const start = z.string().optional().parse(range['@_start']),
-          end = z.string().optional().parse(range['@_end'])
-        if (start !== undefined || end !== undefined) {
-          const window = calendarWindow(start, end)
-          candidates = items.filter((r) => intersects(d, r, window))
+        let filter: ComponentFilter
+        try {
+          filter = componentFilter(calendarFilter.parse(detail['filter'])['comp-filter'])
+        } catch (error) {
+          if (error instanceof z.ZodError || error instanceof Problem)
+            return c.body(`<d:error ${ns}><c:valid-filter/></d:error>`, 403, xmlType)
+          throw error
         }
-        conditions = component
+        return multi(await members(items.filter((r) => matchesCalendar(d, r, filter))))
       }
+      const conditions = object(detail['filter'])
       const filters = array(conditions['prop-filter']).map(propertyFilter)
-      if (!filters.length) return multi(await members(candidates))
+      if (!filters.length) return multi(await members(items))
       const selected: Resource[] = []
-      for (const r of candidates)
-        if (await matchesResource(d, r, filters, cal || conditions['@_test'] === 'allof'))
-          selected.push(r)
+      for (const r of items)
+        if (await matchesCard(d, r, filters, conditions['@_test'] === 'allof')) selected.push(r)
       return multi(await members(selected))
     })
   } catch (error) {
-    if (parsed?.request === 'free-busy-query' && error instanceof CalendarLimit)
+    if (error instanceof CalendarLimit)
       return c.body(`<d:error ${ns}><d:number-of-matches-within-limits/></d:error>`, 507, xmlType)
     // A valid device with no current collection access must not discover
     // the target via a free-busy query (RFC 4791 §7.10).

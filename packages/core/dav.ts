@@ -13,8 +13,9 @@ import { requireLevel } from '../permissions'
 import { Problem, save } from './service'
 import {
   calendarData,
-  calendarIntersects,
+  calendarMatches,
   freeBusyComponent,
+  type ComponentFilter,
   type CalendarReport,
   type CalendarWindow,
 } from './calendar-report'
@@ -416,28 +417,25 @@ export async function renderResource(d: Definition, r: Resource, report?: Calend
 }
 // Match individual properties of the same representation served by GET.
 // Do not load attachment bytes just to test whether a PHOTO exists.
-export async function matchesResource(
+export async function matchesCard(
   d: Definition,
   r: Resource,
   filters: { name: string; match: (values: string[]) => boolean }[],
   all: boolean,
 ) {
-  const cal = isCalendar(d)
-  const parts = cal ? writeEvent(d, r).getAllSubcomponents('vevent') : [await writeCard(d, r, false)]
-  return parts.some((part) => {
-    const test = ({ name, match }: (typeof filters)[number]) => {
-      const values = part.getAllProperties(name).map((p) => {
-        const v = raw(p)
-        return Array.isArray(v) ? v.join(';') : string(v)
-      })
-      if (!cal && name === 'photo' && r.entry.data[key(d, 'photo')]) values.push('')
-      return match(values)
-    }
-    return all ? filters.every(test) : filters.some(test)
-  })
+  const card = await writeCard(d, r, false)
+  const test = ({ name, match }: (typeof filters)[number]) => {
+    const values = card.getAllProperties(name).map((p) => {
+      const v = raw(p)
+      return Array.isArray(v) ? v.join(';') : string(v)
+    })
+    if (name === 'photo' && r.entry.data[key(d, 'photo')]) values.push('')
+    return match(values)
+  }
+  return all ? filters.every(test) : filters.some(test)
 }
-export function intersects(d: Definition, r: Resource, range: CalendarWindow) {
-  return calendarIntersects(writeEvent(d, r), range)
+export function matchesCalendar(d: Definition, r: Resource, filter: ComponentFilter) {
+  return calendarMatches(writeEvent(d, r), filter)
 }
 export function freeBusy(d: Definition, items: Resource[], range: CalendarWindow) {
   function* calendars() {

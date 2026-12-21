@@ -1,0 +1,9 @@
+---
+import mark from '../../../../public/mark.svg?raw'
+import { url } from '../lib/product'
+---
+
+<a class="nav__logo" href={url()}>
+  <span aria-hidden="true" set:html={mark} />
+  Lifebase
+</a>

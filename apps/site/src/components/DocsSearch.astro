@@ -1,0 +1,77 @@
+---
+import { Search } from 'lucide-react'
+import { url } from '../lib/product'
+---
+
+<div class="doc-search" hidden>
+  <label>
+    <Search size={18} />
+    <input
+      type="search"
+      aria-label="Search documentation"
+      placeholder="Search docs"
+      data-src={url('search.json')}
+      autocomplete="off"
+    />
+  </label>
+  <div class="results" hidden>
+    <p role="status"></p>
+    <ol></ol>
+  </div>
+</div>
+<script>
+  import { match, type SearchEntry } from '../lib/search'
+  const root = document.querySelector<HTMLElement>('.doc-search')
+  const input = root?.querySelector('input')
+  const results = root?.querySelector<HTMLElement>('.results')
+  const status = results?.querySelector('p')
+  const list = results?.querySelector('ol')
+  if (root && input && results && status && list) {
+    root.hidden = false
+    let pending: Promise<SearchEntry[]> | undefined
+    input.addEventListener('input', async () => {
+      results.hidden = !input.value.trim()
+      list.replaceChildren()
+      if (results.hidden) return
+      status.textContent = 'Searching…'
+      try {
+        pending ??= fetch(input.dataset.src ?? '').then(async (response) => {
+          if (!response.ok) throw Error('Index unavailable')
+          return response.json() as Promise<SearchEntry[]>
+        })
+        const entries = await pending
+        const hits = match(entries, input.value)
+        status.textContent = hits.length
+          ? `${hits.length} matching ${hits.length === 1 ? 'guide' : 'guides'}`
+          : 'No matches. Try “backups” or “tasks”.'
+        list.replaceChildren(
+          ...hits.map((hit) => {
+            const item = document.createElement('li')
+            const link = document.createElement('a')
+            link.href = hit.href
+            link.textContent = hit.title
+            const text = document.createElement('span')
+            text.textContent = hit.snippet
+            link.append(text)
+            item.append(link)
+            return item
+          }),
+        )
+      } catch {
+        pending = undefined
+        status.textContent = 'Search unavailable. Browse the guides below.'
+      }
+    })
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        results.hidden = true
+        input.focus()
+        input.value = ''
+      }
+    })
+    document.addEventListener('click', (event) => {
+      if (event.target instanceof Node && !root.contains(event.target)) results.hidden = true
+      else if (event.target === input && input.value) results.hidden = false
+    })
+  }
+</script>

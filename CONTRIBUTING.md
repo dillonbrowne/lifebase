@@ -14,6 +14,8 @@ This agreement covers your intentional contributions to Lifebase, not your other
 
 ## Development
 
+For the Astro site, canonical Markdown sources and browser checks, see [Website and docs](docs/SITE.md).
+
 Install Node 26 LTS, pnpm 10.33, Docker Compose and Chrome. Follow the local database setup in [README.md](README.md), then run `pnpm install --frozen-lockfile` and `pnpm dev`. Studio runs at `http://127.0.0.1:5173`; `/api/docs` on the API server serves the generated Scalar reference.
 
 - Define data contracts in `packages/contracts`. Add API operations in `apps/api`, classify them explicitly in `packages/operations/registry.ts` and update `packages/sdk`. Run `pnpm sdk:generate` and check in the declarations. Studio calls the SDK and uses controls from `packages/ui`.

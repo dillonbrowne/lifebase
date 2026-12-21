@@ -1,0 +1,227 @@
+.catalog,
+.compare {
+  padding-bottom: 96px;
+}
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 48px;
+}
+.jump a,
+.category a,
+.choices a,
+.compare td a {
+  color: var(--p-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.jump a,
+.category a,
+.choices a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.catalog a:hover,
+.compare a:hover {
+  text-decoration-thickness: 2px;
+}
+.catalog > section,
+.choices section {
+  padding-block: 40px;
+  border-top: 1px solid var(--rule);
+}
+.catalog > section {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 64px;
+  align-items: start;
+}
+.catalog h2,
+.compare h2 {
+  font-size: clamp(32px, 3.3vw, 50px);
+  font-weight: 500;
+}
+.category {
+  position: sticky;
+  top: calc(var(--nav) + 24px);
+}
+.category p,
+.choices p {
+  margin: 16px 0;
+  max-width: 45ch;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.category a {
+  margin-top: 12px;
+}
+.catalog dl,
+.catalog dd {
+  margin: 0;
+}
+.catalog dl > div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+  padding-block: 18px;
+}
+.catalog dl > div:first-child {
+  padding-top: 0;
+}
+.catalog dl > div + div,
+.module-list details + details {
+  border-top: 1px solid var(--rule);
+}
+.catalog dt,
+.catalog summary strong {
+  font-weight: 500;
+}
+.catalog dd,
+.catalog summary {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.catalog summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding-block: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.catalog summary::-webkit-details-marker {
+  display: none;
+}
+.catalog summary strong {
+  display: block;
+  font-size: 22px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.catalog summary:hover strong {
+  color: var(--p-accent);
+}
+.catalog summary svg {
+  flex: none;
+  color: var(--p-accent);
+}
+.catalog details[open] svg {
+  transform: rotate(45deg);
+}
+.catalog details dl {
+  padding: 22px 24px 4px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--p-surface);
+  font-size: 16px;
+}
+.table-scroll {
+  overflow: auto;
+  isolation: isolate;
+}
+.compare table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.compare caption {
+  text-align: left;
+  padding: 0 0 14px;
+  font-size: 16px;
+  color: var(--muted);
+}
+.compare :is(td, th) {
+  text-align: left;
+  padding: 22px 18px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.45;
+}
+.compare th {
+  font-weight: 500;
+}
+.compare thead th {
+  font-size: 21px;
+}
+.compare tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--p-bg);
+  width: 15%;
+  padding-left: 0;
+}
+.compare tr > :nth-child(2) {
+  background: #e3efe6;
+}
+.compare thead th:nth-child(2) {
+  border-radius: 12px 12px 0 0;
+}
+.compare td a {
+  text-decoration-color: #8aaf9a;
+}
+.compare .fine {
+  font-size: 15px;
+  margin: 16px 0 72px;
+  color: var(--muted);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 64px;
+  margin-top: 32px;
+}
+.choices a {
+  margin-right: 22px;
+  font-size: 16px;
+}
+@media (max-width: 800px) {
+  .catalog > section,
+  .choices,
+  .catalog dl > div {
+    display: block;
+  }
+  .catalog dt {
+    margin-bottom: 6px;
+  }
+  .category {
+    position: static;
+    margin-bottom: 24px;
+  }
+  .catalog details dl {
+    padding: 16px 16px 0;
+  }
+  .jump {
+    gap: 0 16px;
+    margin-bottom: 24px;
+  }
+  .jump a {
+    font-size: 16px;
+  }
+  .catalog > section,
+  .choices section {
+    padding-block: 28px;
+  }
+  .compare :is(td, th) {
+    padding: 14px 12px;
+    font-size: 16px;
+  }
+  .compare tr > :first-child {
+    width: 105px;
+    font-size: 15px;
+  }
+  .compare table {
+    min-width: 820px;
+  }
+  .compare caption {
+    position: sticky;
+    left: 0;
+    width: 270px;
+  }
+}

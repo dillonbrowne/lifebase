@@ -1,0 +1,29 @@
+---
+import Docs from '../../layouts/Docs.astro'
+import { doc } from '../../lib/product'
+import { groups } from '../../lib/docs'
+import Action from '../../components/Action.astro'
+import StudioImage from '../../components/StudioImage.astro'
+---
+
+<Docs>
+  <p class="docs-lead">
+    Start with Docker, then plan a trip in Studio. You’ll learn how to connect a note, a task and a
+    project.
+  </p>
+  <div class="btn-row">
+    <Action>Install Lifebase</Action>
+    <Action secondary href={doc('start')}>Try your first project</Action>
+  </div>
+  <StudioImage />
+  <div class="guide-index">
+    {groups.map((group) => (
+      <section>
+        <h2>{group.name}</h2>
+        {group.pages.map((item) => (
+          <a href={item.href}>{item.title}</a>
+        ))}
+      </section>
+    ))}
+  </div>
+</Docs>

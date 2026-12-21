@@ -27,6 +27,9 @@ https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 https://github.com/ryanStark24/sfgraph
 
 Studio includes Inter and Source Serif 4 through Fontsource (SIL OFL 1.1).
+The static site includes Funnel Sans and Funnel Display through Fontsource
+(SIL OFL 1.1; see fonts.txt in the build), Lucide icons and the Taste
+frontend system, layout, motion and visual assets in apps/site/public/.
 The image includes Node.js, Debian packages, PostgreSQL client tools,
 ONNX Runtime, sharp and dynamically linked libvips and dependencies.
 For libvips source and build information see:

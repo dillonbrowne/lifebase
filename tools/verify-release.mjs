@@ -25,6 +25,8 @@ for (const task of [
   'sdk:check',
   'release:notes',
   'test:unit',
+  'site:build',
+  'site:test',
   'build',
   'test:components',
   'test:telemetry',

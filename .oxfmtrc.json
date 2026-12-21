@@ -2,5 +2,5 @@
   "printWidth": 105,
   "singleQuote": true,
   "semi": false,
-  "ignorePatterns": ["pnpm-lock.yaml", "dist/**", "test-results/**","openapi.json","packages/sdk/generated.d.ts","storybook-static/**"]
+  "ignorePatterns": ["pnpm-lock.yaml", "dist/**", "test-results/**","openapi.json","packages/sdk/generated.d.ts","storybook-static/**","apps/site/public/**","apps/site/dist/**","apps/site/.astro/**","apps/site/.taste-skill/**","apps/site/shots/**"]
 }

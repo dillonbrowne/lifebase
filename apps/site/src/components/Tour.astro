@@ -1,0 +1,126 @@
+---
+import { Progress } from '@lifebase/ui'
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ChefHat,
+  Circle,
+  FolderKanban,
+  MapPin,
+  Plane,
+  TrainFront,
+  ShoppingBasket,
+} from 'lucide-react'
+import { doc, library } from '../lib/product'
+const examples = [
+  {
+    label: 'Plan a trip',
+    title: 'Japan trip',
+    icon: FolderKanban,
+    body: 'Link the packing list to your trip. Keep local arrival times beside flight numbers and train reservations.',
+    guide: 'start',
+    action: 'Plan a project',
+    rows: [
+      [Plane, 'Flight to Tokyo', 'Haneda'],
+      [TrainFront, 'Train to Kyoto', 'Kyoto Station'],
+      [MapPin, 'Pottery workshop', 'Higashiyama'],
+    ],
+  },
+  {
+    label: 'Cook a meal',
+    title: 'Sunday pancakes',
+    icon: ChefHat,
+    body: 'Change the serving count and the fractions change with it. Turn the ingredients into a shopping list you can check off at the store.',
+    guide: 'modules',
+    action: 'Use the recipe tools',
+    rows: [
+      [ShoppingBasket, 'Flour', '1½ cups'],
+      [ShoppingBasket, 'Milk', '1 cup'],
+      [ShoppingBasket, 'Eggs', '2'],
+    ],
+  },
+  {
+    label: 'Track a goal',
+    title: 'Reading list',
+    icon: BookOpen,
+    body: 'Set a reading goal, save your notes alongside each book and link back to the person who recommended it.',
+    guide: 'organize',
+    action: 'Connect your records',
+    rows: [
+      [CheckCircle2, 'The Creative Act', 'Finished'],
+      [Circle, 'The Dispossessed', 'Reading'],
+      [Circle, 'A Pattern Language', 'Up next'],
+    ],
+  },
+] as const
+---
+
+<section class="section" id="tour">
+  <div class="wrap">
+    <div class="grid tour-grid">
+      <div class="span-5">
+        <div class="section-head">
+          <h2>From a note to a plan</h2>
+          <p>Start with a page. Add dates, tasks and links when you need them.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Workspace examples">
+          {examples.map((item, i) => (
+            <button
+              type="button"
+              class="tab"
+              role="tab"
+              id={`tab-${i}`}
+              aria-selected={i === 0 ? 'true' : 'false'}
+              aria-controls={`example-${i} preview-${i}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {examples.map((item, i) => (
+          <div
+            class="explanation"
+            id={`example-${i}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${i}`}
+            hidden={i !== 0}
+          >
+            <p>{item.body}</p>
+            <a class="link" href={doc(item.guide)}>
+              {item.action}
+              <ArrowRight size={16} />
+            </a>
+          </div>
+        ))}
+      </div>
+      <div class="frame frame--split span-6 start-7 tour-frame">
+        {examples.map(({ title, rows, icon: Icon }, i) => (
+          <div id={`preview-${i}`} class="paper" hidden={i !== 0}>
+            <Icon size={27} strokeWidth={1.7} />
+            <strong>{title}</strong>
+            {i === 0 ? (
+              <Progress value={65} />
+            ) : (
+              <span>{i === 1 ? '4 servings · 20 minutes' : '3 books'}</span>
+            )}
+            {rows.map(([Glyph, text, detail]) => (
+              <div class="line">
+                <Glyph size={18} />
+                <b>{text}</b>
+                <span>{detail}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+    <figure data-moment="marquee-row" class="ticker" aria-label="Optional Lifebase modules">
+      <ul class="mo-mq__track">
+        {library.map((module) => (
+          <li>{module.name}</li>
+        ))}
+      </ul>
+    </figure>
+  </div>
+</section>

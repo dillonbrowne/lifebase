@@ -1,0 +1,71 @@
+---
+import Nav from '../components/Nav.astro'
+import Footer from '../components/Footer.astro'
+import { url } from '../lib/product'
+import icon from '../../../../public/mark.svg?url'
+import share from '../../../../docs/images/studio.webp'
+import '../styles/site.css'
+interface Props {
+  title: string
+  description: string
+  home?: boolean
+}
+const { title, description, home = false } = Astro.props
+const origin = Astro.site ?? Astro.url
+const canonical = new URL(Astro.url.pathname, origin)
+const absolute = origin.hostname !== 'localhost'
+---
+
+<!doctype html>
+<html
+  lang="en"
+  data-type="software"
+  data-radius="soft"
+  data-buttons="pill"
+  data-ground="sky"
+  data-motion="on"
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#fbfbf7" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL(share.src, origin).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href={icon} type="image/svg+xml" />
+    {absolute && <link rel="canonical" href={canonical.href} />}
+    {absolute && <meta property="og:url" content={canonical.href} />}
+    <link rel="sitemap" href={url('sitemap.xml')} type="application/xml" />
+    <link rel="license" href={url('fonts.txt')} title="Font licenses" />
+    <link rel="stylesheet" href={url('system.css')} />
+    <link rel="stylesheet" href={url('ui/cards.css')} />
+    <link rel="stylesheet" href={url('motion/motion.css')} />
+    {home && <link rel="stylesheet" href={url('layout/layout.css')} />}
+    {home &&
+      ['moments', 'lib', 'counter-rolls/moment', 'marquee-row/moment'].map((x) => (
+        <link rel="modulepreload" href={url(`moments/${x}.js`)} />
+      ))}
+    <script is:inline>
+      document.documentElement.classList.add('m-enter', 'mo-js')
+      setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700)
+      setTimeout(() => document.documentElement.classList.add('mo-safe'), 2500)
+    </script>
+  </head>
+  <body class:list={{ home, inside: !home }}>
+    <!-- Software · Lifebase Forest · Funnel · centred · nav-centre · pill · sky · fluted-glass · marquee-row · counter-rolls · dark-band · close-type · footer-columns -->
+    <Nav />
+    <main id="top" tabindex="-1">
+      <slot />
+    </main>
+    <Footer home={home} />
+    <script is:inline type="module" src={url('system.js')}></script>
+    {home && <script is:inline type="module" src={url('layout/layout.js')}></script>}
+    <script is:inline type="module" src={url('motion/motion.js')}></script>
+  </body>
+</html>

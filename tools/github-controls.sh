@@ -51,7 +51,6 @@ while read -r policy; do
     .bypass_actors == $expected.bypass_actors and .enforcement == "active" and
     (.rules | contains($expected.rules))' >/dev/null
 done < <(jq -c '.[]' .github/policy/rulesets.json)
-envPath=/environments/release
 if [[ "$mode" == --apply ]]; then
   envConfig='{"can_admins_bypass":false,"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
   if [[ "$private" == false ]]; then
@@ -62,18 +61,25 @@ if [[ "$mode" == --apply ]]; then
 JSON
     envConfig=$(jq '.reviewers=[{"type":"User","id":32145095}] | .prevent_self_review=false' <<< "$envConfig")
   fi
-  put "$envPath" --input - <<< "$envConfig"
-  if [[ $(api "$envPath/deployment-branch-policies" --jq .total_count) == 0 ]]; then
-    api "$envPath/deployment-branch-policies" -X POST --silent -f name=main -f type=branch
-  fi
 fi
-verify "$envPath" '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies'
-verify "$envPath/deployment-branch-policies" '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+for envPath in /environments/release /environments/github-pages; do
+  if [[ "$private" == true && "$envPath" == /environments/github-pages ]]; then continue; fi
+  if [[ "$mode" == --apply ]]; then
+    put "$envPath" --input - <<< "$envConfig"
+    if [[ $(api "$envPath/deployment-branch-policies" --jq .total_count) == 0 ]]; then
+      api "$envPath/deployment-branch-policies" -X POST --silent -f name=main -f type=branch
+    fi
+  fi
+  verify "$envPath" '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies'
+  verify "$envPath/deployment-branch-policies" '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
+  if [[ "$private" == false ]]; then
+    verify "$envPath" 'any(.protection_rules[]; .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.id == 32145095))'
+  fi
+done
 if [[ "$private" == true ]]; then
   verify /actions/permissions/fork-pr-workflows-private-repos '(.run_workflows_from_fork_pull_requests or .send_write_tokens_to_workflows or .send_secrets_and_variables) | not'
   echo 'Private checks passed. Publication blocked. Apply the public-only controls at cutover.'
 else
-  verify "$envPath" 'any(.protection_rules[]; .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.id == 32145095))'
   verify /actions/permissions/fork-pr-contributor-approval '.approval_policy == "all_external_contributors"'
   verify /private-vulnerability-reporting .enabled
   verify '' '.security_and_analysis | .secret_scanning.status == "enabled" and .secret_scanning_push_protection.status == "enabled"'

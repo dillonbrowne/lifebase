@@ -1,0 +1,108 @@
+---
+import Site from './Site.astro'
+import DocsSearch from '../components/DocsSearch.astro'
+import { groups, pages } from '../lib/docs'
+import { doc, repo } from '../lib/product'
+import { ArrowRight, ArrowLeft, ChevronDown } from 'lucide-react'
+import '../styles/docs.css'
+interface Props {
+  page?: (typeof pages)[number]
+}
+const { page } = Astro.props
+const index = pages.findIndex((item) => item.slug === page?.slug)
+const prev = pages[index - 1],
+  next = pages[index + 1]
+const title = page?.title ?? 'Documentation'
+const description =
+  page?.raw
+    .replace(/^#+ .+\n/, '')
+    .replace(/[`*#]/g, '')
+    .trim()
+    .split('\n')[0]
+    ?.slice(0, 160) ||
+  'Install Lifebase, build your first project, connect devices and operate your own workspace.'
+---
+
+<Site title={`${title} · Lifebase docs`} description={description}>
+  <div class="wrap docs">
+    <aside>
+      <DocsSearch />
+      <details class="guide-menu" open>
+        <summary>
+          Browse guides <ChevronDown size={16} />
+        </summary>
+        <nav aria-label="Guides">
+          <a href={doc()}>Documentation home</a>
+          {groups.map((group) => (
+            <div>
+              <strong>{group.name}</strong>
+              {group.pages.map((item) => (
+                <a aria-current={item.slug === page?.slug ? 'page' : undefined} href={item.href}>
+                  {item.title}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </details>
+    </aside>
+    <article>
+      <h1 id={page?.heading}>{title}</h1>
+      {page?.toc.length ? (
+        <nav class="contents" aria-label="On this page">
+          <strong>On this page</strong>
+          {page.toc.map((item) => (
+            <a href={`#${item.id}`}>{item.title}</a>
+          ))}
+        </nav>
+      ) : null}
+      <slot />
+      {page && (
+        <>
+          <a
+            class="source"
+            href={`${repo}/blob/main/${page.file}${page.file === 'README.md' ? '#' + page.heading : ''}`}
+          >
+            View source on GitHub
+          </a>
+          <nav class="next" aria-label="Adjacent guides">
+            <a href={prev?.href ?? doc()}>
+              <ArrowLeft size={16} />
+              {prev?.title ?? 'Guides'}
+            </a>
+            {next && (
+              <a href={next.href}>
+                {next.title}
+                <ArrowRight size={16} />
+              </a>
+            )}
+          </nav>
+        </>
+      )}
+    </article>
+  </div>
+</Site>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.guide-menu')
+  const narrow = matchMedia('(max-width: 900px)')
+  const adapt = () => {
+    if (menu) menu.open = !narrow.matches
+  }
+  adapt()
+  narrow.addEventListener('change', adapt)
+  for (const code of document.querySelectorAll<HTMLElement>('.prose pre > code')) {
+    if (!navigator.clipboard) break
+    const button = document.createElement('button')
+    button.textContent = 'Copy'
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.innerText)
+        button.textContent = 'Copied'
+      } catch {
+        button.textContent = 'Select text to copy'
+      }
+      setTimeout(() => (button.textContent = 'Copy'), 2000)
+    })
+    code.before(button)
+  }
+</script>

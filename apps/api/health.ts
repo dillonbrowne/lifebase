@@ -47,11 +47,12 @@ app.openapi(
   async (c) => {
     owner()
     c.header('Cache-Control', 'no-store')
+    const metrics = await collectHealth()
     return c.json(
       health.parse({
-        ...(await collectHealth()),
+        ...metrics,
         ...summary(),
-        running: jobsRunning(),
+        running: metrics.replicas ? metrics.replicas.workers > 0 : jobsRunning(),
         release: info,
         exporters,
         telemetryErrors,

@@ -8,6 +8,8 @@ import { eq, sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { connection, db, rootDB, files, type Tx } from '../db'
 import { selection } from '../db/selection'
+import { runtime } from '../db/runtime'
+import { refreshSelection } from '../db/cluster'
 import { Problem } from '../core/service'
 
 type Stored = typeof files.$inferSelect
@@ -29,6 +31,30 @@ async function s3() {
   return { client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand }
 }
 export const checksum = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+// Offline, resumable conversion. Only change references after checking both
+// copies, and leave the source volume intact for a previous-image rollback.
+export async function migrateAttachments() {
+  const sql = rootDB.$client
+  const hashes = await sql<
+    { checksum: string }[]
+  >`select distinct checksum from attachments where storage='local'`
+  for (const { checksum: key } of hashes) {
+    const bytes = await new Response(
+      await streamFile({ storage: 'local', checksum: key, data: '' }),
+    ).bytes()
+    if (checksum(bytes) !== key) throw Error('Invalid local attachment')
+    await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(27414817,hashtext(${key}))`
+      await tx`insert into blob_registry(checksum,storage,data) values(${key},'postgres',${Buffer.from(bytes).toString('base64')}) on conflict do nothing`
+      const valid =
+        await tx`select 1 from blob_registry where checksum=${key} and storage='postgres' and checksum=encode(sha256(decode(data,'base64')),'hex')`
+      if (!valid.length) throw Error('Invalid database attachment')
+      await tx`update attachments set storage='postgres' where storage='local' and checksum=${key}`
+      await tx`delete from blob_registry where storage='local' and checksum=${key}`
+    })
+  }
+  return hashes.length
+}
 export async function store(tx: Tx, file: Attachment) {
   return observe('storage.write', () => persist(tx, file), { provider: mode })
 }
@@ -105,7 +131,7 @@ async function sharedBlobs(batch: { checksum: string; storage: string }[]) {
   if (!hashes.length) return shared
   const url = new URL(connection)
   const current = decodeURIComponent(url.pathname.slice(1))
-  const { active, previous, candidate } = selection()
+  const { active, previous, candidate } = runtime.cluster ? await refreshSelection() : selection()
   for (const name of new Set([active, previous, candidate])) {
     if (!name || name === current) continue
     url.pathname = '/' + name
@@ -141,7 +167,7 @@ export async function collectBlobs() {
       // Retire this database's orphan registration, leaving the shared
       // physical object under the other database's lifecycle.
       if (!removed.length || shared.has(`${storage}:${hash}`)) continue
-      if (storage === 'local') await rm(join(root, hash), { force: true })
+      if (storage === 'local' && !runtime.cluster) await rm(join(root, hash), { force: true })
       if (storage === 's3') {
         const { client, DeleteObjectCommand } = await s3()
         await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: 'lifebase/' + hash }))

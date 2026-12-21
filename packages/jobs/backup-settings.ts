@@ -4,6 +4,8 @@ import { CronExpressionParser } from 'cron-parser'
 import { seal, unseal } from '../ai/credentials'
 import { backupSettings, type BackupSettings } from '../contracts/backups'
 import { Problem } from '../core/service'
+import { runtime } from '../db/runtime'
+import { readControl, writeControl } from '../db/cluster'
 
 const env = process.env
 const directory = env['LIFEBASE_BACKUP_CONFIG_DIR'] || '.lifebase/secrets'
@@ -16,8 +18,8 @@ export const managed = !!(
 export async function configuration(): Promise<BackupSettings> {
   if (!managed) {
     try {
-      const wrapped = await readFile(path, 'utf8')
-      return backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
+      const wrapped = runtime.cluster ? await readControl('config') : await readFile(path, 'utf8')
+      if (wrapped) return backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
@@ -57,6 +59,8 @@ export async function resolveSettings(next: BackupSettings) {
   return { ...next, secret, encryptionKey }
 }
 export async function persistSettings(settings: BackupSettings) {
+  if (runtime.cluster)
+    return writeControl('config', await seal(JSON.stringify(settings), 'backup:configuration'))
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const temp = path + '.' + crypto.randomUUID()
   try {
@@ -68,4 +72,12 @@ export async function persistSettings(settings: BackupSettings) {
   } finally {
     await rm(temp, { force: true })
   }
+}
+export async function importBackupSettings() {
+  if (!runtime.cluster || runtime.role !== 'maintenance' || managed || (await readControl('config')))
+    throw Error('Backup configuration already managed')
+  const wrapped = await readFile(path, 'utf8')
+  const settings = backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
+  if (settings.destination !== 's3') throw Error('Configure an encrypted external destination first')
+  await persistSettings(await resolveSettings(settings))
 }

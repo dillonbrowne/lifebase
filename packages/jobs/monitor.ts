@@ -4,6 +4,23 @@ import { eachTenant } from '../permissions'
 import { meter } from '../observability'
 import { backupHealth } from './backup-health'
 import { cache } from '../cache'
+import { runtime } from '../db/runtime'
+import { replicas } from '../db/cluster'
+
+const nodes = meter.createGauge('lifebase.replicas')
+export async function reportFleet() {
+  if (!runtime.cluster) return
+  const fleet = await replicas()
+  if (fleet) {
+    nodes.record(fleet.apis, { role: 'api' })
+    nodes.record(fleet.workers, { role: 'worker' })
+  }
+  return fleet
+}
+export async function reportApi() {
+  gauges.memory.record(process.memoryUsage.rss())
+  await Promise.all([cache.health(), reportFleet()])
+}
 
 const gauges = {
   pending: meter.createGauge('lifebase.indexing.pending'),
@@ -41,5 +58,12 @@ export async function collectHealth() {
     memory: process.memoryUsage.rss(),
   }
   for (const key of Object.keys(gauges) as (keyof typeof gauges)[]) gauges[key].record(values[key])
-  return { ...values, postgres: String(row?.['version']).split(' ')[0], backup, cache: cacheHealth }
+  const fleet = await reportFleet()
+  return {
+    ...values,
+    postgres: String(row?.['version']).split(' ')[0],
+    backup,
+    cache: cacheHealth,
+    replicas: fleet,
+  }
 }

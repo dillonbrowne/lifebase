@@ -5,6 +5,8 @@ import { CronExpressionParser } from 'cron-parser'
 import { z } from 'zod'
 import { log, meter } from '../observability'
 import { configuration } from './backup-settings'
+import { runtime } from '../db/runtime'
+import { readControl, writeControl } from '../db/cluster'
 import { snapshotName, type BackupSettings } from '../contracts/backups'
 
 const root = process.env['LIFEBASE_BACKUPS_DIR'] || '.lifebase/backups'
@@ -18,6 +20,7 @@ const recovery = meter.createGauge('lifebase.recovery.last_switch', { unit: 's' 
 // Only the new worker knows whether a requested database switch completed.
 // Keep its outcome separate from snapshots, which a scheduled job may be creating.
 export async function recordSwitch(event: z.infer<typeof recoveryState>['event']) {
+  if (runtime.cluster) return writeControl('switch', JSON.stringify({ event, at: Date.now() }))
   const temp = switchPath + '.' + crypto.randomUUID()
   try {
     await mkdir(root, { recursive: true, mode: 0o700 })
@@ -80,16 +83,18 @@ async function existing() {
   return data
 }
 async function read(settings: BackupSettings) {
-  const text = await readFile(path, 'utf8').catch((err: NodeJS.ErrnoException) => {
-    if (err.code === 'ENOENT') return ''
-    throw err
-  })
+  const text = runtime.cluster
+    ? await readControl('health')
+    : await readFile(path, 'utf8').catch((err: NodeJS.ErrnoException) => {
+        if (err.code === 'ENOENT') return ''
+        throw err
+      })
   let data: State
   try {
-    data = text ? state.parse(JSON.parse(text)) : await existing()
+    data = text ? state.parse(JSON.parse(text)) : runtime.cluster ? state.parse({}) : await existing()
   } catch {
     log('warn', 'backup.state_error')
-    data = await existing()
+    data = runtime.cluster ? state.parse({}) : await existing()
   }
   const target = createHash('sha256')
     .update(JSON.stringify([settings.endpoint, settings.region, settings.bucket, settings.prefix]))
@@ -106,10 +111,15 @@ async function read(settings: BackupSettings) {
 export async function mark(key: Exclude<keyof State, 'bytes' | 'target'>, bytes?: number) {
   const temp = path + '.' + crypto.randomUUID()
   try {
-    await mkdir(root, { recursive: true, mode: 0o700 })
+    if (!runtime.cluster) await mkdir(root, { recursive: true, mode: 0o700 })
     const data = await read(await configuration())
     data[key] = Date.now()
     if (bytes !== undefined) data.bytes = bytes
+    if (runtime.cluster) {
+      await writeControl('health', JSON.stringify(data))
+      await backupHealth()
+      return
+    }
     await writeFile(temp, JSON.stringify(data), { mode: 0o600, flag: 'wx' })
     await rename(temp, path)
     await backupHealth()
@@ -134,8 +144,8 @@ export function overdue(
 export async function backupHealth() {
   const settings = await configuration()
   const { target: _target, ...data } = await read(settings)
-  const lastSwitch = await readFile(switchPath, 'utf8')
-    .then((text) => recoveryState.parse(JSON.parse(text)))
+  const lastSwitch = await (runtime.cluster ? readControl('switch') : readFile(switchPath, 'utf8'))
+    .then((text) => (text ? recoveryState.parse(JSON.parse(text)) : undefined))
     .catch(() => undefined)
   for (const event of recoveryState.shape.event.options)
     recovery.record(lastSwitch?.event === event ? lastSwitch.at / 1000 : 0, { event })

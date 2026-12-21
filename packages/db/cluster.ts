@@ -1,0 +1,118 @@
+import { createHmac } from 'node:crypto'
+import postgres from 'postgres'
+import { z } from 'zod'
+import { runtime } from './runtime'
+
+// The original database is the stable control plane, even after a restore.
+// Hold the deployment fence on one direct session, never a transaction pooler.
+let fence = false
+let client: ReturnType<typeof postgres> | undefined
+export function control() {
+  if (!client) throw Error('Cluster bootstrap required')
+  return client
+}
+export async function closeControl() {
+  fence = false
+  await client?.end({ timeout: 3 })
+}
+type Key = 'config' | 'health' | 'switch' | 'selection'
+export async function readControl(key: Key) {
+  const [row] = await control()<
+    { value: string }[]
+  >`select value from lb_control.settings where key=${key}`
+  return row?.value
+}
+export async function writeControl(key: Key, value: string) {
+  await control()`insert into lb_control.settings(key,value) values(${key},${value})
+    on conflict(key) do update set value=excluded.value`
+}
+export const target = z.string().regex(/^lifebase_recovery_[0-9a-f]{32}$/)
+export const original = () =>
+  decodeURIComponent(new URL(z.string().parse(process.env['DATABASE_URL'])).pathname.slice(1))
+export const pointer = () =>
+  z.strictObject({
+    active: z.union([z.literal(original()), target]),
+    previous: z.union([z.literal(original()), target]).optional(),
+    candidate: target.optional(),
+    epoch: z.uuid(),
+  })
+export let current: z.infer<ReturnType<typeof pointer>> | undefined
+export async function refreshSelection() {
+  const raw = await readControl('selection')
+  current = pointer().parse(JSON.parse(z.string().parse(raw)))
+  return current
+}
+export async function openControl() {
+  if (!runtime.cluster) return
+  const env = process.env
+  client = postgres(z.string().parse(env['DATABASE_URL']), {
+    max: 1,
+    connect_timeout: 5,
+    idle_timeout: 0,
+    max_lifetime: null,
+    onnotice: () => {},
+    // Losing the lease must stop execution against the old database.
+    onclose: () => {
+      if (fence) process.exit(1)
+    },
+  })
+  const sql = client
+  const [lock] =
+    runtime.role === 'maintenance'
+      ? await sql`select pg_try_advisory_lock(27414851) as ok`
+      : await sql`select pg_try_advisory_lock_shared(27414851) as ok`
+  if (!lock?.['ok']) throw Error('Drain all replicas before maintenance')
+  fence = true
+  const signature = createHmac(
+    'sha256',
+    Buffer.from(z.string().parse(env['LIFEBASE_WRAPPING_KEY']), 'hex'),
+  )
+    .update(JSON.stringify([env['BETTER_AUTH_SECRET'], env['LIFEBASE_PASSWORD'], env['LIFEBASE_URL']]))
+    .digest('hex')
+  if (runtime.role === 'migrate') {
+    await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(27414852)`
+      await tx`create schema if not exists lb_control`
+      await tx`create table if not exists lb_control.settings(key text primary key,value text not null)`
+      await tx`create table if not exists lb_control.nodes(id uuid primary key, role text not null, seen timestamptz not null)`
+      await tx`create table if not exists lb_control.failures(peer text primary key, started timestamptz not null, attempts int not null)`
+      await tx`insert into lb_control.settings values ('selection',${JSON.stringify({ active: original(), epoch: crypto.randomUUID() })}) on conflict do nothing`
+    })
+  }
+  const [row] = await sql`select value from lb_control.settings where key='signature'`
+  if (row?.['value'] !== signature && (row || runtime.role !== 'migrate'))
+    throw Error('Inconsistent deployment secrets or public origin')
+  await refreshSelection()
+  // Bind only after verifying an existing installation's encrypted settings.
+  // A failed first migration must be retryable with the correct key.
+  if (runtime.role === 'migrate')
+    return async () => {
+      await sql`insert into lb_control.settings values('signature',${signature}) on conflict do nothing`
+      const [saved] = await sql`select value from lb_control.settings where key='signature'`
+      if (saved?.['value'] !== signature) throw Error('Concurrent migration used different secrets')
+    }
+  return undefined
+}
+
+export async function heartbeat() {
+  const id = crypto.randomUUID()
+  const sql = control()
+  async function beat() {
+    await sql`insert into lb_control.nodes values (${id},${runtime.role},now()) on conflict(id) do update set seen=now()`
+    await sql`delete from lb_control.nodes where seen<now()-interval '2 minutes'`
+    await sql`delete from lb_control.failures where started<now()-interval '1 minute'`
+  }
+  await beat()
+  const timer = setInterval(() => void beat().catch(() => process.exit(1)), 15000)
+  return async () => {
+    clearInterval(timer)
+    await sql`delete from lb_control.nodes where id=${id}`
+  }
+}
+export async function replicas() {
+  const [row] = await control()<{ apis: number; workers: number }[]>`
+    select count(*) filter(where role in ('api','all'))::int as apis,
+      count(*) filter(where role in ('worker','all'))::int as workers
+    from lb_control.nodes where seen>now()-interval '45 seconds'`
+  return row
+}

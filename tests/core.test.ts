@@ -93,12 +93,44 @@ it('suggests custom checkbox completion and requires a date for time mapping', (
   ).toBe(false)
 })
 import { initial } from '../packages/core/seed'
-import { select } from '../packages/core/query'
+import { computeRows, select } from '../packages/core/query'
 import { retention } from '../packages/contracts/backups'
 import { scaleQuantity, globMatches, checklist } from '../packages/contracts/productivity'
 import { amount, formatAmount } from '../packages/contracts/finance'
 import { nextReminder } from '../packages/core/reminders'
 import { accentPair, accents, selectedColor } from '../packages/ui/accent'
+
+it('rolls up only visible live records, in source order, once per linked id', () => {
+  const def = object('Projects', 'Project', 'Book', '#345678', [
+    property('Tasks', 'relation', [], 'tasks'),
+    { ...property('Names', 'rollup'), expression: 'lookup name tasks' },
+    { ...property('Hours', 'rollup'), expression: 'sum hours tasks' },
+  ])
+  const make = (title: string, hours: number) =>
+    record.parse({
+      kind: 'tasks',
+      id: crypto.randomUUID(),
+      title,
+      created: 'today',
+      updated: 'today',
+      version: 1,
+      data: { hours },
+    })
+  const first = make('one', 2),
+    second = make('two', 3),
+    trashed = { ...make('old', 7), trashed: true }
+  const project = {
+    ...make('view', 1),
+    kind: 'projects',
+    data: { tasks: [second.id, first.id, trashed.id, crypto.randomUUID()] },
+    parent: second.id,
+  }
+  expect(computeRows([project], def, [first, trashed, second])[0]?.data).toMatchObject({
+    names: ['one', 'two'],
+    hours: 5,
+  })
+  expect(computeRows([project], def, [second])[0]?.data).toMatchObject({ names: ['two'], hours: 3 })
+})
 
 it('keeps existing accent choices and validates personal colors even while monochrome', () => {
   const prefs = initial(false).prefs

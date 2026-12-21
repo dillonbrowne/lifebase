@@ -31,10 +31,12 @@ export function Backups() {
   )
 }
 function Panel({ info, reload }: { info: Status; reload: () => Promise<void> }) {
-  const [config, set] = useState(() => backupSettings.parse(info.settings))
+  const [config, set] = useState(() =>
+    backupSettings.parse(info.cluster ? { ...info.settings, destination: 's3' } : info.settings),
+  )
   const [busy, work] = useState('')
   const [report, show] = useState<Awaited<ReturnType<typeof api.manageBackups>>>()
-  const [source, choose] = useState<'local' | 's3'>('local')
+  const [source, choose] = useState<'local' | 's3'>(info.cluster ? 's3' : 'local')
   const names = source === 's3' ? info.remote : info.local.map((x) => x.name)
   const pending = retention(names, config)
   const locked = info.managed || !!busy
@@ -89,16 +91,25 @@ function Panel({ info, reload }: { info: Status; reload: () => Promise<void> }) 
       <h3>Backups & recovery</h3>
       <p>
         Snapshots include all workspaces, accounts, revision history and files. Keep a separate copy of
-        the secrets volume and server configuration.
+        your deployment secrets and server configuration.
       </p>
       <div className="row wrap">
-        <Button disabled={!!busy} onClick={() => run(submit({ action: 'create' }))}>
+        <Button
+          disabled={!!busy || (!!info.cluster && !info.encrypted)}
+          onClick={() => run(submit({ action: 'create' }))}
+        >
           <Archive />
           Back up now
         </Button>
         <small>
           {info.settings.schedule ? `Schedule: ${info.settings.schedule}` : 'Manual backups'} ·{' '}
-          {info.settings.destination === 's3' ? 'Local + encrypted S3' : 'Local storage'}
+          {info.cluster
+            ? info.encrypted
+              ? 'Encrypted S3'
+              : 'Configure encrypted S3 first'
+            : info.settings.destination === 's3'
+              ? 'Local + encrypted S3'
+              : 'Local storage'}
         </small>
       </div>
       <div role="status">
@@ -120,31 +131,44 @@ function Panel({ info, reload }: { info: Status; reload: () => Promise<void> }) 
       {info.selection && (
         <div className="stack">
           <small className="break-all">Active database: {info.selection.active}</small>
+          {info.cluster && (
+            <small>
+              Drain the replicas and use the maintenance role to activate or roll back a database.
+            </small>
+          )}
           {info.selection.candidate && (
             <div className="row wrap">
               <code className="break-all">{info.selection.candidate}</code>
-              <Button
-                disabled={!!busy}
-                onClick={() =>
-                  run(submit({ action: 'activate', database: info.selection?.candidate ?? '' }))
-                }
-              >
-                Activate restored copy
-              </Button>
+              {info.cluster ? (
+                'Restored copy'
+              ) : (
+                <Button
+                  disabled={!!busy}
+                  onClick={() =>
+                    run(submit({ action: 'activate', database: info.selection?.candidate ?? '' }))
+                  }
+                >
+                  Activate restored copy
+                </Button>
+              )}
             </div>
           )}
           {info.selection.previous && (
             <div className="row wrap">
               <code className="break-all">{info.selection.previous}</code>
-              <Button
-                disabled={!!busy}
-                variant="outline"
-                onClick={() =>
-                  run(submit({ action: 'rollback', database: info.selection?.previous ?? '' }))
-                }
-              >
-                Roll back
-              </Button>
+              {info.cluster ? (
+                'Previous database'
+              ) : (
+                <Button
+                  disabled={!!busy}
+                  variant="outline"
+                  onClick={() =>
+                    run(submit({ action: 'rollback', database: info.selection?.previous ?? '' }))
+                  }
+                >
+                  Roll back
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -161,8 +185,8 @@ function Panel({ info, reload }: { info: Status; reload: () => Promise<void> }) 
               value={config.destination}
               onValueChange={(v) => set({ ...config, destination: v === 's3' ? 's3' : 'local' })}
             >
-              <Option value="local">Local storage</Option>
-              <Option value="s3">Local + encrypted S3</Option>
+              {!info.cluster && <Option value="local">Local storage</Option>}
+              <Option value="s3">{info.cluster ? 'Encrypted S3' : 'Local + encrypted S3'}</Option>
             </Select>
           </label>
           {config.destination === 's3' && (
@@ -226,7 +250,7 @@ function Panel({ info, reload }: { info: Status; reload: () => Promise<void> }) 
       </Disclosure>
       <div className="row wrap">
         <h3 className="grow">Recovery points</h3>
-        {info.settings.destination === 's3' && (
+        {!info.cluster && info.settings.destination === 's3' && (
           <>
             <Button
               size="sm"

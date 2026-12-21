@@ -102,7 +102,7 @@ async function session(socket: TLSSocket) {
     }
     if (cmd === 'CAPABILITY') await write('* CAPABILITY ' + cap)
     else if (!user) {
-      if (throttle.blocked(peer)) {
+      if (await throttle.blocked(peer)) {
         socket.end('* BYE Too many login attempts\r\n')
         return
       }
@@ -122,7 +122,7 @@ async function session(socket: TLSSocket) {
         user = id
         token = secret
       } catch {
-        throttle.reject(peer)
+        await throttle.reject(peer)
         socket.end(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`)
         return
       }

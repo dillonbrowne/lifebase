@@ -157,6 +157,48 @@
           "expr": "lifebase_cache_evictions"
         }
       ]
+    },
+    {
+      "id": 8,
+      "title": "In-process cache bytes by instance",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(instance)(lifebase_cache_resident_bytes)"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Coalesced requests / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(workload)(rate(lifebase_cache_operations_total{outcome=\"coalesced\"}[5m]))"
+        }
+      ]
     }
   ]
 }

@@ -13,6 +13,8 @@ const panels = {
     'Backup overdue': 'lifebase_backup_overdue',
     'Indexing backlog': 'lifebase_indexing_pending',
     'Pending jobs': 'lifebase_jobs_pending',
+    'Reporting replicas by role': 'max by(role)(lifebase_replicas)',
+    'HTTP request rate by instance': 'sum by(instance)(rate(lifebase_http_requests_total[5m]))',
   },
   API: {
     'Requests / s by route': 'sum by (http_route)(rate(lifebase_http_requests_total[5m]))',
@@ -31,6 +33,7 @@ const panels = {
     'Transaction p95 · seconds': latency('lifebase_db_transaction'),
     'Server client connections': 'lifebase_db_connections',
     'Connection utilization · %': '100 * lifebase_db_connections / lifebase_db_connection_limit',
+    'Requests shed / s by instance': 'sum by(instance)(rate(lifebase_http_overload_total[5m]))',
   },
   Cache: {
     'Connected · 1 yes, 0 degraded': 'lifebase_cache_connected',
@@ -43,6 +46,9 @@ const panels = {
       'histogram_quantile(0.95,sum by(le,operation)(rate(lifebase_cache_duration_seconds_bucket[5m])))',
     'Server memory · bytes': 'lifebase_cache_memory_bytes',
     'Server evictions since startup': 'lifebase_cache_evictions',
+    'In-process cache bytes by instance': 'max by(instance)(lifebase_cache_resident_bytes)',
+    'Coalesced requests / s':
+      'sum by(workload)(rate(lifebase_cache_operations_total{outcome="coalesced"}[5m]))',
   },
   'Background jobs': {
     'Pending jobs': 'lifebase_jobs_pending',

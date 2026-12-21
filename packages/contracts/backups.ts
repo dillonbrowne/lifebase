@@ -57,6 +57,7 @@ export const backupSettings = z.strictObject({
 })
 export type BackupSettings = z.infer<typeof backupSettings>
 export const backupStatus = z.object({
+  cluster: z.boolean().optional(),
   selection: z
     .object({ active: z.string(), previous: z.string().optional(), candidate: z.string().optional() })
     .optional(),

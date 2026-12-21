@@ -1,6 +1,6 @@
 # Install, upgrade and recover Lifebase
 
-Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker Desktop. Use one application replica. PostgreSQL 17, pgvector, the local model and Studio are included in the deployment. Allow room for the database, a second database during recovery, attachments and local snapshots.
+Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker Desktop. Use one application replica with the standard Compose file. For separate workers and multiple API replicas follow [the cluster conversion procedure](CLUSTER.md#convert-an-installation). PostgreSQL 17, pgvector, the local model and Studio are included in the deployment. Allow room for the database, a second database during recovery, attachments and local snapshots.
 
 ## Install a published release
 

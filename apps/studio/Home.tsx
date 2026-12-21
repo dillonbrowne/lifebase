@@ -423,7 +423,7 @@ export function Home() {
     </div>
   )
 }
-import { compute, select } from '../../packages/core/query'
+import { computeRows, select } from '../../packages/core/query'
 function RecordWidget({ title, rows }: { title: string; rows: Entry[] }) {
   return (
     <section className="panel">
@@ -603,10 +603,7 @@ function HomeView({ id }: { id: string }) {
   const d = w.objects.find((x) => x.slug === v?.kind)
   if (!d || !v) return null
   const rows = new Map(active(w, d.slug).map((r) => [r.id, r]))
-  const matches = select(
-    [...rows.values()].map((r) => compute(r, d, w.records)),
-    v,
-  )
+  const matches = select(computeRows([...rows.values()], d, w.records), v)
   return (
     <section className="panel">
       <div className="sectionHead">

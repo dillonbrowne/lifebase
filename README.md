@@ -73,9 +73,15 @@ docker compose up -d --wait
 
 Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new** database, retain history and vectors, and materialize external files in the local attachment volume. They clear sessions, pending deliveries, invitations, share links, device and OAuth grants, and passwordless recovery codes. API keys are suspended and scheduled agents disabled. Reissue links, codes and connections after checking the restored instance. Native backup commands require matching `pg_dump` and `pg_restore`, a database role with `CREATEDB` for restore drills and recovery, and an optional `LIFEBASE_BACKUPS_DIR`. The image includes PostgreSQL 17 tools.
 
-### Optional Valkey cache
+### Interchangeable application replicas
+
+For 1–5 API replicas and separately scaled workers, use the [cluster deployment guide](docs/CLUSTER.md). With PostgreSQL attachment storage, all durable application data is in PostgreSQL. Application containers can start with read-only filesystems and disposable scratch space. No sticky sessions or cache service are required. Keep deployment keys and disaster recovery copies independently.
+
+### Optional cache
 
 Lifebase runs without a cache by default. If you repeat semantic searches or use a metered embedding provider, Valkey can reuse the query vector for five minutes. Provider model lists are cached for one minute. PostgreSQL still evaluates every search against current records and permissions. Text-only searches don't use Valkey.
+
+For a bounded local cache alone, set `LIFEBASE_CACHE_MODE=memory` (32 MiB per process by default). `hybrid` combines local reuse with shared Valkey for remote computations. `off` explicitly disables caching even with a URL configured. See [cache modes](docs/CLUSTER.md#cache-modes).
 
 For a source installation, generate a separate password with `openssl rand -hex 32`, set `LIFEBASE_CACHE_PASSWORD` in `.env`, then run:
 

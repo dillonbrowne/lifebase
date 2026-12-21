@@ -5,7 +5,6 @@ import { db, principal } from '../db'
 import { sql } from 'drizzle-orm'
 import { revalidate } from '../permissions/live'
 
-const active = new Map<string, number>()
 const call = z.strictObject({ name: z.string(), input: z.unknown() })
 export async function execute(
   code: string,
@@ -17,8 +16,15 @@ export async function execute(
   const key = principal().credential
   if (!key || !path || !principal().interfaces?.includes('code'))
     throw new Problem('Code Mode unavailable', 403)
-  if ((active.get(key) ?? 0) >= 3) throw new Problem('Too many executions', 429)
-  active.set(key, (active.get(key) ?? 0) + 1)
+  // The enclosing request transaction owns the slot, even across pod death.
+  let acquired = false
+  for (let slot = 0; slot < 3 && !acquired; slot++) {
+    const [row] = await db.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(${27414860 + slot},hashtext(${key})) as ok`,
+    )
+    acquired = !!row?.ok
+  }
+  if (!acquired) throw new Problem('Too many executions', 429)
   const socket = connect({ path, signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
   // A missing runner or an early abort can emit error before the SQL
   // transaction starts iterating the socket. The iterator also checks errored.
@@ -64,8 +70,5 @@ export async function execute(
     throw new Problem('Code Mode failed or timed out', 503)
   } finally {
     socket.destroy()
-    const count = (active.get(key) ?? 1) - 1
-    if (count) active.set(key, count)
-    else active.delete(key)
   }
 }

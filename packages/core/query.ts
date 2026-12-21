@@ -5,8 +5,25 @@ import { z } from 'zod'
 import { Parser } from 'expr-eval-fork'
 
 const parser = new Parser({ operators: { assignment: false, in: false, fndef: false } })
-export function compute(r: Entry, def: Definition, records: Entry[]): Entry {
+type Lookup = (ids: string[]) => Entry[]
+// Build one index over the already permission-filtered rows for a whole view.
+// Lookup rollups must preserve source order and count duplicate links once.
+export function computeRows(rows: Entry[], def: Definition, records: Entry[]) {
+  if (!def.fields.some((f) => f.type === 'rollup')) return rows.map((r) => compute(r, def, records))
+  const index = new Map(records.map((r, i) => [r.id, { r, i }]))
+  const lookup: Lookup = (ids) =>
+    Array.from(new Set(ids))
+      .flatMap((id) => {
+        const item = index.get(id)
+        return item && !item.r.trashed ? [item] : []
+      })
+      .sort((a, b) => a.i - b.i)
+      .map((x) => x.r)
+  return rows.map((r) => compute(r, def, records, lookup))
+}
+export function compute(r: Entry, def: Definition, records: Entry[], lookup?: Lookup): Entry {
   const data = { ...r.data }
+  let references: Entry[] | undefined
   for (const f of def.fields) {
     if (f.type === 'formula') {
       try {
@@ -25,8 +42,15 @@ export function compute(r: Entry, def: Definition, records: Entry[]): Entry {
     }
     if (f.type === 'rollup') {
       const [op, prop, kind] = f.expression.split(' ')
-      const ids = related(r, def)
-      const rows = records.filter((x) => !x.trashed && ids.includes(x.id) && (!kind || x.kind === kind))
+      if (!references) {
+        const ids = related(r, def)
+        if (lookup) references = lookup(ids)
+        else {
+          const linked = new Set(ids)
+          references = records.filter((x) => !x.trashed && linked.has(x.id))
+        }
+      }
+      const rows = kind ? references.filter((x) => x.kind === kind) : references
       const sum = rows.reduce((n, x) => n + (Number(x.data[prop ?? '']) || 0), 0)
       data[f.key] =
         op === 'sum'

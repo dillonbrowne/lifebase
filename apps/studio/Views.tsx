@@ -27,7 +27,7 @@ import {
   type Entry,
   type View,
 } from '../../packages/contracts'
-import { compute, select } from '../../packages/core/query'
+import { computeRows, select } from '../../packages/core/query'
 import { useWorkspace, active, change, show, openRecord, Glyph, go, api, refresh, run } from './store'
 import { assign } from './Fields'
 import { RecordList, TaskCheck } from './Home'
@@ -107,12 +107,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const showTree = hierarchical && tree
   const [saving, save] = useState(false)
   const rows = active(w, d.slug)
-  const count = v.filters.length
-    ? select(
-        rows.map((r) => compute(r, d, w.records)),
-        v,
-      ).length
-    : rows.length
+  const count = v.filters.length ? select(computeRows(rows, d, w.records), v).length : rows.length
   function store(copy = false) {
     const next = {
       ...v,
@@ -313,10 +308,7 @@ export function DataView({ d, v, hierarchy = false }: { d: Definition; v: View; 
   const w = useWorkspace()
   if (d.slug !== v.kind || !enabledLayouts(d).includes(v.layout)) return <p>View unavailable.</p>
   const source = active(w, d.slug)
-  const filtered = select(
-    source.map((x) => compute(x, d, w.records)),
-    v,
-  )
+  const filtered = select(computeRows(source, d, w.records), v)
   // Computed values are read-only. Row actions must work from the stored record.
   const rawRows = new Map(source.map((r) => [r.id, r]))
   if (hierarchy) return <Hierarchy d={d} rows={filtered.map((row) => rawRows.get(row.id) ?? row)} />

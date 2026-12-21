@@ -38,6 +38,7 @@ jobs:
           node tools/distribution.mjs
           docker compose --env-file /dev/null -f dist/release/compose.yaml config -q
           LIFEBASE_CACHE_PASSWORD=abc123 docker compose --env-file /dev/null -f dist/release/compose.yaml -f dist/release/valkey.compose.yaml config -q
+          LIFEBASE_CLUSTER_ENV=/dev/null LIFEBASE_IMAGE=lifebase:ci docker compose --env-file /dev/null -f deploy/cluster.compose.yaml config -q
         env:
           LIFEBASE_PASSWORD: temporary
           POSTGRES_PASSWORD: temporary
@@ -81,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(contains(fromJSON('["schedule","workflow_dispatch"]'),github.event_name) && '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback","cache","browsers","performance","scale","backups"]' || '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback","cache"]') }}
+        suite: ${{ fromJSON(contains(fromJSON('["schedule","workflow_dispatch"]'),github.event_name) && '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback","cache","browsers","performance","scale","backups","replicas"]' || '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback","cache","replicas"]') }}
     services:
       postgres:
         image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
@@ -101,7 +102,7 @@ jobs:
       - if: matrix.suite == 'browsers'
         run: pnpm exec playwright install --with-deps firefox webkit
       - run: pnpm build
-      - if: matrix.suite == 'backups'
+      - if: matrix.suite == 'backups' || matrix.suite == 'replicas'
         run: |
           docker run -d --name rustfs -p 127.0.0.1:19400:9000 -e RUSTFS_ACCESS_KEY=lifebaseCI -e RUSTFS_SECRET_KEY=disposable-lifebase-key rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
           curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:19400/health/ready
@@ -109,6 +110,7 @@ jobs:
         run: |
           if [[ "$SUITE" == scale ]]; then
             pnpm test:scale
+            pnpm test:relationships
           else
             node tools/ci-suite.mjs "$SUITE" | tee "test-results/$SUITE.log"
           fi

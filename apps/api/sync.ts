@@ -3,6 +3,8 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { app, base, route, body, ok, success, params } from './http'
 import { origin, digest } from './identity'
+import { control } from '../../packages/db/cluster'
+import { runtime } from '../../packages/db/runtime'
 import { db, principal, rootDB, scoped } from '../../packages/db'
 import { definitions } from '../../packages/db/repository'
 import { administrator, member, writer } from '../../packages/permissions'
@@ -45,19 +47,31 @@ const rejected = meter.createCounter('lifebase.sync.auth_failures')
 export function loginThrottle(protocol: 'dav' | 'imap') {
   const failures = new Map<string, { start: number; count: number }>()
   return {
-    blocked(peer: string) {
+    async blocked(peer: string) {
+      if (runtime.cluster) {
+        const [row] =
+          await control()`select 1 from lb_control.failures where peer=${digest(protocol + ':' + peer)}
+          and attempts>=60 and started>now()-interval '1 minute'`
+        return !!row
+      }
       const attempts = failures.get(peer)
       if (!attempts) return false
       if (Date.now() - attempts.start < 60000) return attempts.count >= 60
       failures.delete(peer)
       return false
     },
-    reject(peer: string) {
+    async reject(peer: string) {
+      rejected.add(1, { protocol })
+      if (runtime.cluster) {
+        await control()`insert into lb_control.failures as f values(${digest(protocol + ':' + peer)},now(),1)
+          on conflict(peer) do update set attempts=case when f.started<=now()-interval '1 minute' then 1 else f.attempts+1 end,
+          started=case when f.started<=now()-interval '1 minute' then now() else f.started end`
+        return
+      }
       const bucket = failures.get(peer) ?? { start: Date.now(), count: 0 }
       if (!bucket.count && failures.size >= 4096) failures.delete(failures.keys().next().value ?? '')
       bucket.count++
       failures.set(peer, bucket)
-      rejected.add(1, { protocol })
     },
   }
 }

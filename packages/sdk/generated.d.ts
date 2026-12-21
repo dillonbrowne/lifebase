@@ -14134,6 +14134,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        cluster?: boolean;
                         selection?: {
                             active: string;
                             previous?: string;
@@ -14589,6 +14590,10 @@ export interface operations {
                         };
                         postgres: string;
                         running: boolean;
+                        replicas?: {
+                            apis: number;
+                            workers: number;
+                        };
                         pending: number;
                         failed: number;
                         jobs: number;
@@ -14613,6 +14618,11 @@ export interface operations {
                         cache?: {
                             /** @enum {string} */
                             status: "disabled" | "connected" | "degraded";
+                            /** @enum {string} */
+                            mode?: "off" | "memory" | "valkey" | "hybrid";
+                            memoryBytes?: number;
+                            memoryHits?: number;
+                            coalesced?: number;
                             hits: number;
                             misses: number;
                             bypasses: number;

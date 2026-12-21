@@ -333,7 +333,7 @@ app.all('/dav/*', async (c) => {
   if (c.req.header('origin') && c.req.header('origin') !== origin) return c.body(null, 403)
   let parsed: ReturnType<typeof davRequest>
   const peer = c.env ? (getConnInfo(c).remote.address ?? 'local') : 'local'
-  if (throttle.blocked(peer)) return c.body(null, 429, { 'Retry-After': '60' })
+  if (await throttle.blocked(peer)) return c.body(null, 429, { 'Retry-After': '60' })
   try {
     const { user, token } = basic(c.req.header('authorization'))
     return await connected(token, user, method, async (d, device) => {
@@ -569,7 +569,7 @@ app.all('/dav/*', async (c) => {
     }
     if (error instanceof Problem && error.status === 401) {
       if (c.req.header('authorization')) {
-        throttle.reject(peer)
+        await throttle.reject(peer)
       }
       c.header('WWW-Authenticate', 'Basic realm="Lifebase", charset="UTF-8"')
       return c.body(null, 401)

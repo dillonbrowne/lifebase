@@ -94,6 +94,27 @@
           "expr": "100 * lifebase_db_connections / lifebase_db_connection_limit"
         }
       ]
+    },
+    {
+      "id": 5,
+      "title": "Requests shed / s by instance",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(instance)(rate(lifebase_http_overload_total[5m]))"
+        }
+      ]
     }
   ]
 }

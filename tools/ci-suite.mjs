@@ -16,7 +16,8 @@ for (const key of Object.keys(env))
 const admin = new URL(env.TEST_DATABASE_URL)
 assert(admin.pathname.endsWith('_integration') && ['localhost', '127.0.0.1'].includes(admin.hostname))
 const db = postgres(admin.href, { max: 1 })
-const database = `ci_${crypto.randomUUID().replaceAll('-', '')}_${suite === 'backups' ? 'backup' : 'integration'}`
+const recovery = ['backups', 'replicas'].includes(suite)
+const database = `ci_${crypto.randomUUID().replaceAll('-', '')}_${recovery ? 'backup' : 'integration'}`
 const dir = await mkdtemp(join(tmpdir(), 'lb-'))
 await mkdir('test-results', { recursive: true })
 const children = []
@@ -61,8 +62,10 @@ try {
     if (suite === 'performance') env.TEST_CACHE_BENCHMARK = 'true'
     await run(suite)
   } else {
-    assert(['backups', 'browser', 'permissions', 'a11y', 'feedback', 'browsers'].includes(suite))
-    if (suite === 'backups') {
+    assert(
+      ['backups', 'replicas', 'browser', 'permissions', 'a11y', 'feedback', 'browsers'].includes(suite),
+    )
+    if (recovery) {
       // Use the matching client binaries in the throwaway database container.
       // Transfer only custom-format archive bytes through stdin/stdout.
       if (env.TEST_PG_CONTAINER) {
@@ -79,7 +82,7 @@ fi
 db=\${3##*/}
 case "$db" in ci_*_backup|lifebase_verify_*|lifebase_recovery_*) ;; *) exit 2;; esac
 if [ "${tool}" = pg_dump ]; then
-  exec docker exec "$TEST_PG_CONTAINER" pg_dump -U postgres -d "$db" --snapshot "$5" -Fc > "$8"
+  exec docker exec "$TEST_PG_CONTAINER" pg_dump -U postgres -d "$db" --snapshot "$5" -Fc --exclude-schema=lb_control > "$8"
 fi
 exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-on-error --no-owner --no-privileges < "$7"
 `,
@@ -107,10 +110,11 @@ exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-
     env.LIFEBASE_TEST_URL = `http://127.0.0.1:${env.PORT}`
     env.LIFEBASE_BROWSER_TELEMETRY = String(suite === 'feedback')
     await new Promise((resolve) => listener.close(resolve))
-    await ready(
-      start('apps/api/server.ts'),
-      async () => (await fetch(env.LIFEBASE_TEST_URL + '/ready')).ok,
-    )
+    if (suite !== 'replicas')
+      await ready(
+        start('apps/api/server.ts'),
+        async () => (await fetch(env.LIFEBASE_TEST_URL + '/ready')).ok,
+      )
     await run(suite)
   }
 } finally {

@@ -28,6 +28,7 @@ for (const task of [
   'test:components',
   'test:telemetry',
   'test:scale',
+  'test:relationships',
 ])
   run('pnpm', task)
 try {
@@ -78,6 +79,7 @@ try {
   for (const suite of [
     'integration',
     'cache',
+    'replicas',
     'passwordless',
     'modules',
     'dav',

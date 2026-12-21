@@ -9,9 +9,17 @@ import { z } from 'zod'
 import { answer, day, type Entry, type search, view } from '../contracts'
 import { get, metadata, Problem } from '../core/service'
 import { byIds } from '../db/repository'
+import { runtime } from '../db/runtime'
 import { chunks, db, records, vectors, principal } from '../db'
 import { permits, project } from '../permissions/policy'
-import { activeProfile, identity, remoteEmbedding, complete, type Profile } from './providers'
+import {
+  activeProfile,
+  identity,
+  queryIdentity,
+  remoteEmbedding,
+  complete,
+  type Profile,
+} from './providers'
 
 async function load() {
   const { env, pipeline } = await import('@huggingface/transformers')
@@ -95,7 +103,18 @@ export async function indexBatch() {
   const queue = await db
     .select()
     .from(records)
-    .where(and(stale(p), sql`(${records.retryAt} is null or ${records.retryAt}<=now())`))
+    .where(
+      and(
+        stale(p),
+        sql`(${records.retryAt} is null or ${records.retryAt}<=now())`,
+        // eachTenant holds this transaction until the batch commits. Advisory
+        // claims don't block edits; version checks discard superseded results.
+        runtime.cluster
+          ? sql`case when ${stale(p)} and (${records.retryAt} is null or ${records.retryAt}<=now())
+        then pg_try_advisory_xact_lock(27414853,hashtext(${records.id}::text)) else false end`
+          : undefined,
+      ),
+    )
     .limit(12)
   for (const { value: r } of queue) {
     linkWrite(principal().tenant, r)
@@ -212,8 +231,13 @@ async function searchRecords({ q, kind, semantic }: z.infer<typeof search>) {
   const profile = semantic ? await activeProfile('embedding') : null
   const vector = profile
     ? await cache
-        .remember('embedding', p, [identity(profile), profile.generation, q], queryVector, () =>
-          embed(q, profile),
+        .remember(
+          'embedding',
+          p,
+          queryIdentity(profile, q),
+          queryVector,
+          () => embed(q, profile),
+          profile.provider === 'local',
         )
         .catch(() => {
           log('warn', 'search.fallback')

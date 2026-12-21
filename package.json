@@ -23,6 +23,8 @@
     "test:contracts": "pnpm api:validate",
     "test:unit": "pnpm test tests/core.test.ts tests/release.test.ts tests/cache.test.ts",
     "test:cache": "node --import tsx tests/cache.mjs",
+    "test:replicas": "node --import tsx tests/replicas.mjs",
+    "test:relationships": "node --import tsx tools/relationships.mjs",
     "test:integration": "node tools/integration.mjs && pnpm test:access",
     "test:access": "node --import tsx tests/access.mjs && node --import tsx tests/access.mjs --oidc-only",
     "test:e2e": "pnpm test:browser",

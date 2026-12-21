@@ -12,6 +12,7 @@ export const health = z.object({
   release,
   postgres: z.string(),
   running: z.boolean(),
+  replicas: z.object({ apis: n, workers: n }).optional(),
   pending: n,
   failed: n,
   jobs: n,
@@ -29,6 +30,10 @@ export const health = z.object({
   cache: z
     .object({
       status: z.enum(['disabled', 'connected', 'degraded']),
+      mode: z.enum(['off', 'memory', 'valkey', 'hybrid']).optional(),
+      memoryBytes: n.optional(),
+      memoryHits: n.optional(),
+      coalesced: n.optional(),
       hits: n,
       misses: n,
       bypasses: n,

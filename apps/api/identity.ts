@@ -35,6 +35,7 @@ import { credentialOptions } from '../../packages/contracts/permissions'
 import { unseal } from '../../packages/ai/credentials'
 import { Problem } from '../../packages/core/service'
 import { app, fail } from './http'
+import { runtime } from '../../packages/db/runtime'
 
 const env = process.env
 export const origin = new URL(
@@ -46,7 +47,12 @@ export const digest = (v: string) => createHash('sha256').update(v).digest('hex'
 export const registration = z
   .enum(['open', 'invite', 'disabled'])
   .parse(env['LIFEBASE_REGISTRATION'] || 'invite')
-const database = new Pool({ connectionString: connection, max: 6, allowExitOnIdle: true })
+const database = new Pool({
+  connectionString: connection,
+  max: runtime.auth,
+  connectionTimeoutMillis: 5000,
+  allowExitOnIdle: true,
+})
 database.on('error', () => log('error', 'auth.connection_error'))
 export const closeIdentity = () => database.end()
 export const ssoOnly =
@@ -405,7 +411,12 @@ async function initialize() {
       useSecureCookies: origin.startsWith('https:'),
       ipAddress: { ipAddressHeaders: [ipHeader], trustedProxies },
     },
-    rateLimit: { enabled: true, window: 60, max: 120 },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 120,
+      ...(runtime.cluster && { storage: 'database' as const }),
+    },
     emailAndPassword: {
       enabled: pwd,
       minPasswordLength: 12,
@@ -578,21 +589,32 @@ async function initialize() {
       cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
     ],
   }
-  await rootDB.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(27414822)`)
-    for (const provider of providers) await bindIssuer(tx, provider.id, provider.issuer)
-    const migrations = await getMigrations(options)
-    await migrations.runMigrations()
-  })
+  if (!runtime.cluster || runtime.role === 'migrate')
+    await rootDB.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(27414822)`)
+      for (const provider of providers) await bindIssuer(tx, provider.id, provider.issuer)
+      const migrations = await getMigrations(options)
+      await migrations.runMigrations()
+    })
   const auth = betterAuth(options)
   await auth.$context
   return auth
 }
 let instance: ReturnType<typeof initialize> | undefined
+let providerVersion = ''
 export function resetIdentity() {
   instance = undefined
 }
-export function identity() {
+export async function identity() {
+  if (runtime.cluster) {
+    const [row] = await rootDB.$client<
+      { version: string }[]
+    >`select coalesce(string_agg(id||':'||xmin::text,',' order by id),'') as version from identity_sources`
+    if (row && row.version !== providerVersion) {
+      providerVersion = row.version
+      resetIdentity()
+    }
+  }
   return (instance ??= initialize().catch((err) => {
     instance = undefined
     throw err

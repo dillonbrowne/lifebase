@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { Cache } from '../packages/cache'
+import { Cache, cacheConfig } from '../packages/cache'
+import { runtimeConfig } from '../packages/db/runtime'
 
 const store = vi.hoisted(() => new Map<string, Buffer>())
 vi.mock('ioredis', () => ({
@@ -25,6 +26,73 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+})
+it('requires shared secrets and storage for split roles and reserves pool capacity', () => {
+  const env = {
+    LIFEBASE_ROLE: 'api',
+    DATABASE_URL: 'postgres://localhost/db',
+    LIFEBASE_URL: 'http://localhost',
+    LIFEBASE_PASSWORD: 'test',
+    LIFEBASE_STORAGE: 'postgres',
+    BETTER_AUTH_SECRET: 's'.repeat(32),
+    LIFEBASE_WRAPPING_KEY: 'e'.repeat(64),
+  }
+  expect(runtimeConfig({})).toMatchObject({ cluster: false, api: true, background: true })
+  expect(runtimeConfig(env)).toMatchObject({ cluster: true, api: true, background: false })
+  expect(runtimeConfig({ ...env, LIFEBASE_ROLE: 'worker' })).toMatchObject({
+    api: false,
+    background: true,
+  })
+  for (const override of [
+    { LIFEBASE_STORAGE: 'local' },
+    { LIFEBASE_DB_POOL: '2' },
+    { LIFEBASE_WRAPPING_KEY: '' },
+    { BETTER_AUTH_SECRET: '' },
+    { LIFEBASE_ROLE: 'wrong' },
+  ])
+    expect(() => runtimeConfig({ ...env, ...override })).toThrow()
+  expect(cacheConfig({}, 'redis://localhost').mode).toBe('valkey')
+  expect(cacheConfig({ LIFEBASE_CACHE_MODE: 'off' }, 'redis://localhost').mode).toBe('off')
+})
+it('bounds L1, promotes recent entries, and never returns mutable shared values', async () => {
+  cache.start('', undefined, { LIFEBASE_CACHE_MODE: 'memory', LIFEBASE_CACHE_MAX_MEMORY_MB: '1' })
+  let calls = 0
+  const get = (key: string) =>
+    cache.remember('catalog', scope, [key], z.array(z.string()), async () => [
+      String(++calls),
+      'x'.repeat(400000),
+    ])
+  const first = await get('a')
+  first[0] = 'changed'
+  await get('b')
+  expect((await get('a'))[0]).toBe('1')
+  await get('c')
+  expect((await get('b'))[0]).toBe('4')
+  expect((await cache.health()).memoryBytes).toBeLessThan(1048576)
+  expect(store.size).toBe(0)
+})
+it('shares only within the same deployment epoch and coalesces identical reads including failed loads', async () => {
+  const env = { LIFEBASE_CACHE_KEY: '1'.repeat(64), LIFEBASE_CACHE_MODE: 'hybrid' }
+  const worker = (epoch: string) => {
+    const instance = new Cache()
+    instance.start('redis://localhost', epoch, env)
+    return instance
+  }
+  const a = worker('one')
+  const fail = vi.fn(async () => {
+    throw Error('offline')
+  })
+  const requests = await Promise.allSettled(
+    Array.from({ length: 5 }, () => a.remember('embedding', scope, ['q'], schema, fail)),
+  )
+  expect(requests.every((x) => x.status === 'rejected')).toBe(true)
+  expect(fail).toHaveBeenCalledTimes(1)
+  let calls = 0
+  const get = (c: Cache) => c.remember('embedding', scope, ['q'], schema, async () => [++calls])
+  expect(await get(a)).toEqual([1])
+  expect(await get(worker('one'))).toEqual([1])
+  expect(await get(worker('two'))).toEqual([2])
+  expect(await get(a)).toEqual([1])
 })
 
 it('bypasses absent and malformed cache configuration without swallowing source errors', async () => {

@@ -1,10 +1,13 @@
 import './fatal'
 import { fork } from 'node:child_process'
 import { selection } from '../../packages/db/selection'
+import { runtime } from '../../packages/db/runtime'
+import { openControl } from '../../packages/db/cluster'
 
 // Pool, identity and scheduler must always use the same database. Drain the
 // entire worker before starting another. A failed trial leaves the old pointer.
 let stopping = false
+let child: ReturnType<typeof fork>
 function start(trial?: string, fallback = false) {
   const worker = fork(new URL('./worker.ts', import.meta.url), [], {
     execArgv: ['--import', 'tsx'],
@@ -45,9 +48,15 @@ function start(trial?: string, fallback = false) {
   })
   return worker
 }
-let child = start()
-for (const signal of ['SIGTERM', 'SIGINT'] as const)
-  process.once(signal, () => {
-    stopping = true
-    child.kill(signal)
-  })
+if (runtime.cluster) {
+  const bind = await openControl()
+  if (runtime.background || runtime.api) await import('./worker')
+  else await (await import('./maintenance')).run(bind)
+} else {
+  child = start()
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.once(signal, () => {
+      stopping = true
+      child.kill(signal)
+    })
+}

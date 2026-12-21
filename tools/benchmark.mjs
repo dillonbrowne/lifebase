@@ -55,6 +55,15 @@ try {
     const unique = async (id) => find({ q: `airfare ${id}`, semantic: true })
     const repeat = async () => assert((await find({ q: 'airfare', semantic: true })).length >= 20)
     await run('Disabled · unique', unique)
+    cache.start('', undefined, { LIFEBASE_CACHE_MODE: 'memory' })
+    try {
+      await run('Memory · unique', unique)
+      await repeat()
+      await run('Memory · repeated', repeat)
+      assert.equal((await cache.health()).memoryHits, 60)
+    } finally {
+      cache.close()
+    }
     await withValkey(async ({ endpoint, pause, resume }) => {
       cache.start(endpoint)
       try {
@@ -72,6 +81,15 @@ try {
         } finally {
           resume()
         }
+      } finally {
+        cache.close()
+      }
+      cache.start(endpoint, undefined, { LIFEBASE_CACHE_MODE: 'hybrid' })
+      try {
+        await run('Hybrid · local model · unique', unique)
+        await repeat()
+        await run('Hybrid · local model · repeated', repeat)
+        assert.equal((await cache.health()).memoryHits, 60)
       } finally {
         cache.close()
       }

@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { PgBoss } from 'pg-boss'
+import { runtime } from '../db/runtime'
 import { eq } from 'drizzle-orm'
 import { connection, db, outbox } from '../db'
 import { runDaily } from '../core/service'
@@ -26,7 +27,7 @@ export async function syncBackupSchedule() {
   else await boss.unschedule('backup')
 }
 export async function startJobs() {
-  const boss = new PgBoss({ connectionString: connection, max: 3 })
+  const boss = new PgBoss({ connectionString: connection, max: runtime.jobs })
   boss.on('error', () => log('error', 'jobs.error'))
   await boss.start()
   async function recurring(queue: string, schedule: string, work: () => Promise<void>) {
@@ -41,7 +42,7 @@ export async function startJobs() {
       await observe('jobs', work, { queue })
     })
     await boss.schedule(queue, schedule)
-    await boss.send(queue)
+    if (!runtime.cluster) await boss.send(queue)
   }
   await recurring('daily-rules', '*/5 * * * *', async () => {
     await eachTenant(runDaily, false)
@@ -89,6 +90,7 @@ export async function startJobs() {
             body,
             headers: {
               ...traceHeaders(),
+              'Idempotency-Key': `lifebase-webhook-${item.id}`,
               'Content-Type': 'application/json',
               'X-Lifebase-Signature': signature,
             },
@@ -127,12 +129,16 @@ export async function startJobs() {
       })
   }
   const interval = exporters.metrics !== 'none' ? setInterval(refresh, 30000) : undefined
+  const schedules = runtime.cluster
+    ? setInterval(() => void syncBackupSchedule().catch(() => log('error', 'jobs.error')), 30000)
+    : undefined
   if (interval) refresh()
   return async () => {
     stopping = true
     scheduler = undefined
     clearTimeout(timer)
     clearInterval(interval)
+    clearInterval(schedules)
     await Promise.allSettled([monitor, inFlight, boss.stop({ graceful: true, timeout: 5000 })])
   }
 }

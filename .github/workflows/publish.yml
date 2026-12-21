@@ -87,6 +87,7 @@ jobs:
           cp docs/images/recovery.webp dist/release/
           sed -i 's|images/recovery.webp|recovery.webp|' dist/release/OBSERVABILITY.md
           tar -czf dist/release/observability.tar.gz -C deploy observability
+          tar -czf dist/release/cluster.tar.gz -C deploy cluster.compose.yaml kubernetes -C ../docs CLUSTER.md
           cd dist/release
           echo "$IMAGE@$RELEASE_DIGEST" > image.txt
           sha256sum ./* > SHA256SUMS

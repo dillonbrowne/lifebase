@@ -136,6 +136,48 @@
           "expr": "lifebase_jobs_pending"
         }
       ]
+    },
+    {
+      "id": 7,
+      "title": "Reporting replicas by role",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(role)(lifebase_replicas)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "HTTP request rate by instance",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(instance)(rate(lifebase_http_requests_total[5m]))"
+        }
+      ]
     }
   ]
 }

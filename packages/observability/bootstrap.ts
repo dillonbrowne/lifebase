@@ -28,6 +28,8 @@ if (Object.values(exporters).some((value) => value !== 'none')) {
         resourceFromAttributes({
           'service.version': build.version,
           'lifebase.revision': build.revision,
+          'lifebase.role': process.env['LIFEBASE_ROLE'] || 'all',
+          'service.instance.id': process.env['LIFEBASE_INSTANCE_ID'] || crypto.randomUUID(),
         }),
       ),
       resourceDetectors: [envDetector],

@@ -59,7 +59,7 @@ import {
   type Workspace,
   type Input,
 } from '../contracts'
-import { match, select, compute } from './query'
+import { match, select, computeRows } from './query'
 import { valueText } from '../contracts/structured'
 import { moduleSchema, planModule, ModuleConflict } from '../module-sdk'
 import type { z } from 'zod'
@@ -150,7 +150,7 @@ export async function queryRecords(q: z.infer<typeof query>) {
   const refs = d.fields.some((f) => f.type === 'rollup')
     ? await present(await byIds(rows.flatMap((r) => related(r, d))))
     : []
-  const values = (await present(rows)).map((x) => project(compute(x, d, refs)))
+  const values = computeRows(await present(rows), d, refs).map((x) => project(x))
   return local ? select(values, q) : values
 }
 export function installModule(input: z.input<typeof moduleSchema>) {

@@ -1,0 +1,364 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import postgres from 'postgres'
+import { withValkey } from './valkey.mjs'
+import { mailbox } from './recovery.mjs'
+import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+
+const env = process.env
+const url = new URL(env.TEST_DATABASE_URL)
+assert(
+  url.href === env.DATABASE_URL &&
+    /^\/ci_[a-f0-9]{32}_backup$/.test(url.pathname) &&
+    ['localhost', '127.0.0.1'].includes(url.hostname),
+)
+const db = postgres(url.href, { max: 2 })
+const origin = env.LIFEBASE_TEST_URL
+const secret = () => randomBytes(32).toString('hex')
+const nodes = new Set()
+const mail = await mailbox()
+let embeddings = 0,
+  hold = false
+const provider = createServer((req, res) => {
+  embeddings++
+  if (hold) return
+  res.setHeader('Content-Type', 'application/json')
+  res.end(JSON.stringify({ data: [{ embedding: [1, 2, 3] }] }))
+}).listen(0, '127.0.0.1')
+await once(provider, 'listening')
+const settings = {
+  ...env,
+  LIFEBASE_URL: origin,
+  LIFEBASE_SMTP_URL: mail.url,
+  LIFEBASE_WRAPPING_KEY: secret(),
+  BETTER_AUTH_SECRET: secret(),
+  LIFEBASE_PASSWORD: secret(),
+  LIFEBASE_STORAGE: 'postgres',
+  LIFEBASE_SAMPLE: 'false',
+  LIFEBASE_EMBED_URL: `http://127.0.0.1:${provider.address().port}/v1`,
+  LIFEBASE_EMBED_MODEL: 'fixture',
+  LIFEBASE_CACHE_KEY: secret(),
+}
+function launch(role, extra = {}) {
+  const child = spawn(process.execPath, ['--import', 'tsx', 'apps/api/server.ts'], {
+    env: { ...settings, LIFEBASE_ROLE: role, ...extra },
+    stdio: 'inherit',
+  })
+  nodes.add(child)
+  child.once('exit', () => nodes.delete(child))
+  return child
+}
+async function onceOnly(role, extra = {}, code = 0) {
+  const [result] = await once(launch(role, extra), 'exit')
+  assert.equal(result, code, role)
+}
+async function stop(child, signal = 'SIGTERM') {
+  if (!nodes.has(child)) return
+  const exiting = once(child, 'exit')
+  child.kill(signal)
+  const [code] = await exiting
+  if (signal === 'SIGTERM') assert.equal(code, 0)
+}
+async function until(check) {
+  for (let i = 0; i < 600; i++) {
+    if (await check()) return
+    await delay(100)
+  }
+  throw Error('Replica fixture timed out')
+}
+async function start(role = 'api', extra = {}) {
+  const listener = createServer().listen(0, '127.0.0.1')
+  await once(listener, 'listening')
+  const port = listener.address().port
+  await new Promise((resolve) => listener.close(resolve))
+  const child = launch(role, { PORT: String(port), ...extra })
+  const base = `http://127.0.0.1:${port}`
+  await until(async () => {
+    assert(nodes.has(child), role + ' exited during startup')
+    return fetch(base + '/ready').then(
+      (r) => r.ok,
+      () => false,
+    )
+  })
+  return { child, base }
+}
+let cookie = ''
+async function login(node) {
+  const res = await fetch(node.base + '/api/login', {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ password: settings.LIFEBASE_PASSWORD }),
+  })
+  assert.equal(res.status, 200)
+  cookie = res.headers.get('set-cookie').split(';')[0]
+}
+async function api(node, path, data, method = data ? 'POST' : 'GET', credential, expected = 200) {
+  const upload = data instanceof FormData
+  const res = await fetch(node.base + '/api/v1/' + path, {
+    method,
+    headers: {
+      origin,
+      ...(credential ? { authorization: 'Bearer ' + credential } : { cookie }),
+      ...(!upload && { 'content-type': 'application/json' }),
+    },
+    body: upload ? data : JSON.stringify(data),
+  })
+  const text = await res.text()
+  assert.equal(res.status, expected, `${path}: ${res.status} ${res.ok ? '' : text.slice(0, 120)}`)
+  return path.startsWith('files/') ? text : JSON.parse(text)
+}
+async function load(pods, path) {
+  const times = []
+  const begin = performance.now()
+  await Promise.all(
+    [0, 1].map(async (i) => {
+      for (let j = 0; j < 50; j++) {
+        const t = performance.now()
+        await api(pods[(j + i) % pods.length], path)
+        times.push(performance.now() - t)
+      }
+    }),
+  )
+  times.sort((a, b) => a - b)
+  const elapsed = performance.now() - begin
+  const [connections] =
+    await db`select count(*) as total from pg_stat_activity where datname=current_database()`
+  const health = await Promise.all(pods.map((p) => api(p, 'system-health')))
+  const rss = Math.round(health.reduce((n, x) => n + x.memory, 0) / 1048576)
+  console.log(
+    `${pods.length} API replicas, 100 reads: ${(100000 / elapsed).toFixed(1)} req/s; p50=${times[49].toFixed(1)} p95=${times[94].toFixed(1)} p99=${times[98].toFixed(1)} ms; connections=${connections.total}; total RSS=${rss} MiB`,
+  )
+}
+let candidate
+try {
+  await Promise.all([onceOnly('migrate'), onceOnly('migrate')])
+  // Simulate a prior installation whose storage volume is then detached.
+  const legacy = await start()
+  await login(legacy)
+  const upload = new FormData()
+  upload.set('file', new File(['persistent bytes'], 'test.txt'))
+  const { id } = await api(legacy, 'files', upload)
+  const [{ checksum }] = await db`select checksum from attachments where id=${id}`
+  await stop(legacy.child)
+  await db`update attachments set storage='local' where id=${id}`
+  await db`delete from blob_registry where checksum=${checksum}`
+  await mkdir(env.LIFEBASE_FILES_DIR, { recursive: true })
+  await writeFile(join(env.LIFEBASE_FILES_DIR, checksum), 'persistent bytes')
+  await onceOnly('maintenance', { LIFEBASE_MAINTENANCE: 'attachments' })
+  await onceOnly('maintenance', { LIFEBASE_MAINTENANCE: 'attachments' })
+  settings.LIFEBASE_FILES_DIR = '/dev/null/files'
+  settings.LIFEBASE_SECRETS_DIR = '/dev/null/secrets'
+  settings.LIFEBASE_BACKUP_CONFIG_DIR = '/dev/null/config'
+  await withValkey(async ({ endpoint, cli, pause, resume }) => {
+    settings.LIFEBASE_CACHE_MODE = 'hybrid'
+    settings.LIFEBASE_CACHE_URL = endpoint
+    const pods = [await start()]
+    const a = pods[0]
+    assert.equal(await api(a, 'files/' + id), 'persistent bytes')
+    const note = await api(a, 'records', { kind: 'notes', title: 'scale', body: 'original' })
+    const path = 'records/' + note.id
+    for (const size of [1, 2, 3, 5]) {
+      pods.push(...(await Promise.all(Array.from({ length: size - pods.length }, () => start()))))
+      await load(pods, path)
+    }
+    const [b, c, d, e] = pods.slice(1)
+    assert.equal((await api(e, 'system-health')).replicas.apis, 5)
+    await api(a, path, { version: note.version, body: 'updated' }, 'PATCH')
+    assert.equal((await api(c, path)).body, 'updated')
+    const file = await api(c, 'files', upload)
+    assert.equal(await api(e, 'files/' + file.id), 'persistent bytes')
+    const { secret: token } = await api(a, 'keys', { scope: 'read', label: 'reader' })
+    const key = (await api(d, 'keys')).find((x) => x.label === 'reader')
+    assert.equal((await api(e, path, undefined, 'GET', token)).body, 'updated')
+    await api(
+      b,
+      'keys/' + key.id,
+      {
+        permissions: {
+          policy: { objects: [{ kind: 'notes', allow: ['records.read'], readFields: ['$title'] }] },
+        },
+      },
+      'PATCH',
+    )
+    assert.equal((await api(d, path, undefined, 'GET', token)).body, '')
+    await api(b, 'keys/' + key.hash, undefined, 'DELETE')
+    await api(d, path, undefined, 'GET', token, 401)
+    const calendar = library.find((m) => m.id === 'calendar')
+    const bindings = suggestedBindings(calendar, (await api(a, 'workspace')).objects)
+    await api(a, 'modules', {
+      ...calendar.manifest,
+      package: { ...calendar.manifest.package, bindings },
+    })
+    const grant = await api(b, 'sync', { kind: 'meetings', protocol: 'caldav', label: 'Phone' })
+    const dav = (p, auth) =>
+      fetch(p.base + '/dav/calendars/meetings/', {
+        method: 'PROPFIND',
+        headers: { authorization: 'Basic ' + Buffer.from(auth).toString('base64') },
+      })
+    assert.equal((await dav(e, grant.id + ':' + grant.password)).status, 207)
+    await api(d, 'sync/' + grant.id, undefined, 'DELETE')
+    assert.equal((await dav(a, grant.id + ':' + grant.password)).status, 401)
+    for (let i = 0; i < 59; i++) assert.equal((await dav(pods[i % 5], 'bad:bad')).status, 401)
+    assert.equal((await dav(e, 'bad:bad')).status, 429)
+    console.log(
+      'Cross-pod session, files, live edits, field reduction, key/device revocation and shared DAV throttling passed',
+    )
+    const search = (p) => api(p, 'search', { q: 'scale', semantic: true })
+    await until(async () => (await api(e, 'system-health')).cache.status === 'connected')
+    await search(a)
+    await until(() => !!cli('keys', 'lb:v1:*'))
+    await search(e)
+    assert.equal(embeddings, 1)
+    cli('flushdb')
+    await search(c)
+    assert.equal(embeddings, 2)
+    pause()
+    try {
+      assert((await search(d)).some((x) => x.id === note.id))
+      assert.equal((await api(d, 'system-health')).cache.status, 'degraded')
+      await search(d)
+      assert.equal(embeddings, 3)
+    } finally {
+      resume()
+    }
+    console.log('Cross-pod Valkey hit, flush, outage and L1 fallback passed')
+    await Promise.all([a, c, d, e].map((p) => stop(p.child)))
+    assert.equal((await api(b, 'system-health')).replicas.apis, 1)
+    const burst = await db.begin(async (tx) => {
+      await tx`lock table records in access exclusive mode`
+      const active = Array.from({ length: 3 }, () => api(b, path))
+      await until(
+        async () =>
+          Number(
+            (
+              await db`select count(*) n from pg_stat_activity where datname=current_database() and wait_event_type='Lock'`
+            )[0].n,
+          ) >= 3,
+      )
+      assert.equal((await fetch(b.base + '/ready')).status, 200)
+      const busy = await fetch(b.base + '/api/v1/' + path, { headers: { cookie } })
+      assert.equal(busy.status, 503)
+      assert.equal(busy.headers.get('retry-after'), '1')
+      return { active }
+    })
+    await Promise.all(burst.active)
+    assert.equal((await api(b, path)).body, 'updated')
+    console.log('Bounded admission, readiness under load and recovery passed')
+    await onceOnly('maintenance', { LIFEBASE_MAINTENANCE: 'attachments' }, 1)
+    hold = true
+    const w1 = await start('worker')
+    assert.equal((await fetch(w1.base + '/api/v1/workspace')).status, 404)
+    await until(() => embeddings > 3)
+    const w2 = await start('worker')
+    await stop(w1.child, 'SIGKILL')
+    hold = false
+    await until(async () => (await api(b, 'status')).pending === 0)
+    assert((await db`select 1 from chunks where id=${note.id}`).length)
+    await stop(w2.child)
+    console.log('Offline maintenance fence, worker isolation and crash recovery passed')
+    const replacement = await start()
+    await stop(b.child)
+    assert.equal((await api(replacement, path)).body, 'updated')
+    await api(replacement, 'backups', {
+      action: 'save',
+      settings: {
+        destination: 's3',
+        endpoint: env.TEST_S3_ENDPOINT,
+        bucket: env.TEST_S3_BUCKET,
+        accessKey: env.TEST_S3_ACCESS,
+        secret: env.TEST_S3_SECRET,
+        encryptionKey: secret(),
+      },
+    })
+    await api(replacement, 'backups', { action: 'create' })
+    await stop(replacement.child)
+    const fresh = await start('api', { LIFEBASE_CACHE_MODE: 'off' })
+    const status = await api(fresh, 'backups')
+    assert(status.cluster && status.encrypted && status.remote.length === 1 && !status.local.length)
+    assert((await api(fresh, 'system-health')).backup.s3 > 0)
+    const restored = await api(fresh, 'backups', {
+      action: 'restore',
+      source: 's3',
+      name: status.remote[0],
+    })
+    candidate = restored.database
+    assert.match(candidate, /^lifebase_recovery_[0-9a-f]{32}$/)
+    await stop(fresh.child)
+    await onceOnly('maintenance', {
+      LIFEBASE_MAINTENANCE: 'activate',
+      LIFEBASE_TARGET_DATABASE: candidate,
+    })
+    await onceOnly('migrate')
+    const recovered = await start()
+    await api(recovered, path, undefined, 'GET', undefined, 401)
+    await login(recovered)
+    assert.equal(await api(recovered, 'files/' + id), 'persistent bytes')
+    assert.equal((await api(recovered, path)).body, 'updated')
+    assert.equal((await api(recovered, 'backups')).selection.active, candidate)
+    await stop(recovered.child)
+    await onceOnly('maintenance', {
+      LIFEBASE_MAINTENANCE: 'rollback',
+      LIFEBASE_TARGET_DATABASE: url.pathname.slice(1),
+    })
+    const prior = await start()
+    await login(prior)
+    assert.equal((await api(prior, 'backups')).selection.active, url.pathname.slice(1))
+    assert.equal((await api(prior, path)).body, 'updated')
+    const peer = await start()
+    const passwordless = (node, body) =>
+      fetch(node.base + '/api/auth/lifebase/passwordless', {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const [link, issued] = await Promise.all([
+      mail.link(),
+      passwordless(prior, {
+        action: 'email',
+        email: 'owner@example.org',
+        owner: { name: 'Owner', bootstrap: settings.LIFEBASE_PASSWORD },
+      }),
+    ])
+    assert.equal(issued.status, 200)
+    const confirm = { action: 'confirm', token: link.hash.slice('#confirm='.length) }
+    const confirmed = await passwordless(peer, confirm)
+    assert.equal(confirmed.status, 200)
+    cookie = confirmed.headers
+      .getSetCookie()
+      .map((v) => v.split(';')[0])
+      .join('; ')
+    assert.equal((await api(prior, path)).body, 'updated')
+    assert.equal((await passwordless(prior, confirm)).status, 403)
+    assert.equal(
+      (
+        await fetch(peer.base + '/api/auth/sign-out', {
+          method: 'POST',
+          headers: { origin, cookie, 'content-type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      200,
+    )
+    await api(prior, path, undefined, 'GET', undefined, 401)
+    console.log('Passwordless issue, single-use redemption and logout across replicas passed')
+    await stop(peer.child)
+    await stop(prior.child)
+    console.log(
+      'Rolling replacement, scale to zero, durable backup settings, encrypted restore, activation and rollback passed',
+    )
+  })
+} finally {
+  mail.close()
+  provider.closeAllConnections()
+  provider.close()
+  await Promise.all([...nodes].map((p) => stop(p, 'SIGKILL')))
+  if (candidate && /^lifebase_recovery_[0-9a-f]{32}$/.test(candidate))
+    await db`drop database ${db(candidate)} with (force)`
+  await db.end()
+}

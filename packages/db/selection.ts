@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { current, refreshSelection, writeControl } from './cluster'
+import { runtime } from './runtime'
 
 const base = new URL(
   process.env['DATABASE_URL'] ?? 'postgres://postgres:lifebase-dev@127.0.0.1:55439/lifebase',
@@ -19,6 +21,10 @@ const state = z.strictObject({
   candidate: recovery.optional(),
 })
 export function selection() {
+  if (runtime.cluster) {
+    if (!current) throw Error('Start a clustered role through the server entrypoint')
+    return { active: current.active, previous: current.previous, candidate: current.candidate }
+  }
   return state.parse(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { active: original })
 }
 async function persist(next: z.infer<typeof state>) {
@@ -32,6 +38,12 @@ async function persist(next: z.infer<typeof state>) {
   }
 }
 export async function stageDatabase(database: string) {
+  if (runtime.cluster) {
+    const next = { ...(await refreshSelection()), candidate: recovery.parse(database) }
+    await writeControl('selection', JSON.stringify(next))
+    await refreshSelection()
+    return
+  }
   await persist({ ...selection(), candidate: recovery.parse(database) })
 }
 export function selectedConnection() {
@@ -47,5 +59,14 @@ export async function commitDatabase(database: string) {
   const current = selection()
   if (database !== current.previous && database !== current.candidate)
     throw Error('Stale recovery target')
+  if (runtime.cluster) {
+    if (runtime.role !== 'maintenance') throw Error('Maintenance role required')
+    await writeControl(
+      'selection',
+      JSON.stringify({ active: database, previous: current.active, epoch: crypto.randomUUID() }),
+    )
+    await refreshSelection()
+    return
+  }
   await persist({ active: database, previous: current.active })
 }

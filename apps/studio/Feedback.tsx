@@ -202,9 +202,11 @@ export function SystemHealth() {
         Schedule: b.overdue ? 'Overdue' : b.scheduled ? 'On schedule' : 'Manual only',
         'Last backup run':
           b.lastFailure > b.lastSuccess ? 'Failed · ' + when(b.lastFailure) : when(b.lastSuccess),
-        'Local snapshot': when(b.local),
+        ...(!data.replicas && {
+          'Local snapshot': when(b.local),
+          'Local restore drill': drill(b.localDrill, b.localDrillFailure),
+        }),
         'Snapshot size': size(b.bytes),
-        'Local restore drill': drill(b.localDrill, b.localDrillFailure),
         ...(b.lastSwitch
           ? {
               'Last database switch': `${{ activated: 'Restored copy activated', rollback: 'Rolled back', fallback: 'Activation failed, previous database reopened' }[b.lastSwitch.event]} · ${when(b.lastSwitch.at)}`,
@@ -216,6 +218,9 @@ export function SystemHealth() {
       })}
       <h3>Performance</h3>
       {rows({
+        ...(data.replicas && {
+          'API / worker replicas': `${data.replicas.apis} / ${data.replicas.workers}`,
+        }),
         'API · p95': `${data.httpP95} ms`,
         'Search · p95': data.searchP95 ? `${data.searchP95} ms` : 'No samples',
         'Active requests': String(data.requests),
@@ -224,8 +229,16 @@ export function SystemHealth() {
       <small>Latency uses up to 512 recent samples from this worker.</small>
       {data.cache && (
         <>
-          <h3>Valkey cache</h3>
+          <h3>Cache</h3>
           {rows({
+            ...(data.cache.mode && { Mode: data.cache.mode }),
+            ...(data.cache.memoryBytes !== undefined && {
+              'Local cache': size(data.cache.memoryBytes),
+              'Local hits': String(data.cache.memoryHits ?? 0),
+            }),
+            ...(data.cache.coalesced !== undefined && {
+              'Combined requests': String(data.cache.coalesced),
+            }),
             Status: {
               disabled: 'Disabled',
               connected: 'Connected',

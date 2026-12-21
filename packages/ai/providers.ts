@@ -74,13 +74,12 @@ export function identity(p: Profile) {
     ? localModel
     : JSON.stringify([p.provider, p.url, p.model, p.dimensions, p.size])
 }
-function binding(p: Profile) {
-  return JSON.stringify([
-    p.purpose,
-    p.provider,
-    p.url,
-    ...(principal().tenant === primaryTenant ? [] : [principal().tenant]),
-  ])
+function binding(p: Profile, tenant = principal().tenant) {
+  return JSON.stringify([p.purpose, p.provider, p.url, ...(tenant === primaryTenant ? [] : [tenant])])
+}
+export async function verifyCredentials() {
+  for (const row of await db.select().from(aiSettings))
+    if (row.secret) await unseal(row.secret, binding(row, row.tenant))
 }
 function serverKey(p: Profile) {
   const env = serverDefaults()
@@ -96,6 +95,9 @@ function serverKey(p: Profile) {
 }
 async function credential(p: Profile) {
   return p.secret ? unseal(p.secret, binding(p)) : serverKey(p)
+}
+export function queryIdentity(p: Profile, query: string) {
+  return [identity(p), p.generation, p.secret || serverKey(p), query]
 }
 export async function profiles(): Promise<Profiles> {
   const env = serverDefaults()

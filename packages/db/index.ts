@@ -22,8 +22,11 @@ import type { Definition, Entry, Settings } from '../contracts'
 import type { Provider, Purpose } from '../contracts/ai'
 
 import { selectedConnection } from './selection'
+import { runtime } from './runtime'
 export const connection = selectedConnection()
-export const rootDB = drizzle(postgres(connection, { onnotice: () => {}, max: 16 }))
+export const rootDB = drizzle(
+  postgres(connection, { onnotice: () => {}, max: runtime.database, connect_timeout: 5 }),
+)
 export const primaryTenant = '00000000-0000-4000-8000-000000000001'
 export type Principal = {
   id: string
@@ -423,6 +426,10 @@ const migrations = [
     alter table sync_mailboxes enable row level security;
     create policy own_counter on sync_mailboxes using(connection::text=current_setting('lb.credential',true));`,
 ]
+export async function checkSchema() {
+  const [row] = await rootDB.$client`select max(version) as version from schema_migrations`
+  if (row?.['version'] !== migrations.length) throw Error('Run the matching migration job')
+}
 export async function migrate() {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(27414810)`)

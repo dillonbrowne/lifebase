@@ -4,6 +4,11 @@ import { Problem } from '../core/service'
 
 // Keep the wrapping key outside the database, portable exports and attachment volume.
 async function wrappingKey(create: boolean) {
+  const injected = process.env['LIFEBASE_WRAPPING_KEY']
+  if (injected) {
+    if (!/^[a-f0-9]{64}$/i.test(injected)) throw Error('Invalid wrapping key')
+    return Buffer.from(injected, 'hex')
+  }
   const dir = process.env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
   const path = `${dir}/ai.key`
   if (create) {

@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: lifebase
+spec:
+  selector: { app: lifebase-api }
+  ports:
+    - { name: http, port: 4310, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lifebase-api
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: lifebase-api }
+  template:
+    metadata:
+      labels: { app: lifebase-api }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: api
+          image: lifebase:release
+          ports: [{ name: http, containerPort: 4310 }]
+          envFrom:
+            - secretRef: { name: lifebase }
+          env:
+            - { name: LIFEBASE_ROLE, value: api }
+            - name: LIFEBASE_INSTANCE_ID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 30
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lifebase-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: lifebase-worker }
+  template:
+    metadata:
+      labels: { app: lifebase-worker }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: worker
+          image: lifebase:release
+          ports: [{ name: http, containerPort: 4310 }]
+          envFrom:
+            - secretRef: { name: lifebase }
+          env:
+            - { name: LIFEBASE_ROLE, value: worker }
+            - name: LIFEBASE_INSTANCE_ID
+              valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 30
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

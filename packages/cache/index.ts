@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { Redis } from 'ioredis'
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { health } from '../contracts/health'
 import { duration, meter } from '../observability'
 
@@ -15,6 +15,19 @@ const latency = duration('lifebase.cache.duration')
 const memory = meter.createGauge('lifebase.cache.memory', { unit: 'By' })
 const evictions = meter.createGauge('lifebase.cache.evictions')
 const connected = meter.createGauge('lifebase.cache.connected')
+const resident = meter.createGauge('lifebase.cache.resident', { unit: 'By' })
+const modeSchema = z.enum(['off', 'memory', 'valkey', 'hybrid'])
+type Mode = z.output<typeof modeSchema>
+export function cacheConfig(env: NodeJS.ProcessEnv, endpoint?: string) {
+  const mode = modeSchema.parse(env['LIFEBASE_CACHE_MODE'] || (endpoint ? 'valkey' : 'off'))
+  const local = mode === 'memory' || mode === 'hybrid'
+  const budget = local
+    ? z.coerce.number().int().min(1).max(1024).default(32).parse(env['LIFEBASE_CACHE_MAX_MEMORY_MB']) *
+      1024 *
+      1024
+    : 0
+  return { mode, budget }
+}
 
 function open(endpoint: string) {
   const url = new URL(endpoint)
@@ -48,13 +61,20 @@ function open(endpoint: string) {
   })
 }
 
-// Database switches drain the worker. Its keys are deliberately ephemeral:
-// even an external cache cannot replay data across installations or restores.
+// Single-instance keys die with the worker. Replicas use a deployment secret
+// and a PostgreSQL epoch that is replaced at every activation or rollback.
 export class Cache {
-  private readonly indexKey = randomBytes(32)
-  private readonly dataKey = randomBytes(32)
+  private indexKey: Buffer = randomBytes(32)
+  private dataKey: Buffer = randomBytes(32)
   private client: Redis | undefined
-  private enabled = false
+  private mode: Mode = 'off'
+  private readonly local = new Map<string, Buffer>()
+  private readonly pending = new Map<string, Promise<unknown>>()
+  private budget = 0
+  private used = 0
+  private memoryHits = 0
+  private coalesced = 0
+  private writes = 0
   private retryAt = 0
   private hits = 0
   private misses = 0
@@ -66,9 +86,29 @@ export class Cache {
     this.retryAt = performance.now() + 1000
   }
 
-  start(endpoint = process.env['LIFEBASE_CACHE_URL']?.trim()) {
-    if (!endpoint || this.enabled) return
-    this.enabled = true
+  start(
+    endpoint = process.env['LIFEBASE_CACHE_URL']?.trim(),
+    epoch?: string,
+    env: NodeJS.ProcessEnv = process.env,
+  ) {
+    if (this.mode !== 'off') return
+    const { mode, budget } = cacheConfig(env, endpoint)
+    this.mode = mode
+    this.budget = budget
+    if (mode === 'off' || mode === 'memory' || !endpoint) return
+    if (epoch) {
+      const seed = Buffer.from(
+        z
+          .string()
+          .regex(/^[a-f0-9]{64}$/i)
+          .parse(env['LIFEBASE_CACHE_KEY']),
+        'hex',
+      )
+      const derive = (purpose: string) =>
+        createHmac('sha256', seed).update(`lifebase:v1:${purpose}:${epoch}`).digest()
+      this.indexKey = derive('index')
+      this.dataKey = derive('data')
+    }
     try {
       const client = open(endpoint)
       if (!client) return
@@ -85,7 +125,15 @@ export class Cache {
   }
 
   close() {
-    this.enabled = false
+    this.mode = 'off'
+    this.local.clear()
+    this.pending.clear()
+    this.budget = 0
+    this.memoryHits = this.hits = this.misses = this.bypasses = this.coalesced = 0
+    this.used = 0
+    this.retryAt = 0
+    this.indexKey = randomBytes(32)
+    this.dataKey = randomBytes(32)
     this.client?.disconnect()
     this.client = undefined
   }
@@ -111,13 +159,44 @@ export class Cache {
         if (!responsive) this.defer()
       }
     }
-    const status = !this.enabled
-      ? 'disabled'
-      : responsive && client?.status === 'ready'
-        ? 'connected'
-        : 'degraded'
-    if (this.enabled) connected.record(Number(status === 'connected'))
-    return { status, hits: this.hits, misses: this.misses, bypasses: this.bypasses, ...stats }
+    const status =
+      this.mode === 'off'
+        ? 'disabled'
+        : this.mode === 'memory' || (responsive && client?.status === 'ready')
+          ? 'connected'
+          : 'degraded'
+    if (this.mode === 'valkey' || this.mode === 'hybrid')
+      connected.record(Number(status === 'connected'))
+    if (this.budget) resident.record(this.used)
+    return {
+      status,
+      mode: this.mode,
+      hits: this.hits,
+      misses: this.misses,
+      bypasses: this.bypasses,
+      coalesced: this.coalesced,
+      ...(this.budget && { memoryBytes: this.used, memoryHits: this.memoryHits }),
+      ...stats,
+    }
+  }
+
+  private evict(key: string) {
+    const value = this.local.get(key)
+    if (value) {
+      this.used -= value.byteLength + 256
+      this.local.delete(key)
+    }
+  }
+  private retain(key: string, value: Buffer) {
+    if (!this.budget) return
+    this.evict(key)
+    while (this.used + value.byteLength + 256 > this.budget) {
+      const oldest = this.local.keys().next().value
+      if (!oldest) return
+      this.evict(oldest)
+    }
+    this.local.set(key, value)
+    this.used += value.byteLength + 256
   }
 
   async remember<T>(
@@ -126,9 +205,39 @@ export class Cache {
     identity: readonly (string | number | null)[],
     schema: z.ZodType<T>,
     load: () => Promise<T>,
+    localOnly = false,
   ): Promise<T> {
-    if (!this.enabled) return load()
-    const client = this.client
+    if (this.mode === 'off') return load()
+    const digest = createHmac('sha256', this.indexKey)
+      .update(
+        JSON.stringify([workload, scope.tenant, scope.id, scope.credential, scope.client, identity]),
+      )
+      .digest('hex')
+    const key = `lb:v1:${digest}`
+    const existing = this.pending.get(key)
+    if (existing) {
+      this.coalesced++
+      operations.add(1, { workload, operation: 'read', outcome: 'coalesced' })
+      return schema.parse(await existing)
+    }
+    const task = this.lookup(key, workload, schema, load, localOnly && this.mode === 'hybrid')
+    if (this.pending.size >= 256) return task
+    this.pending.set(key, task)
+    try {
+      return await task
+    } finally {
+      this.pending.delete(key)
+    }
+  }
+  private async lookup<T>(
+    key: string,
+    workload: Workload,
+    schema: z.ZodType<T>,
+    load: () => Promise<T>,
+    localOnly: boolean,
+  ) {
+    const client = localOnly ? undefined : this.client
+    const remote = client?.status === 'ready' && performance.now() >= this.retryAt
     const report = (
       operation: 'read' | 'write',
       outcome: 'hit' | 'miss' | 'bypass' | 'invalid' | 'stored' | 'error' | 'oversize',
@@ -138,29 +247,23 @@ export class Cache {
       if (start !== undefined)
         latency.record((performance.now() - start) / 1000, { workload, operation })
     }
-    if (client?.status !== 'ready' || performance.now() < this.retryAt) {
+    if (!this.budget && !remote) {
       this.bypasses++
       report('read', 'bypass')
       return load()
     }
-    const digest = createHmac('sha256', this.indexKey)
-      .update(
-        JSON.stringify([workload, scope.tenant, scope.id, scope.credential, scope.client, identity]),
-      )
-      .digest('hex')
-    const key = `lb:v1:${digest}`
     const start = performance.now()
-    let raw: Buffer
+    const local = this.local.get(key)
+    let raw: Buffer | undefined = local
     try {
-      // Bound even a malformed external value before allocating or decoding it.
-      raw = await client.getrangeBuffer(key, 0, limit)
+      if (!raw && remote && client) raw = await client.getrangeBuffer(key, 0, limit)
     } catch {
       this.defer()
       this.bypasses++
       report('read', 'error', start)
-      return load()
+      if (!this.budget) return load()
     }
-    if (raw.length && raw.length <= limit) {
+    if (raw?.length && raw.length <= limit) {
       try {
         const cipher = createDecipheriv('aes-256-gcm', this.dataKey, raw.subarray(0, 12))
         cipher.setAAD(Buffer.from(key))
@@ -168,6 +271,8 @@ export class Cache {
         const plain = Buffer.concat([cipher.update(raw.subarray(28)), cipher.final()])
         if (plain.readDoubleBE() > Date.now()) {
           const value = schema.parse(JSON.parse(plain.subarray(8).toString()))
+          this.retain(key, raw)
+          if (local) this.memoryHits++
           this.hits++
           report('read', 'hit', start)
           return value
@@ -177,10 +282,11 @@ export class Cache {
       }
     }
     this.misses++
-    report('read', raw.length ? 'invalid' : 'miss', start)
+    if (local) this.evict(key)
+    report('read', raw?.length ? 'invalid' : 'miss', start)
     // Source failures must propagate exactly once and must never be cached.
     const value = await load()
-    if (client.status !== 'ready' || performance.now() < this.retryAt) return value
+    if (this.mode === 'off') return value
     const write = performance.now()
     try {
       const body = Buffer.from(JSON.stringify(value))
@@ -194,7 +300,29 @@ export class Cache {
       const expiry = Buffer.alloc(8)
       expiry.writeDoubleBE(Date.now() + lifetime[workload] * 1000)
       const data = Buffer.concat([cipher.update(expiry), cipher.update(body), cipher.final()])
-      await client.set(key, Buffer.concat([iv, cipher.getAuthTag(), data]), 'EX', lifetime[workload])
+      const buffer = Buffer.concat([iv, cipher.getAuthTag(), data])
+      this.retain(key, buffer)
+      if (remote && client?.status === 'ready' && performance.now() >= this.retryAt) {
+        if (this.mode === 'hybrid') {
+          // Bounded background writes: never queue an outage backlog.
+          if (this.writes >= 16) return value
+          this.writes++
+          void client
+            .set(key, buffer, 'EX', lifetime[workload])
+            .then(
+              () => report('write', 'stored', write),
+              () => {
+                this.defer()
+                report('write', 'error', write)
+              },
+            )
+            .finally(() => {
+              this.writes--
+            })
+          return value
+        }
+        await client.set(key, buffer, 'EX', lifetime[workload])
+      }
       report('write', 'stored', write)
     } catch {
       this.defer()

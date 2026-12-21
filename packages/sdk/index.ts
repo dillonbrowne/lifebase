@@ -1,0 +1,480 @@
+import { z } from 'zod'
+import { moduleSchema } from '../module-sdk'
+import { backupAction, backupStatus, backupResult } from '../contracts/backups'
+import { connectionInfo, connectionInput, issuedConnection, exchangeFile } from '../contracts/sync'
+import { codexQuery, codexResult, moduleRun, type CodexQuery } from '../contracts/productivity'
+import { oidcTeam, serviceStatus } from '../contracts/permissions'
+import {
+  keyInfo,
+  keyInput,
+  policyDirectory,
+  profile,
+  profileEdit,
+  assignment,
+  decision,
+  inspection,
+  clientRule,
+  auditEvent,
+  serviceInput,
+  editCredential,
+  type CredentialOptions,
+} from '../contracts/permissions'
+import {
+  agent,
+  agentRun,
+  agentConfig,
+  agentAnswer,
+  proposal,
+  changeSet,
+  blueprint,
+  schemaVersion,
+} from '../contracts/workflows'
+import createClient from 'openapi-fetch'
+import { aiProbe, aiModels, aiProfiles, type ConnectionInput, type Purpose } from '../contracts/ai'
+import type { paths, operations } from './generated'
+import {
+  directory,
+  loginOptions,
+  setup,
+  result,
+  accessInfo,
+  sharedPage,
+  externalPage,
+  externalEdit,
+  consentInfo,
+  type DirectoryCommand,
+  type ShareCommand,
+} from '../contracts/access'
+export type { paths, operations }
+export function createLifebaseClient({ baseUrl = '', token = '' } = {}) {
+  return createClient<paths>({ baseUrl, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
+import {
+  workspace,
+  record,
+  hit,
+  definition,
+  answer,
+  settings,
+  history,
+  type Definition,
+  type Workspace,
+  type Settings,
+  type Input,
+  type Patch,
+  type View,
+  type Rule,
+} from '../contracts'
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+export class Lifebase {
+  readonly client
+  tenant = ''
+  principal = ''
+  account = false
+  get namespace() {
+    return this.account ? `${this.principal}:${this.tenant}:` : ''
+  }
+  constructor(
+    readonly url = '/api/v1',
+    readonly token = '',
+  ) {
+    this.client = createLifebaseClient({ baseUrl: url.replace(/\/api\/v1\/?$/, ''), token })
+  }
+  async login(password: string) {
+    const result = await this.client.POST('/api/login', { body: { password } })
+    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+  }
+  loginOptions() {
+    return this.request('/account/options', loginOptions)
+  }
+  backups() {
+    return this.request('/backups', backupStatus)
+  }
+  connections() {
+    return this.request('/sync', z.array(connectionInfo))
+  }
+  issueConnection(data: z.input<typeof connectionInput>) {
+    return this.request('/sync', issuedConnection, 'POST', connectionInput.parse(data))
+  }
+  revokeConnection(id: string) {
+    return this.request('/sync/' + encodeURIComponent(id), z.object({ ok: z.literal(true) }), 'DELETE')
+  }
+  exportCollection(kind: string) {
+    return this.request('/sync/export/' + encodeURIComponent(kind), exchangeFile)
+  }
+  manageBackups(input: z.input<typeof backupAction>) {
+    return this.request('/backups', backupResult, 'POST', backupAction.parse(input))
+  }
+  setup(data: z.input<typeof setup>) {
+    return this.request('/account/setup', result, 'POST', data)
+  }
+  directory() {
+    return this.request('/collaboration', directory)
+  }
+  collaborate(data: DirectoryCommand) {
+    return this.request('/collaboration', result, 'POST', data)
+  }
+  access(id: string) {
+    return this.request('/collaboration/' + id, accessInfo)
+  }
+  share(id: string, data: ShareCommand) {
+    return this.request('/collaboration/' + id, result, 'POST', data)
+  }
+  shared(token: string) {
+    return this.request('/shared', sharedPage, 'POST', { token })
+  }
+  external(id: string) {
+    return this.request('/external/' + id, externalPage)
+  }
+  editExternal(id: string, input: z.input<typeof externalEdit>) {
+    return this.request('/external/' + id, result, 'PATCH', input)
+  }
+  consent(query: string) {
+    return this.request('/account/consent', consentInfo, 'POST', { query })
+  }
+  async approve(input: {
+    oauth_query: string
+    accept: boolean
+    scope: string
+    space?: string
+    kinds?: string[]
+    permissions?: CredentialOptions
+  }) {
+    const response = await fetch(this.url.replace(/\/v1$/, '') + '/auth/oauth2/consent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Lifebase-Workspace': this.tenant,
+        'X-Lifebase-Principal': this.principal,
+      },
+      body: JSON.stringify(input),
+    })
+    if (!response.ok)
+      throw new ApiError('Unable to complete authorization. Restart the connection.', response.status)
+    const result = z
+      .union([z.object({ url: z.url() }), z.object({ redirect_uri: z.url() })])
+      .parse(await response.json())
+    return 'url' in result ? result.url : result.redirect_uri
+  }
+  async logout() {
+    const result = await this.client.POST('/api/logout')
+    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+  }
+  async download(id: string) {
+    const result = await this.client.GET('/api/v1/files/{id}', {
+      params: { path: { id } },
+      parseAs: 'arrayBuffer',
+    })
+    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    return result.data
+  }
+  async exportArchive() {
+    const result = await this.client.GET('/api/v1/export/archive', { parseAs: 'arrayBuffer' })
+    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    return result.data
+  }
+  archive(files: File[], mode: 'preview' | 'merge' | 'replace') {
+    const data = new FormData()
+    for (const file of files) data.append('files', file)
+    return this.request(
+      '/import/archive?mode=' + mode,
+      z.object({ count: z.number(), replace: z.boolean(), attachments: z.number() }),
+      'POST',
+      data,
+    )
+  }
+  async request<T>(
+    path: string,
+    shape: z.ZodType<T>,
+    method = 'GET',
+    data?: unknown,
+    cache?: { tag: string; value?: T },
+    idempotencyKey?: string,
+  ) {
+    const headers = new Headers()
+    if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey)
+    if (this.tenant) headers.set('X-Lifebase-Workspace', this.tenant)
+    if (this.principal) headers.set('X-Lifebase-Principal', this.principal)
+    if (cache?.tag) headers.set('If-None-Match', cache.tag)
+    if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
+    if (data && !(data instanceof FormData)) headers.set('Content-Type', 'application/json')
+    const res = await fetch(this.url + path, {
+      method,
+      headers,
+      body: data instanceof FormData ? data : data ? JSON.stringify(data) : null,
+    })
+    if (res.status === 304 && cache?.value !== undefined) return cache.value
+    const value: unknown = await res.json()
+    if (!res.ok) {
+      const err = z
+        .object({ error: z.union([z.string(), z.object({ message: z.string() })]) })
+        .safeParse(value)
+      const why = err.data?.error
+      throw new ApiError(typeof why === 'string' ? why : (why?.message ?? 'Request failed'), res.status)
+    }
+    const parsed = shape.parse(value)
+    if (path === '/workspace') {
+      this.tenant = res.headers.get('X-Lifebase-Workspace') ?? ''
+      this.principal = res.headers.get('X-Lifebase-Principal') ?? ''
+      this.account = res.headers.get('X-Lifebase-Account') === 'true'
+    }
+    if (cache) {
+      cache.value = parsed
+      cache.tag = res.headers.get('ETag') ?? ''
+    }
+    return parsed
+  }
+  async workspace(cache?: { tag: string; value?: Workspace }) {
+    if (cache?.value && cache.tag) {
+      const since = cache.tag.replaceAll('"', '')
+      const delta = await this.request(
+        '/workspace/changes?since=' + encodeURIComponent(since),
+        z.object({ generation: z.uuid(), reset: z.boolean(), records: z.array(record) }),
+      )
+      if (!delta.reset) {
+        if (delta.records.length) {
+          const ids = new Set(delta.records.map((r) => r.id))
+          cache.value = {
+            ...cache.value,
+            records: [...delta.records, ...cache.value.records.filter((r) => !ids.has(r.id))].sort(
+              (a, b) => b.updated.localeCompare(a.updated),
+            ),
+          }
+        }
+        cache.tag = `"${delta.generation}"`
+        return cache.value
+      }
+    }
+    return this.request('/workspace', workspace, 'GET', undefined, cache)
+  }
+  get(id: string) {
+    return this.request(`/records/${id}`, record)
+  }
+  resolveCodex(input: CodexQuery) {
+    return this.request('/codex/resolve', codexResult, 'POST', codexQuery.parse(input))
+  }
+  runModule(input: z.input<typeof moduleRun>) {
+    return this.request('/modules/run', record, 'POST', moduleRun.parse(input))
+  }
+  create(data: Input, idempotencyKey?: string) {
+    return this.request('/records', record, 'POST', data, undefined, idempotencyKey)
+  }
+  update(id: string, data: Patch) {
+    return this.request(`/records/${id}`, record, 'PATCH', data)
+  }
+  trash(id: string) {
+    return this.request(`/records/${id}`, record, 'DELETE')
+  }
+  objects() {
+    return this.request('/objects', z.array(definition))
+  }
+  define(d: Definition) {
+    return this.request('/objects', definition, 'POST', d)
+  }
+  query(q: Pick<View, 'kind' | 'filters' | 'sort' | 'desc'>) {
+    return this.request('/query', z.array(record), 'POST', q)
+  }
+  search(q: string, semantic = true) {
+    return this.request('/search', z.array(hit), 'POST', { q, semantic })
+  }
+  ask(prompt: string, context?: string) {
+    return this.request('/ask', answer, 'POST', { prompt, context })
+  }
+  history(id?: string) {
+    return this.request(
+      '/activity' + (id ? `?id=${id}` : ''),
+      z.array(history.extend({ seq: z.number() })),
+    )
+  }
+  restoreRevision(id: string, seq: number, version: number) {
+    return this.request(`/records/${id}/revisions/${seq}`, record, 'POST', { version })
+  }
+  duplicate(id: string) {
+    return this.request(`/records/${id}/duplicate`, record, 'POST')
+  }
+  daily(date: string) {
+    return this.request('/daily', record, 'POST', { date })
+  }
+  bulk(changes: { id: string; patch: Patch }[]) {
+    return this.request('/records/bulk', z.array(record), 'POST', changes)
+  }
+  saveRule(value: Rule) {
+    return this.request('/rules', z.unknown(), 'PUT', value)
+  }
+  deleteRule(id: string) {
+    return this.request('/rules/' + id, z.unknown(), 'DELETE')
+  }
+  saveView(value: View) {
+    return this.request('/views', z.unknown(), 'PUT', value)
+  }
+  deleteView(id: string) {
+    return this.request('/views/' + id, z.unknown(), 'DELETE')
+  }
+  settings(value: Settings) {
+    return this.request('/settings', z.unknown(), 'PUT', settings.parse(value))
+  }
+  configure(value: Partial<Settings>) {
+    return this.request('/settings', z.unknown(), 'PATCH', value)
+  }
+  status() {
+    return this.request(
+      '/status',
+      z.object({
+        pending: z.number(),
+        failed: z.number(),
+        chat: z.string(),
+        protected: z.boolean(),
+        embeddingName: z.string(),
+      }),
+    )
+  }
+  reindex() {
+    return this.request('/reindex', z.unknown(), 'POST')
+  }
+  providers() {
+    return this.request('/ai/providers', aiProfiles)
+  }
+  models(input: ConnectionInput) {
+    return this.request('/ai/providers/models', aiModels, 'POST', input)
+  }
+  testProvider(input: ConnectionInput) {
+    return this.request('/ai/providers/test', aiProbe, 'POST', input)
+  }
+  saveProvider(input: ConnectionInput) {
+    return this.request('/ai/providers', aiProfiles, 'PUT', input)
+  }
+  resetProvider(purpose: Purpose) {
+    return this.request(`/ai/providers/${purpose}`, aiProfiles, 'DELETE')
+  }
+  files() {
+    return this.request(
+      '/files',
+      z.array(z.object({ id: z.uuid(), name: z.string(), mime: z.string() })),
+    )
+  }
+  keys() {
+    return this.request('/keys', z.array(keyInfo))
+  }
+  permissions() {
+    return this.request('/permissions', policyDirectory)
+  }
+  saveProfile(data: z.input<typeof profileEdit>) {
+    return this.request('/permissions', profile, 'POST', data)
+  }
+  versions(id: string) {
+    return this.request(`/permissions/${id}/versions`, z.array(profile))
+  }
+  assign(data: z.input<typeof assignment>) {
+    return this.request('/permissions/assign', result, 'POST', data)
+  }
+  inspect(data: z.input<typeof inspection>) {
+    return this.request('/permissions/inspect', decision, 'POST', data)
+  }
+  clientPolicy(data: z.input<typeof clientRule>) {
+    return this.request('/permissions/clients', result, 'PUT', data)
+  }
+  service(data: z.input<typeof serviceInput>) {
+    return this.request(
+      '/permissions/services',
+      z.object({ secret: z.string(), principal: z.string() }),
+      'POST',
+      data,
+    )
+  }
+  serviceStatus(data: z.input<typeof serviceStatus>) {
+    return this.request('/permissions/services', result, 'PUT', data)
+  }
+  mapTeam(data: z.input<typeof oidcTeam>) {
+    return this.request('/permissions/oidc', result, 'PUT', data)
+  }
+  audit() {
+    return this.request('/permissions/events', z.array(auditEvent))
+  }
+  editKey(id: string, data: z.input<typeof editCredential>) {
+    return this.request(`/keys/${id}`, result, 'PATCH', data)
+  }
+  changes() {
+    return this.request('/changes', z.array(changeSet))
+  }
+  stage(data: z.input<typeof blueprint>) {
+    return this.request('/changes', z.object({ id: z.uuid() }), 'POST', data)
+  }
+  review(id: string, accept: boolean) {
+    return this.request('/changes/' + id, result, 'POST', { accept })
+  }
+  schemaVersions(slug: string) {
+    return this.request(`/objects/${slug}/versions`, z.array(schemaVersion))
+  }
+  agents() {
+    return this.request('/agents', z.array(agent))
+  }
+  saveAgent(data: z.input<typeof agentConfig> & { id?: string }) {
+    return this.request('/agents', agent, 'PUT', data)
+  }
+  deleteAgent(id: string) {
+    return this.request('/agents/' + id, result, 'DELETE')
+  }
+  agentHistory(id: string) {
+    return this.request(`/agents/${id}/history`, z.array(agentRun))
+  }
+  runAgent(id: string, prompt: string, context?: string) {
+    return this.request('/agents/' + id, agentAnswer, 'POST', { prompt, context })
+  }
+  applyProposal(id: string, data: z.input<typeof proposal>) {
+    return this.request('/agents/' + id + '/apply', result, 'POST', data)
+  }
+  createKey(data: z.input<typeof keyInput>) {
+    return this.request('/keys', z.object({ secret: z.string() }), 'POST', data)
+  }
+  rotateKey(hash: string) {
+    return this.request(`/keys/${hash}/rotate`, z.object({ secret: z.string() }), 'POST')
+  }
+  revokeKey(hash: string) {
+    return this.request(`/keys/${hash}`, z.unknown(), 'DELETE')
+  }
+  sessions() {
+    return this.request(
+      '/sessions',
+      z.array(z.object({ id: z.uuid(), agent: z.string(), expires: z.string(), current: z.boolean() })),
+    )
+  }
+  revokeSession(id: string) {
+    return this.request(`/sessions/${id}`, z.unknown(), 'DELETE')
+  }
+  install(data: z.input<typeof moduleSchema>) {
+    return this.request('/modules', moduleSchema, 'POST', moduleSchema.parse(data))
+  }
+  feed(data: { format: 'ics' | 'vcf'; text: string }) {
+    return this.request('/import/feed', z.object({ count: z.number() }), 'POST', data)
+  }
+  notion(id: string) {
+    return this.request('/notion', z.object({ count: z.number() }), 'POST', { id })
+  }
+  preview(w: Workspace, replace = false) {
+    return this.request('/import/preview', z.object({ count: z.number() }), 'POST', {
+      workspace: w,
+      replace,
+    })
+  }
+  import(w: Workspace, replace = false) {
+    return this.request('/import', z.object({ count: z.number() }), 'POST', { workspace: w, replace })
+  }
+  async upload(file: File, id?: string) {
+    const data = new FormData()
+    data.set('file', file)
+    const result = await this.request(
+      '/files' + (id ? `?id=${id}` : ''),
+      z.object({ id: z.uuid() }),
+      'POST',
+      data,
+    )
+    return `${this.url}/files/${result.id}`
+  }
+}

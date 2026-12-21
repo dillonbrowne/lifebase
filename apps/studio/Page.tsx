@@ -1,0 +1,669 @@
+import {
+  DatePicker,
+  confirmAction,
+  Disclosure,
+  DisclosureTitle,
+  Input,
+  TextLink,
+  Form,
+  SearchPicker,
+  Action,
+  Button,
+  Item,
+  Menu,
+  IconButton,
+} from '../../packages/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useDirectory } from './Sharing'
+import { useCapabilities } from './Capabilities'
+import { ChevronDown, Plus, Link2, X, Settings2, Check, PanelRight, ExternalLink } from 'lucide-react'
+import { edge, mentions, related, type Entry, type Patch } from '../../packages/contracts'
+import { compute } from '../../packages/core/query'
+import {
+  api,
+  active,
+  useWorkspace,
+  refresh,
+  problem,
+  Glyph,
+  show,
+  openRecord,
+  icons,
+  Icon,
+  run,
+} from './store'
+import { Properties, FieldValue } from './Fields'
+import { Productivity } from './Productivity'
+import { readField } from '../../packages/contracts/productivity'
+import type { Definition } from '../../packages/contracts'
+import { RecordList, RecordRow } from './Home'
+import { EditorArea } from './Editor'
+import { ApiError } from '@lifebase/sdk'
+import { del, get, set as storeDraft } from 'idb-keyval'
+import { acceptRecord } from './store'
+import { patch as patchSchema, record as recordSchema } from '../../packages/contracts'
+import { z } from 'zod'
+
+// A title can be temporarily empty mid-edit; the API still requires a saved title.
+const draftSchema = patchSchema.extend({ title: z.string().optional() })
+// Keep a failed save recoverable across route changes within this Studio session.
+const drafts = new Map<string, { base: Entry; changes: Patch }>()
+function autosaver(key: string, r: Entry, status: (s: string) => void, replace: (r: Entry) => void) {
+  const draft = drafts.get(key)
+  let inFlight: Patch = {}
+  let edited = false
+  let conflict = false
+  const persistDraft = () => {
+    const changes = { ...inFlight, ...pending }
+    const value = { base: current, changes }
+    if (Object.keys(changes).length) {
+      drafts.set(key, value)
+      void storeDraft(key, value).catch(problem)
+    } else {
+      drafts.delete(key)
+      void del(key).catch(problem)
+    }
+  }
+  let pending: Patch = draft?.changes ?? {},
+    current = draft?.base ?? r,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    saving = false
+  async function send(patch: Patch) {
+    try {
+      return await api.update(current.id, { ...patch, version: current.version })
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 409)) throw error
+      const remote = await api.get(current.id)
+      acceptRecord(remote)
+      const keys = Object.keys({ ...patch, ...pending }) as (keyof Patch)[]
+      if (
+        remote.trashed ||
+        remote.kind !== current.kind ||
+        keys.some((k) => JSON.stringify(remote[k]) !== JSON.stringify(current[k]))
+      )
+        throw error
+      // A change to another property (e.g. favoriting while typing) can be rebased.
+      return api.update(current.id, { ...patch, version: remote.version })
+    }
+  }
+  async function flush() {
+    if (saving || conflict || !Object.keys(pending).length) return
+    clearTimeout(timer)
+    const patch = pending
+    inFlight = patch
+    pending = {}
+    saving = true
+    try {
+      const before = current
+      current = await send(patch)
+      inFlight = {}
+      persistDraft()
+      if (current.version > before.version + 1 && !Object.keys(pending).length) replace(current)
+      acceptRecord(current)
+      saving = false
+      if (Object.keys(pending).length) await flush()
+      else status('Saved')
+    } catch (err) {
+      pending = { ...patch, ...pending }
+      inFlight = {}
+      saving = false
+      persistDraft()
+      conflict = err instanceof ApiError && err.status === 409
+      status(conflict ? 'Conflicting edits' : 'Not saved · Retry')
+      problem(err)
+    }
+  }
+  function schedule(p: Patch) {
+    edited = true
+    pending = { ...pending, ...p }
+    persistDraft()
+    if (conflict) return
+    status('Saving…')
+    clearTimeout(timer)
+    timer = setTimeout(() => void flush(), 500)
+  }
+  function leave(e: BeforeUnloadEvent) {
+    if (saving || Object.keys(pending).length) {
+      e.preventDefault()
+      void flush()
+    }
+  }
+  function discard() {
+    clearTimeout(timer)
+    pending = {}
+    conflict = false
+    edited = true
+    persistDraft()
+  }
+  return {
+    schedule,
+    flush,
+    leave,
+    discard,
+    async recover() {
+      const saved = await get<{ base: Entry; changes: Patch }>(key)
+      if (!saved || edited || saving) return
+      const base = recordSchema.parse(saved.base)
+      if (base.id !== r.id) return
+      const changes = draftSchema.parse(saved.changes)
+      if (
+        Object.entries(changes).every(
+          ([k, v]) => JSON.stringify(r[k as keyof Entry]) === JSON.stringify(v),
+        )
+      ) {
+        discard()
+        current = r
+        replace(r)
+        status('Saved')
+        return
+      }
+      conflict = r.version !== base.version || r.updated !== base.updated
+      current = base
+      pending = changes
+      replace({ ...base, ...changes } as Entry)
+      status(conflict ? 'Conflicting edits' : 'Recovered draft · Save')
+    },
+    sync(next: Entry) {
+      if (
+        !saving &&
+        !Object.keys(pending).length &&
+        (next.version !== current.version || next.updated !== current.updated)
+      ) {
+        current = next
+        return true
+      }
+      return false
+    },
+  }
+}
+function Highlights({ r, d }: { r: Entry; d: Definition }) {
+  const can = useCapabilities()
+  const w = useWorkspace()
+  const data = compute(r, d, w.records).data
+  const chosen = (d.page.highlights ?? []).flatMap((k) =>
+    d.fields.filter((f) => f.key === k && data[k] !== undefined),
+  )
+  if (!chosen.length) return null
+  return (
+    <div className="row wrap highlights">
+      {chosen.map((f) => (
+        <div key={f.key}>
+          <small className="block">{f.label}</small>
+          <FieldValue download={can.download(r.kind)} f={f} value={data[f.key]} />
+        </div>
+      ))}
+    </div>
+  )
+}
+export default function Page({ r }: { r: Entry }) {
+  const w = useWorkspace()
+  const can = useCapabilities()
+  const d = w.objects.find((x) => x.slug === r.kind)
+  const { data } = useDirectory()
+  const shared = api.account && (!data || !data.owned.includes(r.id))
+  const access = useQuery({
+    queryKey: ['access', r.id, r.kind],
+    queryFn: () => api.access(r.id),
+    enabled: shared,
+    refetchInterval: 10000,
+  })
+  if (shared && (access.error || !access.data))
+    return <p className="content">{access.error?.message ?? 'Opening shared page…'}</p>
+  // A Manage grant can authorize sharing without authorizing content edits.
+  if (
+    (d?.module?.id === 'codex' &&
+      d.module.source === 'standards' &&
+      readField(d, r, 'status') === 'Approved' &&
+      !can.allow(d.slug, 'codex.approve')) ||
+    (d?.module?.id === 'finance' &&
+      d.module.source === 'transactions' &&
+      readField(d, r, 'status') === 'Posted') ||
+    (api.account &&
+      (!data ||
+        !can.allow(r.kind, 'records.update') ||
+        !can.edit(r.id) ||
+        (shared && (access.data?.level ?? 0) < 3)))
+  )
+    return (
+      <article className="content page stack">
+        <small>{access.data?.level === 2 ? 'Can comment' : 'Read only'}</small>
+        <h1>{r.title}</h1>
+        {d && <Highlights r={r} d={d} />}
+        {d && <Productivity r={r} d={d} />}
+        {d && <Properties d={d} data={compute(r, d, w.records).data} />}
+        <EditorArea key={r.version} entry={r} readOnly edit={() => {}} />
+      </article>
+    )
+  const draftKey =
+    'draft:' + api.namespace + r.id + (data?.policy ? ':' + JSON.stringify(data.policy) : '')
+  return (
+    <EditablePage
+      key={draftKey}
+      draftKey={draftKey}
+      r={r}
+      manage={!shared || (access.data?.level ?? 0) >= 4}
+    />
+  )
+}
+function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean; draftKey: string }) {
+  const w = useWorkspace()
+  const can = useCapabilities()
+  const [target, chooseTarget] = useState('')
+  const [linking, link] = useState(false),
+    [rev, reset] = useState(0)
+  const [entry, set] = useState<Entry>(() => ({ ...r, ...drafts.get(key)?.changes }) as Entry)
+  const [status, report] = useState(() => (drafts.has(key) ? 'Not saved · Retry' : 'Saved'))
+  const [queue] = useState(() =>
+    autosaver(key, r, report, (next) => {
+      set(next)
+      reset((n) => n + 1)
+    }),
+  )
+  useEffect(() => {
+    run(queue.recover())
+    const retry = () => run(queue.flush())
+    window.addEventListener('online', retry)
+    window.addEventListener('beforeunload', queue.leave)
+    return () => {
+      window.removeEventListener('online', retry)
+      window.removeEventListener('beforeunload', queue.leave)
+      void queue.flush()
+    }
+  }, [queue])
+  useEffect(() => {
+    if (queue.sync(r)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- reconcile clean edits with the external workspace.
+      set(r)
+      reset((n) => n + 1)
+    }
+  }, [r, queue])
+  const all = useMemo(() => active(w).filter((x) => x.id !== entry.id), [w, entry.id])
+  const { backlinks, unlinked } = useMemo(() => {
+    const backlinks: Entry[] = [],
+      unlinked: Entry[] = []
+    const title = entry.title.toLowerCase()
+    const types = new Map(w.objects.map((d) => [d.slug, d]))
+    for (const x of all) {
+      const def = types.get(x.kind)
+      if (mentions(x.body).includes(title) || (def && related(x, def).includes(entry.id)))
+        backlinks.push(x)
+      else if (title && x.body.toLowerCase().includes(title)) unlinked.push(x)
+    }
+    return { backlinks, unlinked }
+  }, [all, entry.id, entry.title, w.objects])
+  const d = w.objects.find((x) => x.slug === entry.kind)
+  if (!d) return null
+  const destinations = manage ? w.objects.filter((x) => x.enabled && can.convert(d.slug, x.slug)) : []
+  function edit(p: Patch) {
+    set((prev) => ({ ...prev, ...p }) as Entry)
+    queue.schedule(p)
+  }
+  const parent = all.find((x) => x.id === entry.parent)
+  const sections = {
+    Properties: (
+      <>
+        <Disclosure open={Object.keys(entry.data).length > 0 || d.page.sidebar}>
+          <DisclosureTitle>Properties</DisclosureTitle>
+          <Properties
+            d={d}
+            data={compute(entry, d, w.records).data}
+            set={(next) => {
+              for (const field of d.fields)
+                if (['rollup', 'formula'].includes(field.type)) delete next[field.key]
+              edit({ data: next })
+            }}
+          />
+          <div className="property">
+            <span>Tags</span>
+            <Input
+              key={rev}
+              aria-label="Tags"
+              readOnly={!can.field(r.kind, '$tags')}
+              defaultValue={entry.tags.join(', ')}
+              onBlur={(e) => {
+                const tags = e.target.value
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter(Boolean)
+                if (String(tags) !== String(entry.tags)) edit({ tags })
+              }}
+              placeholder="Comma-separated tags"
+            />
+          </div>
+          {manage && can.field(r.kind, '$parent') && can.allow(r.kind, 'records.move') && (
+            <div className="property">
+              <span>Parent page</span>
+              <SearchPicker
+                label="Parent page"
+                items={all.filter((x) => can.edit(x.id))}
+                selected={[entry.parent ?? '']}
+                onSelect={(id) => edit({ parent: id || null })}
+                clearLabel="No parent"
+              />
+            </div>
+          )}
+        </Disclosure>
+        {entry.tags.length > 0 && (
+          <div className="row wrap tags">
+            {entry.tags.map((t) => (
+              <span className="pill" key={t}>
+                #{t}
+              </span>
+            ))}
+          </div>
+        )}
+        {typeof entry.data['url'] === 'string' && /^https?:\/\//.test(entry.data['url']) && (
+          <TextLink className="row" href={entry.data['url']} target="_blank" rel="noreferrer">
+            <ExternalLink />
+            Open website
+          </TextLink>
+        )}
+      </>
+    ),
+    Content: <EditorArea entry={entry} key={rev} edit={edit} readOnly={!can.field(r.kind, '$body')} />,
+    Relations: (
+      <>
+        <div className="row wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!can.field(r.kind, '$links')}
+            onClick={() => {
+              chooseTarget('')
+              link(!linking)
+            }}
+          >
+            <Link2 />
+            Add relation
+          </Button>
+          <Button
+            disabled={!can.global('ai.ask')}
+            variant="ghost"
+            size="sm"
+            onClick={() => show('assistant', r.id)}
+          >
+            Ask about this page
+          </Button>
+        </div>
+        {linking && (
+          <Form
+            className="panel stack mt-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const data = Object.fromEntries(new FormData(e.currentTarget))
+              const result = edge.safeParse(
+                Object.fromEntries(Object.entries(data).filter(([, v]) => v)),
+              )
+              if (!result.success) {
+                problem('Select a page and enter a relationship')
+                return
+              }
+              edit({ links: [...entry.links, result.data] })
+              link(false)
+            }}
+          >
+            <label>
+              Relationship
+              <Input name="label" required placeholder="Works at" />
+            </label>
+            <SearchPicker
+              name="to"
+              label="Related record"
+              items={all}
+              selected={[target]}
+              onSelect={chooseTarget}
+            />
+            <div className="row wrap">
+              <label>
+                From
+                <DatePicker name="fromDate" label="From date" />
+              </label>
+              <label>
+                Until
+                <DatePicker name="toDate" label="To date" />
+              </label>
+            </div>
+            <Button>Link page</Button>
+          </Form>
+        )}
+        {entry.links.map((l, i) => (
+          <div key={i} className="row listRow">
+            <span>{l.label}</span>
+            <Action onClick={() => openRecord(l.to)}>
+              {all.find((x) => x.id === l.to)?.title ?? 'Trashed page'}
+            </Action>
+            <small>
+              {l.fromDate} {l.toDate && `– ${l.toDate}`}
+            </small>
+            <IconButton
+              title="Unlink"
+              disabled={!can.field(r.kind, '$links')}
+              onClick={() => edit({ links: entry.links.filter((x) => x !== l) })}
+            >
+              <X />
+            </IconButton>
+          </div>
+        ))}
+      </>
+    ),
+    Children: (
+      <>
+        <Button
+          className="mt-2"
+          disabled={!can.createKind('notes') || !can.field('notes', '$parent')}
+          variant="ghost"
+          size="sm"
+          onClick={() => show('create', 'notes:' + r.id)}
+        >
+          <Plus />
+          Child page
+        </Button>
+        <RecordList rows={all.filter((x) => x.parent === entry.id)} split />
+      </>
+    ),
+    Backlinks: (
+      <Disclosure open>
+        <DisclosureTitle>Backlinks · {backlinks.length}</DisclosureTitle>
+        <RecordList rows={backlinks} split />
+      </Disclosure>
+    ),
+    Mentions: (
+      <Disclosure>
+        <DisclosureTitle>Unlinked mentions · {unlinked.length}</DisclosureTitle>
+        <RecordList rows={unlinked} split />
+      </Disclosure>
+    ),
+    Outline: (
+      <Disclosure>
+        <DisclosureTitle>Outline</DisclosureTitle>
+        {entry.body
+          .split('\n')
+          .filter((line) => /^#{1,6} /.test(line))
+          .map((line, i) => (
+            <Action
+              key={i}
+              className="row"
+              onClick={(e) =>
+                Array.from(
+                  e.currentTarget
+                    .closest('article')
+                    ?.querySelectorAll('.tiptap :is(h1,h2,h3,h4,h5,h6)') ?? [],
+                )[i]?.scrollIntoView()
+              }
+            >
+              <PanelRight />
+              {line.replace(/^#+ /, '')}
+            </Action>
+          ))}
+      </Disclosure>
+    ),
+    Related: can.any('search.read') ? <Related r={r} /> : null,
+  }
+  return (
+    <article className={'content page' + (d.page.wide || d.page.sidebar ? ' fullPage' : '')}>
+      <h1 className="sr-only">{entry.title || 'Untitled'}</h1>
+      <div className="row wrap">
+        <Menu
+          align="start"
+          trigger={
+            <Action disabled={!can.field(r.kind, '$cover')} aria-label="Page icon">
+              <Glyph record={entry} tile size={23} />
+            </Action>
+          }
+        >
+          {Object.keys(icons).map((icon) => (
+            <Item key={icon} onClick={() => edit({ cover: icon })}>
+              <Icon name={icon} />
+              {icon}
+            </Item>
+          ))}
+        </Menu>
+        {destinations.length > 0 ? (
+          <Menu
+            align="start"
+            label="Convert record"
+            trigger={
+              <Button variant="ghost" size="sm">
+                {d.singular}
+                <ChevronDown />
+              </Button>
+            }
+          >
+            {destinations.map((x) => (
+              <Item
+                key={x.slug}
+                onClick={async () => {
+                  if (
+                    Object.keys(entry.data).length &&
+                    !(await confirmAction(
+                      'Convert to ' + x.singular + '?',
+                      'Replace existing properties with those of the new type?',
+                      'Convert',
+                    ))
+                  )
+                    return
+                  edit({ kind: x.slug, data: {} })
+                }}
+              >
+                Convert to {x.singular}
+              </Item>
+            ))}
+          </Menu>
+        ) : (
+          <small>{d.singular}</small>
+        )}
+        {parent && <Action onClick={() => openRecord(parent.id)}> / {parent.title}</Action>}
+        <Action
+          className="row muted ml-auto"
+          onClick={() => run(queue.flush())}
+          disabled={status === 'Conflicting edits'}
+        >
+          {status === 'Saved' && <Check size={15} />}
+          {status}
+        </Action>
+        {can.design(d.slug) && (
+          <IconButton title="Edit properties" onClick={() => show('schema', d.slug)}>
+            <Settings2 />
+          </IconButton>
+        )}
+      </div>
+      {status === 'Conflicting edits' && (
+        <div role="alert" className="panel stack">
+          <strong>This page was edited elsewhere.</strong>
+          <p>Your draft is below. Save a separate copy or reload the latest version.</p>
+          <Disclosure>
+            <DisclosureTitle>Compare with saved page</DisclosureTitle>
+            <h3>{r.title}</h3>
+            <div className="response">{r.body}</div>
+          </Disclosure>
+          <div className="row wrap">
+            <Button
+              onClick={() =>
+                run(
+                  api
+                    .create({
+                      title: entry.title.slice(0, 291) + ' (draft)',
+                      kind: entry.kind,
+                      body: entry.body,
+                      doc: entry.doc,
+                      data: entry.data,
+                      tags: entry.tags,
+                      links: entry.links,
+                      parent: entry.parent,
+                      cover: entry.cover,
+                    })
+                    .then(async (saved) => {
+                      queue.discard()
+                      await refresh()
+                      openRecord(saved.id)
+                    }),
+                )
+              }
+            >
+              Save as a copy
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                run(
+                  api.get(r.id).then((remote) => {
+                    queue.discard()
+                    queue.sync(remote)
+                    set(remote)
+                    reset((n) => n + 1)
+                    report('Saved')
+                    return refresh()
+                  }),
+                )
+              }
+            >
+              Discard draft
+            </Button>
+          </div>
+        </div>
+      )}
+      <Input
+        aria-label="Page title"
+        readOnly={!can.field(r.kind, '$title')}
+        className="pageTitle"
+        value={entry.title}
+        onChange={(e) => edit({ title: e.target.value })}
+        placeholder="Untitled"
+      />
+      <Highlights r={entry} d={d} />
+      <Productivity r={{ ...entry, version: r.version }} d={d} edit={edit} ready={status === 'Saved'} />
+      <div className={d.page.sidebar ? 'withSide' : ''}>
+        {d.page.order
+          .filter((key) => !d.page.hidden.includes(key))
+          .map((key) => (
+            <div key={key} className={`part ${key}`}>
+              {sections[key]}
+            </div>
+          ))}
+      </div>
+    </article>
+  )
+}
+function Related({ r }: { r: Entry }) {
+  const w = useWorkspace()
+  const [open, set] = useState(false)
+  const { data, isFetching } = useQuery({
+    queryKey: ['related', r.id, r.version],
+    enabled: open,
+    queryFn: () => api.search((r.title + ' ' + r.body).slice(0, 300)),
+  })
+  const rows = (data ?? [])
+    .filter((x) => x.id !== r.id)
+    .flatMap((item) => active(w).filter((x) => x.id === item.id))
+    .slice(0, 6)
+  return (
+    <Disclosure onToggle={(e) => set(e.currentTarget.open)}>
+      <DisclosureTitle>Related by meaning</DisclosureTitle>
+      {rows.map((x) => (
+        <RecordRow r={x} key={x.id} split />
+      ))}
+      {!rows.length && <small>{isFetching ? 'Searching…' : 'No related pages yet.'}</small>}
+    </Disclosure>
+  )
+}

@@ -1,0 +1,287 @@
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  Ellipsis,
+  FolderClosed,
+  FolderOpen,
+  House,
+  Inbox,
+  ListChecks,
+  Network,
+  PanelLeftClose,
+  Plus,
+  Search,
+  Settings2,
+  Star,
+  Table2,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react'
+import { Action, cn, Hint, HintGroup, IconButton, Item, Menu, usePanelWidth } from '../../packages/ui'
+import type { Definition } from '../../packages/contracts'
+import type { Directory } from '../../packages/contracts/access'
+import { Brand } from './Brand'
+import { useCapabilities } from './Capabilities'
+import { WorkspaceSwitcher } from './Sharing'
+import { active, daily, Glyph, go, openRecord, show, useStudio, useWorkspace } from './store'
+
+const desktop = matchMedia('(min-width: 901px)')
+function subscribe(change: () => void) {
+  desktop.addEventListener('change', change)
+  return () => desktop.removeEventListener('change', change)
+}
+export function useDesktop() {
+  return useSyncExternalStore(subscribe, () => desktop.matches)
+}
+export function setCollapsed(value: boolean) {
+  const focusedToggle = document.activeElement?.matches('.desktop[aria-controls="sidebar"]')
+  useStudio.setState({ collapsed: value })
+  localStorage.setItem('collapsed', value ? '1' : '0')
+  if (focusedToggle)
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLButtonElement>('.desktop[aria-controls="sidebar"]')?.focus(),
+    )
+}
+
+type Destination = {
+  key: string
+  icon: ReactNode
+  label: string
+  action?: () => void
+  count?: number
+}
+function NavItem({ item, compact, current }: { item: Destination; compact: boolean; current: string }) {
+  const { key, icon, label, count, action } = item
+  const selected = current === key
+  const description = count ? `${label} · ${count}` : label
+  return (
+    <Hint label={compact ? description : undefined}>
+      <Action
+        aria-label={compact ? description : undefined}
+        aria-current={selected ? 'page' : undefined}
+        className={cn('nav', selected && 'selected')}
+        onClick={action ?? (() => go(key))}
+      >
+        {icon}
+        {!compact && <span>{label}</span>}
+        {!!count && <small aria-hidden={compact}>{compact ? null : count}</small>}
+      </Action>
+    </Hint>
+  )
+}
+
+function NavGroup({
+  name,
+  items,
+  compact,
+  current,
+  icon,
+  add,
+}: {
+  name: string
+  items: Destination[]
+  compact: boolean
+  current: string
+  icon?: ReactNode
+  add?: boolean
+}) {
+  const [open, setOpen] = useState(true)
+  if (!items.length && !add) return null
+  if (compact && icon) {
+    const selected = items.find((x) => x.key === current)
+    return (
+      <Menu
+        hint={selected ? `${name} · ${selected.label}` : name}
+        side="right"
+        align="start"
+        trigger={
+          <Action
+            aria-label={name}
+            aria-current={selected ? 'true' : undefined}
+            className={cn('nav', selected && 'selected')}
+          >
+            {icon}
+          </Action>
+        }
+      >
+        <div className="navMenuTitle">{name}</div>
+        {items.map((x) => (
+          <Item key={x.key} current={x === selected} onClick={x.action ?? (() => go(x.key))}>
+            {x.icon}
+            {x.label}
+          </Item>
+        ))}
+      </Menu>
+    )
+  }
+  return (
+    <div className="navSection">
+      {!compact && (
+        <div className="row navHeading">
+          <Action aria-expanded={open} onClick={() => setOpen(!open)}>
+            {name}
+            {open ? <ChevronDown /> : <ChevronRight />}
+          </Action>
+          {add && (
+            <IconButton title="New object" onClick={() => show('schema')}>
+              <Plus />
+            </IconButton>
+          )}
+        </div>
+      )}
+      {(compact || open) &&
+        items.map((item) => <NavItem key={item.key} item={item} compact={compact} current={current} />)}
+    </div>
+  )
+}
+
+export function Sidebar({
+  compact,
+  directory,
+  objects,
+  inbox,
+  current,
+}: {
+  compact: boolean
+  directory: Directory | undefined
+  objects: Definition[]
+  inbox: number
+  current: string
+}) {
+  const w = useWorkspace()
+  const can = useCapabilities()
+  const sidebar = usePanelWidth('sidebar-width', 210, 390, 250)
+  const drawer = useStudio((s) => s.sidebar)
+  const nav = (item: Destination) => <NavItem item={item} compact={compact} current={current} />
+  const favorites = active(w).filter((r) => r.favorite)
+  const searchKey = w.prefs.shortcuts.search.toUpperCase()
+  return (
+    <HintGroup>
+      <aside id="sidebar" aria-label="Workspace" style={{ width: compact ? 64 : sidebar.width }}>
+        <div className="brand row">
+          <Hint label={compact ? 'Lifebase home' : undefined}>
+            <Action aria-label="Lifebase home" onClick={() => go('home')}>
+              <Brand compact={compact} />
+            </Action>
+          </Hint>
+          {!compact && (
+            <IconButton
+              className="desktop"
+              title="Collapse sidebar"
+              aria-expanded
+              aria-controls="sidebar"
+              onClick={() => setCollapsed(true)}
+            >
+              <PanelLeftClose />
+            </IconButton>
+          )}
+          <IconButton className="mobileOnly" title="Close sidebar" onClick={() => drawer(false)}>
+            <X />
+          </IconButton>
+        </div>
+        <WorkspaceSwitcher compact={compact} />
+        <Hint label={compact ? `Search  ⌘ ${searchKey}` : undefined}>
+          <Action
+            className="searchBar"
+            aria-label={compact ? 'Search' : undefined}
+            onClick={() => show('search')}
+          >
+            <Search size={16} />
+            {!compact && (
+              <>
+                Search<kbd>⌘ {searchKey}</kbd>
+              </>
+            )}
+          </Action>
+        </Hint>
+        <div className="navScroll">
+          {nav({ key: 'home', icon: <House />, label: 'Home' })}
+          {nav({ key: 'inbox', icon: <Inbox />, label: 'Inbox', count: inbox })}
+          {can.dailyNote &&
+            nav({ key: 'daily', icon: <CalendarDays />, label: 'Daily note', action: () => daily(w) })}
+          {nav({ key: 'graph', icon: <Network />, label: 'Graph view' })}
+          {directory &&
+            nav({
+              key: 'shared',
+              icon: <Users />,
+              label: 'Shared with me',
+              count: directory.notices.filter((n) => !n.seen).length,
+            })}
+          {!!directory?.assigned.length &&
+            nav({ key: 'assigned', icon: <ListChecks />, label: 'Assigned to me' })}
+          <NavGroup
+            name="Spaces"
+            compact={compact}
+            current={current}
+            icon={<FolderOpen />}
+            items={
+              directory?.spaces.map((x) => ({
+                key: 'space/' + x.id,
+                icon: <FolderClosed />,
+                label: x.name,
+              })) ?? []
+            }
+          />
+          <NavGroup
+            name="Workspace"
+            compact={compact}
+            current={current}
+            add={can.design('')}
+            items={objects.map((d) => ({
+              key: 'object/' + d.slug,
+              icon: <Glyph def={d} />,
+              label: d.label,
+            }))}
+          />
+          <NavGroup
+            name="Saved views"
+            compact={compact}
+            current={current}
+            icon={<Table2 />}
+            items={w.views.map((x) => ({ key: 'view/' + x.id, icon: <Table2 />, label: x.label }))}
+          />
+          <NavGroup
+            name="Favorites"
+            compact={compact}
+            current={current}
+            icon={<Star />}
+            items={favorites.map((r) => ({
+              key: 'page/' + r.id,
+              icon: <Glyph record={r} />,
+              label: r.title,
+              action: () => openRecord(r.id),
+            }))}
+          />
+        </div>
+        <div className="navFoot">
+          {nav({ key: 'trash', icon: <Trash2 />, label: 'Trash' })}
+          {nav({
+            key: 'settings',
+            icon: <Settings2 />,
+            label: 'Settings',
+            action: () => show('settings'),
+          })}
+          <Hint label={compact ? w.prefs.name : undefined}>
+            <Action
+              aria-label={compact ? w.prefs.name : undefined}
+              className="profile row"
+              onClick={() => show('settings')}
+            >
+              <span className="avatar" aria-hidden data-initial={w.prefs.name[0]?.toUpperCase()} />
+              {!compact && (
+                <>
+                  <strong>{w.prefs.name}</strong>
+                  <Ellipsis />
+                </>
+              )}
+            </Action>
+          </Hint>
+        </div>
+        {!compact && sidebar.separator('Sidebar width')}
+      </aside>
+    </HintGroup>
+  )
+}

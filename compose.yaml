@@ -1,0 +1,116 @@
+name: lifebase
+services:
+  sandbox:
+    build: .
+    profiles: [code]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 32
+    mem_limit: 512m
+    cpus: 1
+    command: ['node', 'apps/sandbox/runner.mjs']
+    volumes:
+      - sandbox:/run/lifebase
+    restart: unless-stopped
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: lifebase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URL-safe database password in .env}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d lifebase']
+      interval: 4s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+  lifebase:
+    build: .
+    volumes:
+      - attachments:/app/.lifebase/files
+      - backups:/app/.lifebase/backups
+      - secrets:/app/.lifebase/secrets
+      - sandbox:/run/lifebase
+    ports:
+      - '127.0.0.1:${LIFEBASE_PORT:-4310}:4310'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres/${LIFEBASE_DATABASE:-lifebase}
+      LIFEBASE_BACKUP_CRON: ${LIFEBASE_BACKUP_CRON:-}
+      LIFEBASE_BACKUP_KEEP: ${LIFEBASE_BACKUP_KEEP:-7}
+      LIFEBASE_BACKUP_PROVIDER: ${LIFEBASE_BACKUP_PROVIDER:-}
+      LIFEBASE_BACKUP_ENABLED: ${LIFEBASE_BACKUP_ENABLED:-}
+      LIFEBASE_BACKUP_KEEP_DAILY: ${LIFEBASE_BACKUP_KEEP_DAILY:-}
+      LIFEBASE_BACKUP_KEEP_WEEKLY: ${LIFEBASE_BACKUP_KEEP_WEEKLY:-}
+      LIFEBASE_BACKUP_KEEP_MONTHLY: ${LIFEBASE_BACKUP_KEEP_MONTHLY:-}
+      LIFEBASE_BACKUP_S3_ENDPOINT: ${LIFEBASE_BACKUP_S3_ENDPOINT:-}
+      LIFEBASE_BACKUP_S3_REGION: ${LIFEBASE_BACKUP_S3_REGION:-}
+      LIFEBASE_BACKUP_S3_BUCKET: ${LIFEBASE_BACKUP_S3_BUCKET:-}
+      LIFEBASE_BACKUP_S3_PREFIX: ${LIFEBASE_BACKUP_S3_PREFIX:-}
+      LIFEBASE_BACKUP_S3_ACCESS_KEY_ID: ${LIFEBASE_BACKUP_S3_ACCESS_KEY_ID:-}
+      LIFEBASE_BACKUP_S3_SECRET_ACCESS_KEY: ${LIFEBASE_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      LIFEBASE_BACKUP_ENCRYPTION_KEY: ${LIFEBASE_BACKUP_ENCRYPTION_KEY:-}
+      LIFEBASE_PASSWORD: ${LIFEBASE_PASSWORD:?Set your workspace password in .env}
+      LIFEBASE_URL: ${LIFEBASE_URL:-${LIFEBASE_ORIGIN:-http://127.0.0.1:${LIFEBASE_PORT:-4310}}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      LIFEBASE_REGISTRATION: ${LIFEBASE_REGISTRATION:-invite}
+      LIFEBASE_MCP_DCR: ${LIFEBASE_MCP_DCR:-true}
+      LIFEBASE_SANDBOX: ${LIFEBASE_SANDBOX:-}
+      LIFEBASE_PASSWORD_LOGIN: ${LIFEBASE_PASSWORD_LOGIN:-true}
+      LIFEBASE_PASSKEY_LOGIN: ${LIFEBASE_PASSKEY_LOGIN:-true}
+      LIFEBASE_MAGIC_LINK: ${LIFEBASE_MAGIC_LINK:-true}
+      LIFEBASE_SSO_ONLY: ${LIFEBASE_SSO_ONLY:-}
+      LIFEBASE_SMTP_URL: ${LIFEBASE_SMTP_URL:-}
+      LIFEBASE_MAIL_FROM: ${LIFEBASE_MAIL_FROM:-}
+      LIFEBASE_OIDC_ISSUER: ${LIFEBASE_OIDC_ISSUER:-}
+      LIFEBASE_OIDC_ENABLED: ${LIFEBASE_OIDC_ENABLED:-true}
+      LIFEBASE_OIDC_NAME: ${LIFEBASE_OIDC_NAME:-}
+      LIFEBASE_OIDC_CLIENT_ID: ${LIFEBASE_OIDC_CLIENT_ID:-}
+      LIFEBASE_OIDC_CLIENT_SECRET: ${LIFEBASE_OIDC_CLIENT_SECRET:-}
+      LIFEBASE_OIDC_DOMAINS: ${LIFEBASE_OIDC_DOMAINS:-}
+      LIFEBASE_OIDC_OWNER_EMAIL: ${LIFEBASE_OIDC_OWNER_EMAIL:-}
+      LIFEBASE_TRUSTED_PROXIES: ${LIFEBASE_TRUSTED_PROXIES:-}
+      LIFEBASE_SAMPLE: ${LIFEBASE_SAMPLE:-false}
+      LIFEBASE_STORAGE: ${LIFEBASE_STORAGE:-local}
+      LIFEBASE_S3_BUCKET: ${LIFEBASE_S3_BUCKET:-}
+      LIFEBASE_S3_ENDPOINT: ${LIFEBASE_S3_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      LIFEBASE_LOG_REQUESTS: ${LIFEBASE_LOG_REQUESTS:-false}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LIFEBASE_CHAT_PROVIDER: ${LIFEBASE_CHAT_PROVIDER:-}
+      LIFEBASE_FINANCE_EXTERNAL_AI: ${LIFEBASE_FINANCE_EXTERNAL_AI:-false}
+      LIFEBASE_CHAT_URL: ${LIFEBASE_CHAT_URL:-}
+      LIFEBASE_CHAT_MODEL: ${LIFEBASE_CHAT_MODEL:-}
+      LIFEBASE_CHAT_KEY: ${LIFEBASE_CHAT_KEY:-}
+      LIFEBASE_EMBED_URL: ${LIFEBASE_EMBED_URL:-}
+      LIFEBASE_EMBED_PROVIDER: ${LIFEBASE_EMBED_PROVIDER:-}
+      LIFEBASE_EMBED_MODEL: ${LIFEBASE_EMBED_MODEL:-}
+      LIFEBASE_EMBED_DIMENSIONS: ${LIFEBASE_EMBED_DIMENSIONS:-}
+      LIFEBASE_EMBED_KEY: ${LIFEBASE_EMBED_KEY:-}
+      LIFEBASE_ORIGIN: ${LIFEBASE_ORIGIN:-}
+      LIFEBASE_NOTION_TOKEN: ${LIFEBASE_NOTION_TOKEN:-}
+      LIFEBASE_CALENDAR_URL: ${LIFEBASE_CALENDAR_URL:-}
+      LIFEBASE_CONTACTS_URL: ${LIFEBASE_CONTACTS_URL:-}
+      LIFEBASE_WEBHOOK_URL: ${LIFEBASE_WEBHOOK_URL:-}
+      LIFEBASE_WEBHOOK_SECRET: ${LIFEBASE_WEBHOOK_SECRET:-}
+      TZ: ${TZ:-UTC}
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4310/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+volumes:
+  data:
+  attachments:
+  backups:
+  secrets:
+  sandbox:

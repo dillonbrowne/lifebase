@@ -1,0 +1,224 @@
+import { expect, it } from 'vitest'
+import ICAL from 'ical.js'
+import {
+  calendarData,
+  calendarWindow,
+  calendarIntersects,
+  freeBusyComponent,
+} from '../packages/core/calendar-report'
+import {
+  compileObjectSchema,
+  mentions,
+  definition,
+  enabledLayouts,
+  layouts,
+} from '../packages/contracts'
+import { money, timezone } from '../packages/contracts/structured'
+import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
+import { initial } from '../packages/core/seed'
+import { select } from '../packages/core/query'
+import { retention } from '../packages/contracts/backups'
+import { scaleQuantity, globMatches, checklist } from '../packages/contracts/productivity'
+import { amount, formatAmount } from '../packages/contracts/finance'
+import { nextReminder } from '../packages/core/reminders'
+it('merges busy and tentative periods independently, omitting transparent and zero-length events', () => {
+  const event = (start: string, duration: string, extra = '') =>
+    ICAL.Component.fromString(
+      [
+        'BEGIN:VCALENDAR',
+        'BEGIN:VEVENT',
+        `UID:${crypto.randomUUID()}`,
+        `DTSTART:20320101T${start}00Z`,
+        duration && `DURATION:${duration}`,
+        extra,
+        'END:VEVENT',
+        'END:VCALENDAR',
+      ]
+        .filter(Boolean)
+        .join('\r\n'),
+    )
+  const range = calendarWindow('20320101T090000Z', '20320101T120000Z')
+  const doc = freeBusyComponent(
+    [
+      event('1000', 'PT30M'),
+      event('0915', 'PT1H', 'STATUS:TENTATIVE'),
+      event('0800', 'PT2H'),
+      event('0800', 'PT2H'),
+      event('1015', 'PT1H', 'STATUS:CONFIRMED'),
+      event('1000', 'PT3H', 'STATUS:TENTATIVE'),
+      event('0900', 'PT4H', 'TRANSP:TRANSPARENT'),
+      event('1145', ''),
+    ],
+    range,
+  )
+  expect(doc.getAllProperties('freebusy').map((p) => p.toICALString())).toEqual([
+    'FREEBUSY;FBTYPE=BUSY:20320101T090000Z/20320101T111500Z',
+    'FREEBUSY;FBTYPE=BUSY-TENTATIVE:20320101T091500Z/20320101T120000Z',
+  ])
+})
+it('compares inclusive UTC recurrence cutoffs to local wall time across DST', () => {
+  const calendar = (until: string) =>
+    ICAL.Component.fromString(`BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:daily
+DTSTART;TZID=America/New_York:20260307T101500
+DURATION:P1D
+RRULE:FREQ=DAILY;UNTIL=${until}
+END:VEVENT
+END:VCALENDAR`)
+  const last = calendarWindow('20260308T141500Z', '20260308T141501Z')
+  expect(calendarIntersects(calendar('20260308T141459Z'), last)).toBe(false)
+  expect(calendarIntersects(calendar('20260308T141500Z'), last)).toBe(true)
+  const expand = calendarWindow('20260301T000000Z', '20260401T000000Z')
+  const doc = calendarData(calendar('20260308T141500Z'), { expand })
+  expect(doc.getAllSubcomponents('vevent').map((v) => new ICAL.Event(v).endDate.toString())).toEqual([
+    '2026-03-08T14:15:00Z',
+    '2026-03-09T14:15:00Z',
+  ])
+})
+it('uses a period-specific duration when an RDATE overlaps a generated occurrence', () => {
+  const doc = ICAL.Component.fromString(`BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:longer
+DTSTART:20260307T120000Z
+DURATION:PT1H
+RRULE:FREQ=DAILY;COUNT=2
+RDATE;VALUE=PERIOD:20260308T120000Z/PT2H
+END:VEVENT
+END:VCALENDAR`)
+  const expand = calendarWindow('20260308T133000Z', '20260308T140000Z')
+  expect(calendarIntersects(doc, expand)).toBe(true)
+  const rows = calendarData(doc, { expand }).getAllSubcomponents('vevent')
+  expect(rows.map((row) => new ICAL.Event(row).endDate.toString())).toEqual(['2026-03-08T14:00:00Z'])
+})
+it('keeps recurring reminders at local time through DST and skips missed short months', () => {
+  expect(
+    nextReminder('2026-03-07T14:00:00Z', 'America/New_York', 'Daily', new Date('2026-03-07T15:00:00Z')),
+  ).toBe('2026-03-08T13:00:00Z')
+  expect(nextReminder('2026-01-31T09:00:00Z', 'UTC', 'Monthly', new Date('2026-02-28T10:00:00Z'))).toBe(
+    '2026-03-31T09:00:00Z',
+  )
+})
+it('keeps exact fractional quantities when scaling and resets each packing run independently', () => {
+  expect(scaleQuantity('1 1/2', 4, 3)).toBe('1 1/8')
+  expect(scaleQuantity('0.1', 3, 10)).toBe('1/3')
+  expect(scaleQuantity('3/4', 3, 8)).toBe('2')
+  expect(() => scaleQuantity('1/0', 1, 2)).toThrow()
+  const source = {
+    rows: [
+      { item: 'Passport', done: true },
+      { item: 'Boots', condition: 'Snow' },
+      { item: 'Camera', optional: true },
+    ],
+  }
+  expect(checklist(source, [], false)).toEqual([{ item: 'Passport', done: false }])
+  expect(checklist(source, ['Snow'])).toHaveLength(3)
+  expect(source.rows[0]?.done).toBe(true)
+})
+it('resolves directory-aware Codex globs and literal punctuation', () => {
+  expect(globMatches('src/**/*.ts', 'src/index.ts')).toBe(true)
+  expect(globMatches('src/**/*.ts', 'src/one/two/index.ts')).toBe(true)
+  expect(globMatches('src/*.ts', 'src/a/index.ts')).toBe(false)
+  expect(globMatches('*.test.ts', 'lib/abc.test.ts')).toBe(true)
+  expect(globMatches('*.ts', 'appXts')).toBe(false)
+})
+it('adds and formats money above safe integer precision without rounding', () => {
+  expect(formatAmount('USD', amount('USD 999999999999999.09').units + amount('USD 0.02').units)).toBe(
+    'USD 999999999999999.11',
+  )
+  expect(formatAmount('KWD', amount('KWD -0.001').units)).toBe('KWD -0.001')
+  expect(formatAmount('JPY', amount('JPY 150').units)).toBe('JPY 150')
+})
+it('protects daily, weekly and monthly backups across the year boundary', () => {
+  const names = ['2027-01-02', '2027-01-01', '2026-12-31', '2026-12-27', '2026-11-30'].map(
+    (day) => `lifebase-${day}T03-00-00-000Z`,
+  )
+  expect(retention([...names, 'other-data'], { keep: 1, daily: 2, weekly: 2, monthly: 3 })).toEqual([])
+  expect(retention(names, { keep: 1, daily: 1, weekly: 2, monthly: 2 })).toEqual([names[1], names[4]])
+})
+it('keeps legacy layouts and rejects missing defaults or duplicate enabled views', () => {
+  const d = object('People', 'Person', 'Users', '#123456')
+  expect(enabledLayouts(d)).toEqual(layouts)
+  for (const enabledLayouts of [[], ['List'], ['Table', 'Table']])
+    expect(definition.safeParse({ ...d, enabledLayouts }).success).toBe(false)
+  expect(initial(false).objects.find((x) => x.slug === 'people')?.enabledLayouts).toEqual([
+    'List',
+    'Table',
+    'Gallery',
+  ])
+})
+it('validates structured property rows and exact currency precision', () => {
+  const schema = compileObjectSchema(
+    object('Recipes', 'Recipe', 'Coffee', '#123456', [
+      property('Ingredients', 'ingredients'),
+      property('Steps', 'steps'),
+      property('Position', 'coordinates'),
+    ]),
+  )
+  const data = {
+    ingredients: { rows: [{ ingredient: 'Flour', quantity: '1 1/2', unit: 'cup' }] },
+    steps: { rows: [{ instruction: 'Bake', minutes: 30 }] },
+  }
+  expect(schema.parse(data)).toEqual(data)
+  for (const next of [
+    { ingredients: { rows: [{ ingredient: 'Sugar', quantity: '1/0' }] } },
+    { steps: { rows: [{ instruction: 'Bake', minutes: -1 }] } },
+    { position: { rows: [{ latitude: 92, longitude: 0 }] } },
+    { steps: { rows: [{ instruction: 'Stir', extra: 1 }] } },
+  ])
+    expect(schema.safeParse(next).success).toBe(false)
+  for (const v of ['USD 19.90', 'JPY 300', 'KWD 1.999']) expect(money.safeParse(v).success).toBe(true)
+  for (const v of ['USD 1.255', 'JPY 0.01', 'XXX 20', 'USD 1e3'])
+    expect(money.safeParse(v).success).toBe(false)
+  expect(timezone.safeParse('America/Chicago').success).toBe(true)
+  expect(timezone.safeParse('America/Nope').success).toBe(false)
+})
+it('rewires module relations to adopted objects and rejects ambiguous mappings', () => {
+  const existing = object('Friends', 'Friend', 'Users', '#123456', [property('Name')])
+  const source = object('People', 'Person', 'Users', '#654321', [property('First'), property('Last')])
+  const company = object('Companies', 'Company', 'Box', '#654321', [
+    property('Staff', 'relation', [], 'people'),
+  ])
+  function build(fields: Record<string, string>) {
+    return planModule(
+      defineModule({
+        name: 'Directory',
+        version: '1',
+        objects: [source, company],
+        package: {
+          id: 'directory',
+          revision: 1,
+          bindings: { people: { target: 'friends', from: 0, fields } },
+        },
+      }),
+      [existing],
+    )
+  }
+  expect(build({ first: 'name' })[1]?.fields[0]?.target).toBe('friends')
+  expect(() => build({ first: 'name', last: 'name' })).toThrow(/Conflicting/)
+  expect(existing.fields).toHaveLength(1)
+})
+it('rejects out-of-range ratings and undeclared properties', () => {
+  const books = catalog.find((d) => d.slug === 'books')
+  if (!books) throw Error()
+  const schema = compileObjectSchema(books)
+  expect(schema.safeParse({ rating: 6 }).success).toBe(false)
+  expect(schema.safeParse({ rating: 5, undeclared: true }).success).toBe(false)
+})
+it('finds links with aliases, headings, and stable block IDs', () => {
+  expect(mentions('[[Tokyo#Food]] [[Tokyo#^123|plan]] and [URL](url)')).toEqual(['tokyo', 'tokyo'])
+})
+it('uses relative dates in saved views without including completed tasks', () => {
+  const w = initial(true)
+  expect(
+    select(w.records, {
+      kind: 'tasks',
+      filters: [
+        { field: 'status', op: 'is not', value: 'Done' },
+        { field: 'due', op: 'is', value: '@today' },
+      ],
+      sort: 'title',
+      desc: false,
+    }),
+  ).toHaveLength(3)
+})

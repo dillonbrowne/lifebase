@@ -1,0 +1,865 @@
+import { useState } from 'react'
+import { repeatReminder } from '../../packages/contracts/access'
+import { day } from '../../packages/contracts'
+import { useCapabilities } from './Capabilities'
+import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import {
+  Users,
+  PanelsTopLeft,
+  Ellipsis,
+  FolderClosed,
+  Link2,
+  Plus,
+  Trash2,
+  Copy,
+  UserPlus,
+  LockKeyhole,
+  ChevronDown,
+  Settings2,
+} from 'lucide-react'
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Form,
+  Input,
+  Textarea,
+  Select,
+  Option,
+  Menu,
+  Item,
+  IconButton,
+  Disclosure,
+  DisclosureTitle,
+  SearchPicker,
+  DatePicker,
+  confirmAction,
+  TextLink,
+} from '../../packages/ui'
+import { api, client, refresh, run, go, openRecord, show, useWorkspace } from './store'
+import {
+  type DirectoryCommand,
+  type Directory,
+  type ShareCommand,
+  level,
+  role,
+} from '../../packages/contracts/access'
+
+export function useDirectory() {
+  return useQuery({
+    queryKey: ['directory'],
+    queryFn: () => api.directory(),
+    enabled: api.account,
+    staleTime: 10000,
+    refetchInterval: 10000,
+  })
+}
+const roles = role.options.filter((x) => x !== 'owner')
+const labels = ['None', 'Can view', 'Can comment', 'Can edit', 'Can manage', 'Owner']
+async function sync() {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['directory'] }),
+    client.invalidateQueries({ queryKey: ['access'] }),
+    refresh(),
+  ])
+}
+async function command(input: DirectoryCommand) {
+  const result = await api.collaborate(input)
+  if (['create', 'switch'].includes(input.action)) {
+    location.assign('/')
+    return
+  }
+  await sync()
+  return result.url
+}
+function CopyLink({ url }: { url: string }) {
+  return (
+    <div className="row">
+      <Input readOnly aria-label="Link" value={url} onFocus={(e) => e.target.select()} />
+      <IconButton
+        title="Copy link"
+        onClick={() => run(navigator.clipboard.writeText(url).then(() => toast.success('Copied')))}
+      >
+        <Copy />
+      </IconButton>
+    </div>
+  )
+}
+export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
+  const { data } = useDirectory()
+  if (!data) return null
+  const name = data.workspaces.find((x) => x.id === data.tenant)?.name
+  return (
+    <Menu
+      align="start"
+      side={compact ? 'right' : 'bottom'}
+      hint={compact ? `Switch workspace · ${name}` : undefined}
+      trigger={
+        <Button
+          variant="ghost"
+          className="row workspaceSwitch"
+          aria-label={`Switch workspace · ${name}`}
+        >
+          <PanelsTopLeft />
+          {!compact && (
+            <>
+              <span className="growText">{name}</span>
+              <ChevronDown />
+            </>
+          )}
+        </Button>
+      }
+    >
+      {data.workspaces.map((w) => (
+        <Item
+          key={w.id}
+          current={w.id === data.tenant}
+          onClick={() => run(command({ action: 'switch', tenant: w.id }))}
+        >
+          {w.name} · {w.role}
+        </Item>
+      ))}
+      <Item onClick={() => show('settings', 'Members')}>
+        <Settings2 />
+        Manage workspaces
+      </Item>
+    </Menu>
+  )
+}
+function NameForm({ label, submit }: { label: string; submit: (name: string) => Promise<unknown> }) {
+  const [value, set] = useState('')
+  return (
+    <Form
+      className="row"
+      onSubmit={(e) => {
+        e.preventDefault()
+        run(submit(value).then(() => set('')))
+      }}
+    >
+      <Input
+        placeholder={label}
+        aria-label={label}
+        value={value}
+        required
+        onChange={(e) => set(e.target.value)}
+      />
+      <Button variant="outline">
+        <Plus />
+        {label}
+      </Button>
+    </Form>
+  )
+}
+function MemberRole({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (v: (typeof roles)[number]) => void
+}) {
+  const can = useCapabilities()
+  return (
+    <Select
+      aria-label="Workspace role"
+      value={value}
+      onValueChange={(v) => onChange(role.exclude(['owner']).parse(v))}
+    >
+      {roles
+        .filter((r) => can.owner || r !== 'admin')
+        .map((r) => (
+          <Option key={r} value={r}>
+            {r}
+          </Option>
+        ))}
+    </Select>
+  )
+}
+function DirectoryRow({
+  item,
+  d,
+  group = false,
+}: {
+  item: { id: string; name: string; users?: string[] }
+  d: Directory
+  group?: boolean
+}) {
+  const [open, set] = useState(false)
+  return (
+    <div className="stack">
+      <div className="row">
+        <strong className="growText">{item.name}</strong>
+        <Button size="sm" variant="outline" onClick={() => set(!open)}>
+          {group ? `Members (${item.users?.length})` : 'Access'}
+        </Button>
+        <IconButton
+          title={'Remove ' + item.name}
+          onClick={() =>
+            run(
+              confirmAction(
+                'Remove ' + item.name + '?',
+                'This removes its grants and placements. The pages remain.',
+                'Remove',
+              ).then((yes) => (yes ? command({ action: 'remove', id: item.id }) : undefined)),
+            )
+          }
+        >
+          <Trash2 />
+        </IconButton>
+      </div>
+      {open &&
+        (group ? (
+          <div className="row wrap">
+            {d.members.map((m) => (
+              <label key={m.id} className="row">
+                <Checkbox
+                  checked={item.users?.includes(m.id) ?? false}
+                  onChange={(e) =>
+                    run(command({ action: 'group', id: item.id, user: m.id, add: e.target.checked }))
+                  }
+                />
+                {m.name}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <AccessPanel id={item.id} d={d} space />
+        ))}
+    </div>
+  )
+}
+export function Members() {
+  const { data: d, error } = useDirectory()
+  const can = useCapabilities()
+  const [email, set] = useState('')
+  const [access, choose] = useState<(typeof roles)[number]>('editor')
+  const [link, copy] = useState('')
+  if (!api.account)
+    return (
+      <div className="stack">
+        <h3>Invite collaborators</h3>
+        <p>
+          Create an owner account for this workspace to invite others. Your existing content stays
+          private.
+        </p>
+        <TextLink href="/setup">Set up owner account</TextLink>
+      </div>
+    )
+  if (!d) return <p>{error?.message ?? 'Loading workspace…'}</p>
+  return (
+    <div className="stack collaboration">
+      <h3>Workspaces</h3>
+      <NameForm label="New workspace" submit={(name) => command({ action: 'create', name })} />
+      <h3>Members</h3>
+      {d.members.map((m) => (
+        <div key={m.id} className="row">
+          <span className="avatar">{m.name[0]}</span>
+          <div className="growText">
+            <strong>{m.name}</strong>
+            <br />
+            <small>{m.email}</small>
+          </div>
+          {can.manageMember(m) ? (
+            <>
+              <div>
+                <MemberRole
+                  value={m.role}
+                  onChange={(role) => run(command({ action: 'member', user: m.id, role }))}
+                />
+              </div>
+              <IconButton
+                title={'Remove ' + m.name}
+                onClick={() =>
+                  run(
+                    confirmAction(
+                      'Remove member?',
+                      m.name + ' will lose access to this workspace.',
+                      'Remove',
+                    ).then((yes) =>
+                      yes ? command({ action: 'member', user: m.id, role: null }) : undefined,
+                    ),
+                  )
+                }
+              >
+                <Trash2 />
+              </IconButton>
+            </>
+          ) : (
+            <small>{m.role}</small>
+          )}
+        </div>
+      ))}
+      {d.administrator && (
+        <>
+          {d.invitationsEnabled ? (
+            <Form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                run(
+                  command({ action: 'invite', email, role: access }).then((url) => {
+                    copy(url ?? '')
+                    set('')
+                  }),
+                )
+              }}
+            >
+              <label>
+                Invite by email
+                <Input required type="email" value={email} onChange={(e) => set(e.target.value)} />
+              </label>
+              <div className="row">
+                <MemberRole value={access} onChange={choose} />
+                <Button disabled={!can.owner && access === 'admin'}>
+                  <UserPlus />
+                  Create invitation
+                </Button>
+              </div>
+            </Form>
+          ) : (
+            <small>Invitations are disabled for this installation.</small>
+          )}
+          {d.invitationsEnabled && link && (
+            <>
+              <small>Send this private link to the invited address. Valid for seven days.</small>
+              <CopyLink url={link} />
+            </>
+          )}
+          {d.invites.map((i) => (
+            <div className="row" key={i.email + i.expires}>
+              <small className="growText">
+                {i.email} · {i.role}
+              </small>
+              <Button
+                variant="ghost"
+                onClick={() => run(command({ action: 'cancel', email: i.email }).then(() => copy('')))}
+              >
+                Cancel invitation
+              </Button>
+            </div>
+          ))}
+          <h3>Groups</h3>
+          {d.groups.map((item) => (
+            <DirectoryRow key={item.id} item={item} d={d} group />
+          ))}
+          <NameForm
+            label="New group"
+            submit={(name) => command({ action: 'directory', kind: 'group', name })}
+          />
+          <h3>Spaces</h3>
+          {d.spaces.map((item) => (
+            <DirectoryRow key={item.id} item={item} d={d} />
+          ))}
+          <NameForm
+            label="New space"
+            submit={(name) => command({ action: 'directory', kind: 'space', name })}
+          />
+          <Disclosure>
+            <DisclosureTitle>Access history</DisclosureTitle>
+            {d.audit.map((x, i) => (
+              <p key={i}>
+                <small>
+                  {new Date(x.created).toLocaleString()} ·{' '}
+                  {d.members.find((m) => m.id === x.actor)?.name ?? 'Former member'} · {x.event}
+                </small>
+              </p>
+            ))}
+          </Disclosure>
+        </>
+      )}
+    </div>
+  )
+}
+export function Connected() {
+  const { data: d } = useDirectory()
+  if (!d) return <Members />
+  return (
+    <div className="stack collaboration">
+      <h3>Connect an MCP client</h3>
+      <p>Paste this URL into your client and sign in to choose what it can access.</p>
+      <CopyLink url={d.mcp} />
+      <h3>Connected apps</h3>
+      {!d.connections.length && <small>No apps connected.</small>}
+      {d.connections.map((x) => (
+        <div key={x.client} className="stack">
+          <div className="row between">
+            <strong>{x.name}</strong>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                run(
+                  confirmAction(
+                    'Disconnect ' + x.name + '?',
+                    'This revokes the app’s access and refresh tokens.',
+                    'Revoke',
+                  ).then((ok) => (ok ? command({ action: 'disconnect', client: x.client }) : undefined)),
+                )
+              }
+            >
+              Revoke
+            </Button>
+          </div>
+          <small>
+            {x.client}
+            <br />
+            {x.workspace} ·{' '}
+            {x.granular
+              ? 'Custom permissions'
+              : `${x.space ?? 'All accessible spaces'} · ${x.kinds.length ? x.kinds.join(', ') : 'All object types'}`}
+            <br />
+            {x.scopes.join(' · ')}
+            <br />
+            Connected {new Date(x.created).toLocaleDateString()} ·{' '}
+            {x.used ? 'Last used ' + new Date(x.used).toLocaleString() : 'Not used yet'}
+          </small>
+        </div>
+      ))}
+    </div>
+  )
+}
+export function ShareButton({ id }: { id: string }) {
+  const { data: d } = useDirectory()
+  const [open, set] = useState(false)
+  return (
+    <>
+      <IconButton title="Share and discuss" onClick={() => set(true)}>
+        <Users />
+      </IconButton>
+      {open && (
+        <Dialog title="Share and discuss" close={() => set(false)}>
+          {d ? <AccessPanel id={id} d={d} /> : <Members />}
+        </Dialog>
+      )}
+    </>
+  )
+}
+function AccessPanel({ id, d, space = false }: { id: string; d: Directory; space?: boolean }) {
+  const page = useWorkspace().records.find((x) => x.id === id)
+  const can = useCapabilities()
+  const kind = page?.kind ?? ''
+  const [destination, map] = useState('')
+  const { data, error } = useQuery({
+    queryKey: ['access', id, kind],
+    queryFn: () => api.access(id),
+    refetchInterval: 15000,
+  })
+  const [targets, pick] = useState<string[]>([])
+  const [permission, choose] = useState<(typeof level.options)[number]>('view')
+  const external = targets.some((x) => x.startsWith('workspace:'))
+  const mapped = external && permission === 'edit'
+  const [children, include] = useState(false)
+  const [until, expire] = useState('')
+  const [link, copy] = useState('')
+  const [comment, write] = useState('')
+  const [assigned, assign] = useState('')
+  const [mentions, mention] = useState<string[]>([])
+  const items = [
+    { id: 'everyone', title: 'Everyone in this workspace' },
+    ...d.members.map((x) => ({ id: 'user:' + x.id, title: x.name })),
+    ...d.groups.map((x) => ({ id: 'group:' + x.id, title: 'Group · ' + x.name })),
+    ...(!space
+      ? d.workspaces
+          .filter((x) => x.id !== d.tenant && ['admin', 'owner'].includes(x.role))
+          .map((x) => ({ id: 'workspace:' + x.id, title: 'Workspace · ' + x.name }))
+      : []),
+  ]
+  const people = d.members.map((x) => ({ id: x.id, title: x.name }))
+  const successors = d.members
+    .filter((m) => m.id !== d.id && ['owner', 'admin', 'editor'].includes(m.role))
+    .map((m) => ({ id: m.id, title: m.name }))
+  function label(id: string) {
+    return items.find((x) => x.id === id)?.title ?? 'Restricted member'
+  }
+  async function apply(input: ShareCommand) {
+    const result = await api.share(id, input)
+    if (result.url) copy(result.url)
+    await sync()
+  }
+  const expiration = until ? new Date(until + 'T23:59:59').toISOString() : null
+  if (!data || error) return <p>{error?.message ?? 'Loading access…'}</p>
+  const permitted = (v: string) => !external || v === 'view' || (v === 'edit' && data.level === 5)
+  const date = data.reminder ? new Date(data.reminder) : null
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return (
+    <div className="stack collaboration">
+      {!space && (
+        <div className="row">
+          <LockKeyhole />
+          <strong>{labels[data.level]}</strong>
+          <small>{data.paths.map((x) => label(x.via) + ' · ' + labels[x.level]).join(', ')}</small>
+        </div>
+      )}
+      {data.level >= 4 && can.fullRead(kind) && (
+        <>
+          {(space || can.allow(kind, 'sharing.manage')) && (
+            <>
+              <SearchPicker
+                label="Add people or groups"
+                items={items}
+                selected={targets}
+                multiple
+                onSelect={(x) => {
+                  if (x.startsWith('workspace:') && !targets.includes(x)) choose('view')
+                  pick(targets.includes(x) ? targets.filter((t) => t !== x) : [...targets, x])
+                }}
+                trigger={
+                  <Button variant="outline">
+                    <UserPlus />
+                    Add people or groups
+                  </Button>
+                }
+              />
+              {!!targets.length && (
+                <div className="row wrap">
+                  {targets.map((x) => (
+                    <Button
+                      key={x}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => pick(targets.filter((y) => y !== x))}
+                    >
+                      {label(x)} ×
+                    </Button>
+                  ))}
+                </div>
+              )}
+              <div className="row">
+                <Select
+                  aria-label="Permission"
+                  value={permission}
+                  onValueChange={(x) => choose(level.parse(x))}
+                >
+                  {level.options.map(
+                    (v, i) =>
+                      permitted(v) && (
+                        <Option key={v} value={v}>
+                          {labels[i + 1] ?? v}
+                        </Option>
+                      ),
+                  )}
+                </Select>
+                <Button
+                  disabled={!targets.length || !permitted(permission) || (mapped && !destination)}
+                  onClick={() =>
+                    run(
+                      apply({
+                        action: 'grant',
+                        level: permission,
+                        targets,
+                        children: !d.policy && !external && children,
+                        ...(mapped && page ? { mapping: { source: page.kind, destination } } : {}),
+                        expires: expiration,
+                      }).then(() => pick([])),
+                    )
+                  }
+                >
+                  Grant access
+                </Button>
+              </div>
+              {mapped && (
+                <label>
+                  Map {page?.kind} to destination object ID
+                  <Input
+                    value={destination}
+                    onChange={(e) => map(e.target.value)}
+                    placeholder={page?.kind}
+                  />
+                  <small>
+                    Destination editors can update the original title and Markdown. Properties and
+                    permissions stay with the source.
+                  </small>
+                </label>
+              )}
+              {!d.policy && !space && !external && (
+                <label className="row">
+                  <Checkbox checked={children} onChange={(e) => include(e.target.checked)} />
+                  Include child pages
+                </label>
+              )}
+              <label>
+                Expires (optional)
+                <DatePicker label="Access expiration" value={until} onValueChange={expire} />
+              </label>
+              {data.grants.map((g) => (
+                <div key={g.id} className="row">
+                  <div className="growText">
+                    {label(g.target)}
+                    <br />
+                    <small>
+                      {labels[g.level]}
+                      {g.children ? ' · Includes children' : ''}
+                      {g.expires ? ' · Until ' + new Date(g.expires).toLocaleDateString() : ''}
+                    </small>
+                  </div>
+                  <Button variant="ghost" onClick={() => run(apply({ action: 'revoke', id: g.id }))}>
+                    Revoke
+                  </Button>
+                </div>
+              ))}
+            </>
+          )}
+          {!space && (
+            <>
+              {(can.allow(kind, 'records.move') || can.allow(kind, 'sharing.transfer')) && (
+                <Disclosure>
+                  <DisclosureTitle>
+                    <FolderClosed />
+                    Spaces and inheritance
+                  </DisclosureTitle>
+                  <div className="stack">
+                    {can.allow(kind, 'records.move') && (
+                      <>
+                        <Select
+                          aria-label="Primary space"
+                          value={data.space ?? ''}
+                          onValueChange={(x) =>
+                            run(apply({ action: 'move', space: x || null, inherit: data.inherit }))
+                          }
+                        >
+                          {!d.policy?.spaces && <Option value="">No primary space</Option>}
+                          {d.spaces.map((s) => (
+                            <Option key={s.id} value={s.id}>
+                              {s.name}
+                            </Option>
+                          ))}
+                        </Select>
+                        <label className="row">
+                          <Checkbox
+                            checked={data.inherit}
+                            onChange={(e) =>
+                              run(
+                                apply({ action: 'move', space: data.space, inherit: e.target.checked }),
+                              )
+                            }
+                          />
+                          Inherit parent and space access
+                        </label>
+                        <small>Additional placements do not grant access.</small>
+                        {d.spaces
+                          .filter((x) => x.id !== data.space)
+                          .map((x) => (
+                            <label className="row" key={x.id}>
+                              <Checkbox
+                                checked={d.placements.some((y) => y.space === x.id && y.record === id)}
+                                onChange={(e) =>
+                                  run(apply({ action: 'placement', space: x.id, add: e.target.checked }))
+                                }
+                              />
+                              {x.name}
+                            </label>
+                          ))}
+                      </>
+                    )}
+                    {can.allow(kind, 'sharing.transfer') &&
+                      data.level === 5 &&
+                      successors.length > 0 && (
+                        <SearchPicker
+                          label="Transfer ownership"
+                          selected={[]}
+                          items={successors}
+                          onSelect={(user) =>
+                            run(
+                              confirmAction(
+                                'Transfer ownership?',
+                                'You may lose access to this page.',
+                                'Transfer',
+                              ).then((yes) => (yes ? apply({ action: 'transfer', user }) : undefined)),
+                            )
+                          }
+                        />
+                      )}
+                  </div>
+                </Disclosure>
+              )}
+              {can.allow(kind, 'sharing.links') && (
+                <Disclosure>
+                  <DisclosureTitle>
+                    <Link2 />
+                    Guest links
+                  </DisclosureTitle>
+                  <div className="stack">
+                    <small>
+                      Anyone with the link can read the title and page text until it expires.
+                    </small>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        run(
+                          apply({
+                            action: 'link',
+                            expires: expiration ?? new Date(Date.now() + 604800000).toISOString(),
+                          }),
+                        )
+                      }
+                    >
+                      Create {expiration ? 'expiring' : '7-day'} link
+                    </Button>
+                    {link && <CopyLink url={link} />}
+                    {data.links.map((l) => (
+                      <div className="row between" key={l.id}>
+                        Until {new Date(l.expires).toLocaleString()}
+                        <Button
+                          variant="ghost"
+                          onClick={() => run(apply({ action: 'unlink', id: l.id }).then(() => copy('')))}
+                        >
+                          Revoke
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </Disclosure>
+              )}
+              <CopyLink url={location.origin + '/#/page/' + id} />
+            </>
+          )}
+        </>
+      )}
+      {!space && (
+        <>
+          <h3>Personal reminder</h3>
+          <div className="row wrap">
+            <DatePicker
+              label="Remind me"
+              time
+              value={date ? `${day(date)}T${date.toTimeString().slice(0, 5)}` : ''}
+              onValueChange={(date) =>
+                run(
+                  apply({
+                    action: 'remind',
+                    at: date ? new Date(date).toISOString() : null,
+                    zone,
+                    ...(data.repeat ? { repeat: data.repeat } : {}),
+                  }),
+                )
+              }
+            />
+            {date && (
+              <Select
+                aria-label="Repeat reminder"
+                value={data.repeat ?? 'Once'}
+                onValueChange={(v) =>
+                  run(
+                    apply({
+                      action: 'remind',
+                      at: date.toISOString(),
+                      zone,
+                      ...(v === 'Once' ? {} : { repeat: repeatReminder.parse(v) }),
+                    }),
+                  )
+                }
+              >
+                {['Once', ...repeatReminder.options].map((v) => (
+                  <Option key={v}>{v}</Option>
+                ))}
+              </Select>
+            )}
+          </div>
+          <h3>Discussion</h3>
+          {data.comments.map((c) => (
+            <div key={c.id}>
+              <strong>{label('user:' + c.author)}</strong>{' '}
+              <small>
+                {new Date(c.created).toLocaleString()}
+                {c.assigned ? ' · Assigned to ' + label('user:' + c.assigned) : ''}
+              </small>
+              <p>{c.body}</p>
+            </div>
+          ))}
+          {data.level >= 2 && can.allow(kind, 'comments.create') && (
+            <Form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                run(
+                  apply({ action: 'comment', body: comment, mentions, assigned: assigned || null }).then(
+                    () => {
+                      write('')
+                      mention([])
+                      assign('')
+                    },
+                  ),
+                )
+              }}
+            >
+              <Textarea
+                placeholder="Add a comment…"
+                aria-label="Comment"
+                value={comment}
+                required
+                onChange={(e) => write(e.target.value)}
+              />
+              <div className="row">
+                <SearchPicker
+                  label="Mention"
+                  items={people}
+                  selected={mentions}
+                  multiple
+                  onSelect={(id) =>
+                    mention(mentions.includes(id) ? mentions.filter((x) => x !== id) : [...mentions, id])
+                  }
+                />
+                <SearchPicker
+                  label="Assign"
+                  clearLabel="Assign"
+                  items={people}
+                  selected={[assigned]}
+                  onSelect={assign}
+                />
+                <Button>Post</Button>
+              </div>
+              {mentions.length > 0 && (
+                <small>{mentions.map((x) => '@' + label('user:' + x)).join(', ')}</small>
+              )}
+            </Form>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+export function Notifications() {
+  const { data } = useDirectory()
+  const w = useWorkspace()
+  if (!data) return null
+  return (
+    <div className="stack">
+      {data.notices.map((n) => (
+        <div className="row wrap" key={n.id}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              run(command({ action: 'seen', id: n.id }))
+              openRecord(n.record)
+            }}
+          >
+            {n.message}
+            {` · ${w.records.find((r) => r.id === n.record)?.title ?? 'Page'}`}
+            {!n.seen && ' · New'}
+          </Button>
+          {n.message === 'Reminder' && !n.seen && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  run(api.share(n.record, { action: 'snooze', notice: n.id, minutes: 60 }).then(sync))
+                }
+              >
+                Snooze 1 hour
+              </Button>
+              <Button variant="ghost" onClick={() => run(command({ action: 'seen', id: n.id }))}>
+                Dismiss
+              </Button>
+            </>
+          )}
+        </div>
+      ))}
+      {data.external.map((x) => (
+        <Button variant="outline" key={x.id} onClick={() => go('external/' + x.id)}>
+          <Ellipsis />
+          {x.title} · {x.source}
+        </Button>
+      ))}
+    </div>
+  )
+}

@@ -1,0 +1,837 @@
+import {
+  DatePicker,
+  Select,
+  SearchPicker,
+  Option,
+  Checkbox,
+  Action,
+  TextLink,
+  FilePicker,
+  Textarea,
+  Input,
+  Form,
+  Disclosure,
+  DisclosureTitle,
+  Button,
+  Menu,
+  Item,
+  IconButton,
+} from '../../packages/ui'
+import { useState } from 'react'
+import { Rows } from './Groups'
+import { keepCapture } from './Captures'
+import { isGroup, valueText } from '../../packages/contracts/structured'
+import { useCapabilities } from './Capabilities'
+import { useQuery } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { ArrowUp, ArrowDown, Plus, Trash2, X, Check, ChevronDown } from 'lucide-react'
+import {
+  definition,
+  fieldTypes,
+  day,
+  kinds,
+  layouts,
+  enabledLayouts,
+  slug,
+  type Definition,
+  type Entry,
+  type Field,
+  type Value,
+} from '../../packages/contracts'
+import { property, object } from '../../packages/module-sdk'
+import {
+  run,
+  useWorkspace,
+  sortedObjects,
+  active,
+  api,
+  add,
+  close,
+  Icon,
+  icons,
+  refresh,
+  go,
+  openRecord,
+  problem,
+} from './store'
+
+type Data = Entry['data']
+export function assign(data: Data, f: Field, value: Value) {
+  const next = { ...data }
+  if (value === '' || (Array.isArray(value) && !value.length)) delete next[f.key]
+  else next[f.key] = value
+  return next
+}
+export function FieldInput({
+  f,
+  value,
+  set,
+  inline = false,
+  download = true,
+}: {
+  f: Field
+  value: Value | undefined
+  set: (v: Value) => void
+  inline?: boolean
+  download?: boolean
+}) {
+  const w = useWorkspace()
+  const text = valueText(value)
+  const editor = fieldTypes[f.type].editor
+  const spec = fieldTypes[f.type]
+  if (spec.editor === 'group')
+    return inline ? (
+      <span>{valueText(value)}</span>
+    ) : (
+      <Rows label={f.label} type={spec.type} value={value} set={set} />
+    )
+  const numeric = editor === 'number'
+  if (editor === 'computed') return <span>{text || '—'}</span>
+  if (editor === 'date')
+    return <DatePicker label={f.label} time={f.type === 'datetime'} value={text} onValueChange={set} />
+  if (editor === 'time')
+    return (
+      <Input
+        aria-label={f.label}
+        placeholder="HH:MM"
+        pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+        defaultValue={text}
+        onBlur={(e) => {
+          if (!e.currentTarget.validity.valid) {
+            problem('Enter a time in 24-hour format, such as 09:30.')
+            e.currentTarget.value = text
+          } else if (e.target.value !== text) set(e.target.value)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
+      />
+    )
+  if (editor === 'checkbox')
+    return (
+      <Checkbox
+        aria-label={f.label}
+
+        checked={!!value}
+        onChange={(e) => set(e.target.checked)}
+      />
+    )
+  if (editor === 'choice')
+    return (
+      <Select
+        className={inline && text ? 'cellChoice choice-' + (f.options.indexOf(text) % 5) : ''}
+        aria-label={f.label}
+        value={text}
+        onValueChange={(choice) => set(choice)}
+      >
+        <Option value="">—</Option>
+        {f.options.map((o) => (
+          <Option key={o}>{o}</Option>
+        ))}
+      </Select>
+    )
+  if (editor === 'many') {
+    const ids = Array.isArray(value) ? value : []
+    const opts =
+      f.type === 'relation' ? active(w, f.target) : f.options.map((o) => ({ id: o, title: o }))
+    return (
+      <div className={inline ? 'row wrap cellRelations' : 'row wrap'}>
+        {ids.map((v) => (
+          <span className="pill row" key={v}>
+            <Action
+              type="button"
+              onClick={() => {
+                if (f.type === 'relation') openRecord(v)
+              }}
+            >
+              {opts.find((x) => x.id === v)?.title ?? v}
+            </Action>
+            <Action type="button" aria-label="Remove" onClick={() => set(ids.filter((x) => x !== v))}>
+              <X size={13} />
+            </Action>
+          </span>
+        ))}
+        <SearchPicker
+          label={f.label}
+          multiple
+          items={opts}
+          selected={ids}
+          onSelect={(id) => set(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])}
+          trigger={
+            <Button
+              type="button"
+              aria-label={'Add ' + f.label}
+              size={inline ? 'icon' : 'sm'}
+              variant={inline ? 'ghost' : 'outline'}
+            >
+              {inline ? (
+                <Plus size={14} />
+              ) : (
+                <>
+                  Add <ChevronDown />
+                </>
+              )}
+            </Button>
+          }
+        />
+      </div>
+    )
+  }
+  if (editor === 'file')
+    return (
+      <div>
+        <FieldValue f={f} value={value} download={download} />
+        <FilePicker
+          aria-label={`Upload ${f.label}`}
+          {...(f.type === 'photo' ? { accept: 'image/jpeg,image/png,image/webp' } : {})}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) run(api.upload(file).then(set))
+          }}
+        />
+      </div>
+    )
+  if (editor === 'long' && !inline)
+    return <Textarea aria-label={f.label} value={text} onChange={(e) => set(e.target.value)} />
+  const type = numeric ? 'number' : ['url', 'email'].includes(f.type) ? f.type : 'text'
+  function commit(v: string) {
+    set(numeric && v ? Number(v) : v)
+  }
+  return (
+    <Input
+      aria-label={f.label}
+      type={type}
+      step="any"
+      placeholder={f.type === 'money' ? 'USD 19.95' : f.type === 'timezone' ? 'Europe/London' : 'Empty'}
+      {...(inline
+        ? {
+            defaultValue: text,
+            onBlur: (e) => {
+              if (e.target.value !== text) commit(e.target.value)
+            },
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+            },
+          }
+        : { value: text, onChange: (e) => commit(e.target.value) })}
+    />
+  )
+}
+export function FieldValue({
+  f,
+  value,
+  download = true,
+}: {
+  f: Field
+  value: Value | undefined
+  download?: boolean
+}) {
+  const w = useWorkspace()
+  const spec = fieldTypes[f.type]
+  if (spec.editor === 'group' && isGroup(value))
+    return <Rows label={f.label} type={spec.type} value={value} />
+  if (f.type === 'photo' && typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value))
+    return download ? (
+      <img alt={f.label} src={value} className="size-16 rounded-full object-cover" />
+    ) : (
+      <span>Photo</span>
+    )
+  if (f.type === 'relation' && Array.isArray(value)) {
+    const rows = active(w, f.target)
+    return (
+      <div className="row wrap">
+        {value.map((id) => {
+          const record = rows.find((r) => r.id === id)
+          return (
+            record && (
+              <Action key={id} className="pill" onClick={() => openRecord(id)}>
+                {record.title}
+              </Action>
+            )
+          )
+        })}
+      </div>
+    )
+  }
+  if (f.type === 'file' && typeof value === 'string' && value.startsWith('/api/v1/files/'))
+    return download ? <TextLink href={value}>Download</TextLink> : <span>Attachment</span>
+  return (
+    <span>
+      {Array.isArray(value)
+        ? value.join(', ')
+        : typeof value === 'boolean'
+          ? value
+            ? 'Yes'
+            : 'No'
+          : valueText(value)}
+    </span>
+  )
+}
+export function Properties({ d, data, set }: { d: Definition; data: Data; set?: (data: Data) => void }) {
+  const can = useCapabilities()
+  return (
+    <div className="properties">
+      {d.fields
+        .filter((f) => set || data[f.key] !== undefined)
+        .map((f) => (
+          <div
+            key={f.key}
+            className={fieldTypes[f.type].editor === 'group' ? 'property structured' : 'property'}
+          >
+            <span>
+              {f.label}
+              {f.required ? ' *' : ''}
+            </span>
+            {set &&
+            can.field(d.slug, f.key) &&
+            (fieldTypes[f.type].editor !== 'file' || can.allow(d.slug, 'files.upload')) ? (
+              <FieldInput
+                download={can.download(d.slug)}
+                f={f}
+                value={data[f.key]}
+                set={(v) => set(assign(data, f, v))}
+              />
+            ) : (
+              <FieldValue download={can.download(d.slug)} f={f} value={data[f.key]} />
+            )}
+          </div>
+        ))}
+    </div>
+  )
+}
+export function starting(d: Definition): Data {
+  const data: Data = {}
+  if (d.slug === 'tasks') {
+    data['status'] = 'To do'
+    data['due'] = day()
+  }
+  if (d.slug === 'projects') {
+    data['status'] = 'Active'
+    data['progress'] = 0
+  }
+  if (d.slug === 'journal') data['date'] = day()
+  return data
+}
+export function Create({ kind, capture }: { kind: string; capture: boolean }) {
+  const can = useCapabilities()
+  const w = useWorkspace()
+  const [slug, parent, field, initial] = kind.split(':')
+  const [d, select] = useState(
+    w.objects.find((x) => x.slug === slug && can.createKind(x.slug)) ??
+      w.objects.find((x) => can.createKind(x.slug)),
+  )
+  const [title, setTitle] = useState('')
+  const [data, set] = useState<Data>(() => {
+    if (!d) return {}
+    const values = starting(d)
+    const f = d.fields.find((f) => f.key === field)
+    return f ? assign(values, f, decodeURIComponent(initial ?? '')) : values
+  })
+  const [body, write] = useState(d?.template ?? '')
+  const [details, expand] = useState(false)
+  const [busy, load] = useState(false)
+  if (!d) return null
+  const selected = d
+  function submit(local = false) {
+    load(true)
+    const input = {
+      kind: selected.slug,
+      title: title.trim(),
+      body: can.field(selected.slug, '$body') ? body : '',
+      data: Object.fromEntries(Object.entries(data).filter(([k]) => can.field(selected.slug, k))),
+      parent: (can.field(selected.slug, '$parent') && parent) || null,
+      tags: capture && can.field(selected.slug, '$tags') ? ['inbox'] : [],
+    }
+    void (local ? keepCapture(input) : add(input, !capture)).catch((err) => {
+      problem(err)
+      load(false)
+    })
+  }
+  return (
+    <Form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
+      <Select
+        aria-label="Object type"
+        value={d.slug}
+        onValueChange={(choice) => {
+          const next = w.objects.find((x) => x.slug === choice)
+          if (next) {
+            select(next)
+            set(starting(next))
+            if (body === d.template) write(next.template)
+          }
+        }}
+      >
+        {sortedObjects(w)
+          .filter((x) => x.enabled && can.createKind(x.slug))
+          .map((x) => (
+            <Option key={x.slug} value={x.slug}>
+              {x.singular}
+            </Option>
+          ))}
+      </Select>
+      <Input
+        autoFocus
+        className="titleField"
+        required
+        aria-label="Title"
+        placeholder={capture ? 'What’s on your mind?' : `${d.singular} title`}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      {capture && !!d.fields.length && !d.fields.some((x) => x.required) && (
+        <Button variant="ghost" type="button" onClick={() => expand(!details)}>
+          {details ? 'Hide properties' : 'Add properties'}
+        </Button>
+      )}
+      {(!capture || details || d.fields.some((x) => x.required)) && (
+        <Properties d={d} data={data} set={set} />
+      )}
+      <Textarea
+        rows={4}
+        value={body}
+        placeholder="Add notes or [[link a page]]…"
+        disabled={!can.field(d.slug, '$body')}
+        onChange={(e) => write(e.target.value)}
+      />
+      <div className="row wrap end">
+        {capture && can.captureLocally(d) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !title.trim()}
+            onClick={() => submit(true)}
+          >
+            Save on device
+          </Button>
+        )}
+        <Button type="button" variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+        <Button disabled={busy || !title.trim()}>
+          {capture ? 'Save to inbox' : `Create ${d.singular.toLowerCase()}`}
+        </Button>
+      </div>
+    </Form>
+  )
+}
+const colors = ['#33866e', '#4381be', '#be8540', '#bd644c', '#8361a7', '#337f8c', '#626979']
+export function Schema({ kind }: { kind: string }) {
+  const can = useCapabilities()
+  const versions = useQuery({
+    queryKey: ['schemaVersions', kind],
+    queryFn: () => api.schemaVersions(kind),
+    enabled: !!kind && can.admin,
+  })
+  const w = useWorkspace(),
+    existing = w.objects.find((x) => x.slug === kind)
+  const [d, set] = useState(existing ?? object('New objects', 'Object', 'Box', '#33866e'))
+  function edit(i: number, p: Partial<Field>) {
+    set({ ...d, fields: d.fields.map((f, idx) => (i === idx ? { ...f, ...p } : f)) })
+  }
+  const nextSlug = existing?.slug ?? slug(d.label)
+  const enabled = enabledLayouts(d)
+  const manageLayouts = !existing || can.allow(kind, 'layouts.manage')
+  function save(review = false) {
+    if (!existing && w.objects.some((x) => x.slug === nextSlug)) {
+      problem('Object already exists')
+      return
+    }
+    const fields = d.fields.map((f) => ({
+      ...f,
+      key: f.key || slug(f.label),
+      options: f.options.map((s) => s.trim()).filter(Boolean),
+    }))
+    const validated = definition.safeParse({ ...d, fields, slug: nextSlug })
+    if (!validated.success) {
+      problem('Choose unique field names, valid keys and a name for this object.')
+      return
+    }
+    if (review) {
+      run(
+        api.stage({ name: `Update ${validated.data.label}`, objects: [validated.data] }).then(() => {
+          toast.success('Submitted for review')
+          close()
+        }),
+      )
+      return
+    }
+    run(
+      api
+        .define(validated.data)
+        .then(refresh)
+        .then(() => {
+          close()
+          if (!existing) go('object/' + nextSlug)
+        }),
+    )
+  }
+  return (
+    <Form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <div className="row">
+        <label className="grow">
+          Object name
+          <Input
+            autoFocus
+            required
+            onFocus={(e) => e.target.select()}
+            value={d.label}
+            onChange={(e) =>
+              set({
+                ...d,
+                label: e.target.value,
+                singular: existing ? d.singular : e.target.value.replace(/s$/, ''),
+              })
+            }
+          />
+        </label>
+        <label>
+          Singular
+          <Input required value={d.singular} onChange={(e) => set({ ...d, singular: e.target.value })} />
+        </label>
+      </div>
+      <div className="row wrap">
+        <Menu
+          align="start"
+          trigger={
+            <Button type="button" variant="outline">
+              <Icon name={d.icon} color={d.color} />
+              Icon
+              <ChevronDown />
+            </Button>
+          }
+        >
+          {Object.keys(icons).map((icon) => (
+            <Item key={icon} onClick={() => set({ ...d, icon })}>
+              <Icon name={icon} />
+              {icon}
+            </Item>
+          ))}
+        </Menu>
+        {colors.map((color) => (
+          <Action
+            aria-label={color}
+            type="button"
+            className="swatch"
+            key={color}
+            style={{ background: color }}
+            onClick={() => set({ ...d, color })}
+          >
+            {d.color === color && <Check />}
+          </Action>
+        ))}
+      </div>
+      <label>
+        Default content
+        <Textarea
+          rows={2}
+          placeholder="Markdown template for new pages"
+          value={d.template}
+          onChange={(e) => set({ ...d, template: e.target.value })}
+        />
+      </label>
+      <Disclosure>
+        <DisclosureTitle>Views & page layout</DisclosureTitle>
+        <label>
+          Default collection
+          <Select
+            value={d.layout}
+            disabled={!manageLayouts}
+            onValueChange={(choice) => set({ ...d, layout: choice as Definition['layout'] })}
+          >
+            {enabled.map((l) => (
+              <Option key={l}>{l}</Option>
+            ))}
+          </Select>
+        </label>
+        <strong className="block mt-4">Enabled views</strong>
+        <small className="block mb-2">
+          Disabled views keep their settings. Choose a new default before disabling the current one.
+        </small>
+        {[...enabled, ...layouts.filter((l) => !enabled.includes(l))].map((layout, i) => {
+          const checked = enabled.includes(layout)
+          function move(by: number) {
+            const order = [...enabled]
+            order.splice(i, 1)
+            order.splice(i + by, 0, layout)
+            set({ ...d, enabledLayouts: order })
+          }
+          return (
+            <div className="row" key={layout}>
+              <label className="row grow">
+                <Checkbox
+                  checked={checked}
+                  disabled={!manageLayouts || d.layout === layout}
+                  onChange={() =>
+                    set({
+                      ...d,
+                      enabledLayouts: checked
+                        ? enabled.filter((x) => x !== layout)
+                        : [...enabled, layout],
+                    })
+                  }
+                />
+                {layout}
+              </label>
+              {checked && (
+                <>
+                  <IconButton
+                    type="button"
+                    title={`Move ${layout} up`}
+                    disabled={!manageLayouts || !i}
+                    onClick={() => move(-1)}
+                  >
+                    <ArrowUp />
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    title={`Move ${layout} down`}
+                    disabled={!manageLayouts || i === enabled.length - 1}
+                    onClick={() => move(1)}
+                  >
+                    <ArrowDown />
+                  </IconButton>
+                </>
+              )}
+            </div>
+          )
+        })}
+        <div className="row my-3">
+          <label className="row">
+            <Checkbox
+              checked={d.page.wide}
+              onChange={(e) => set({ ...d, page: { ...d.page, wide: e.target.checked } })}
+            />
+            Full width
+          </label>
+          <label className="row">
+            <Checkbox
+              checked={d.page.sidebar}
+              onChange={(e) => set({ ...d, page: { ...d.page, sidebar: e.target.checked } })}
+            />
+            Properties in side panel
+          </label>
+        </div>
+        <strong className="block mt-4">Page highlights</strong>
+        <small className="block mb-2">
+          Show selected properties above the page, in the order you choose.
+        </small>
+        {d.fields
+          .filter((f) => f.key)
+          .map((f) => {
+            const pins = d.page.highlights ?? []
+            return (
+              <label className="row" key={f.key}>
+                <Checkbox
+                  disabled={!manageLayouts}
+                  checked={pins.includes(f.key)}
+                  onChange={(e) =>
+                    set({
+                      ...d,
+                      page: {
+                        ...d.page,
+                        highlights: e.target.checked
+                          ? [...pins, f.key]
+                          : pins.filter((k) => k !== f.key),
+                      },
+                    })
+                  }
+                />
+                {f.label}
+              </label>
+            )
+          })}
+        <strong className="block mt-4">Page sections</strong>
+        {d.page.order.map((name, i) => {
+          const move = (by: number) => {
+            const order = [...d.page.order]
+            order.splice(i, 1)
+            order.splice(i + by, 0, name)
+            set({ ...d, page: { ...d.page, order } })
+          }
+          return (
+            <div className="row" key={name}>
+              <label className="row grow">
+                <Checkbox
+                  disabled={name === 'Content'}
+                  checked={!d.page.hidden.includes(name)}
+                  onChange={(e) =>
+                    set({
+                      ...d,
+                      page: {
+                        ...d.page,
+                        hidden: e.target.checked
+                          ? d.page.hidden.filter((x) => x !== name)
+                          : [...d.page.hidden, name],
+                      },
+                    })
+                  }
+                />
+                {name}
+              </label>
+              <IconButton disabled={!i} title="Move section up" onClick={() => move(-1)}>
+                <ArrowUp />
+              </IconButton>
+              <IconButton
+                disabled={i === d.page.order.length - 1}
+                title="Move section down"
+                onClick={() => move(1)}
+              >
+                <ArrowDown />
+              </IconButton>
+            </div>
+          )
+        })}
+      </Disclosure>
+      <h3>Properties</h3>
+      {d.fields.map((f, i) => {
+        const original = existing?.fields.some((x) => x.key === f.key)
+        const move = (by: number) => {
+          const fields = [...d.fields]
+          fields.splice(i, 1)
+          fields.splice(i + by, 0, f)
+          set({ ...d, fields })
+        }
+        return (
+          <div key={i} className="fieldCard stack">
+            <div className="row">
+              <Input
+                required
+                aria-label="Property label"
+                value={f.label}
+                placeholder="Property name"
+                onChange={(e) => edit(i, { label: e.target.value })}
+              />
+              <Select
+                aria-label="Property type"
+                disabled={original}
+                value={f.type}
+                onValueChange={(choice) =>
+                  edit(i, { type: kinds.find((k) => k === choice) ?? 'text', required: false })
+                }
+              >
+                {kinds.map((k) => (
+                  <Option key={k}>{k}</Option>
+                ))}
+              </Select>
+              <IconButton disabled={!i} title="Move up" onClick={() => move(-1)}>
+                <ArrowUp />
+              </IconButton>
+              <IconButton disabled={i === d.fields.length - 1} title="Move down" onClick={() => move(1)}>
+                <ArrowDown />
+              </IconButton>
+              <IconButton
+                title="Remove property"
+                disabled={!!d.module && Object.values(d.module.fields).includes(f.key)}
+                onClick={() =>
+                  set({
+                    ...d,
+                    fields: d.fields.filter((x) => x !== f),
+                    page: { ...d.page, highlights: d.page.highlights?.filter((k) => k !== f.key) },
+                  })
+                }
+              >
+                <Trash2 />
+              </IconButton>
+            </div>
+            <div className="row">
+              <small>{f.key || slug(f.label)}</small>
+              {!['formula', 'rollup'].includes(f.type) && (
+                <label className="row">
+                  <Checkbox
+                    checked={f.required}
+                    onChange={(e) => edit(i, { required: e.target.checked })}
+                  />
+                  Required
+                </label>
+              )}
+            </div>
+            {(f.type.includes('select') || f.type === 'status') && (
+              <Input
+                required
+                placeholder="Options separated by commas"
+                value={f.options.join(',')}
+                onChange={(e) => edit(i, { options: e.target.value.split(',') })}
+              />
+            )}
+            {f.type === 'relation' && (
+              <SearchPicker
+                label="Relation target"
+                clearLabel="Any object"
+                items={w.objects.map((x) => ({ id: x.slug, title: x.label }))}
+                selected={[f.target]}
+                onSelect={(target) => edit(i, { target })}
+              />
+            )}
+            {['formula', 'rollup'].includes(f.type) && (
+              <Input
+                required
+                value={f.expression}
+                onChange={(e) => edit(i, { expression: e.target.value })}
+                placeholder={
+                  f.type === 'formula'
+                    ? 'price * quantity'
+                    : 'count, sum price, average rating or lookup email'
+                }
+              />
+            )}
+          </div>
+        )
+      })}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() =>
+          set({ ...d, fields: [...d.fields, { ...property('Property'), label: '', key: '' }] })
+        }
+      >
+        <Plus />
+        Add property
+      </Button>
+      {versions.data && versions.data.length > 1 && (
+        <Disclosure>
+          <DisclosureTitle>Definition history</DisclosureTitle>
+          {versions.data.map((v) => (
+            <div key={v.version} className="row wrap">
+              <strong>
+                v{v.version} · {v.value.label}
+              </strong>
+              <small className="grow">
+                {new Date(v.created).toLocaleString()} · {v.actor}
+              </small>
+              <Button type="button" size="sm" variant="outline" onClick={() => set(v.value)}>
+                Load version {v.version}
+              </Button>
+            </div>
+          ))}
+          <small>
+            Loading a version only updates this form. Save or submit for review to publish a new
+            revision.
+          </small>
+        </Disclosure>
+      )}
+      <div className="row end wrap">
+        {existing && (
+          <Button type="button" variant="outline" onClick={() => save(true)}>
+            Submit for review
+          </Button>
+        )}
+        <Button>{existing ? 'Save object' : 'Create object'}</Button>
+      </div>
+    </Form>
+  )
+}

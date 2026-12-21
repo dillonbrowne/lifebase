@@ -1,0 +1,10 @@
+{
+  "name": "@lifebase/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./service": "./service.ts",
+    "./query": "./query.ts",
+    "./integrations": "./integrations.ts"
+  }
+}

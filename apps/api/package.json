@@ -1,0 +1,6 @@
+{
+  "name": "@lifebase/api",
+  "private": true,
+  "type": "module",
+  "exports": "./app.ts"
+}

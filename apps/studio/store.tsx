@@ -1,0 +1,334 @@
+import { useQuery, QueryClient } from '@tanstack/react-query'
+import type { Directory } from '../../packages/contracts/access'
+import { create } from 'zustand'
+import { toast } from 'sonner'
+import {
+  Landmark,
+  ArrowLeftRight,
+  Wallet,
+  CookingPot,
+  CodeXml,
+  FileCode,
+  ListChecks,
+  ShoppingBasket,
+  ShieldCheck,
+  FileText,
+  NotebookPen,
+  Users,
+  FolderKanban,
+  CircleCheckBig,
+  Target,
+  Building2,
+  Bookmark,
+  Plane,
+  BookOpen,
+  Car,
+  Box,
+  Mountain,
+  PenTool,
+  Leaf,
+  CalendarDays,
+  CreditCard,
+  Sprout,
+  Library,
+  Music,
+  Globe,
+  Heart,
+  Star,
+  Flag,
+  Lightbulb,
+  Clapperboard,
+  BookMarked,
+  Coffee,
+  Briefcase,
+  House,
+  Camera,
+  Compass,
+  Database,
+  Layers,
+  Palette,
+  Map as MapIcon,
+  type LucideIcon,
+} from 'lucide-react'
+import { createHashHistory } from '@tanstack/react-router'
+import type { Workspace, Definition, Entry, Patch, Settings, Input } from '../../packages/contracts'
+import { day } from '../../packages/contracts'
+import { Lifebase, ApiError } from '../../packages/sdk'
+export const api = new Lifebase()
+export const client = new QueryClient({
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+})
+export const history = createHashHistory()
+export const icons: Record<string, LucideIcon> = {
+  Landmark,
+  ArrowLeftRight,
+  Wallet,
+  CookingPot,
+  CodeXml,
+  FileCode,
+  ListChecks,
+  ShoppingBasket,
+  ShieldCheck,
+  FileText,
+  NotebookPen,
+  Users,
+  FolderKanban,
+  CircleCheckBig,
+  Target,
+  Building2,
+  Bookmark,
+  Plane,
+  BookOpen,
+  Car,
+  Box,
+  Mountain,
+  PenTool,
+  Leaf,
+  CalendarDays,
+  CreditCard,
+  Sprout,
+  Library,
+  Music,
+  Globe,
+  Heart,
+  Star,
+  Flag,
+  Lightbulb,
+  Clapperboard,
+  BookMarked,
+  Coffee,
+  Briefcase,
+  House,
+  Camera,
+  Compass,
+  Database,
+  Layers,
+  Palette,
+  Map: MapIcon,
+}
+export const covers: Record<string, [string, string]> = {
+  mountain: ['Mountain', '#387ac1'],
+  studio: ['Palette', '#9767ba'],
+  garden: ['Sprout', '#33876a'],
+  books: ['BookOpen', '#c58637'],
+}
+export function Icon({
+  name,
+  color,
+  tile = false,
+  size = 17,
+}: {
+  name: string
+  color?: string | undefined
+  tile?: boolean
+  size?: number
+}) {
+  const I = icons[name] ?? Box
+  return tile ? (
+    <span className="tile" style={{ color, backgroundColor: `${color}18` }}>
+      <I size={size} />
+    </span>
+  ) : (
+    <I size={size} color={color} />
+  )
+}
+export function Glyph({
+  record,
+  def,
+  tile = false,
+  size = 17,
+}: {
+  record?: Entry
+  def?: Definition | undefined
+  tile?: boolean
+  size?: number
+}) {
+  const obj = useWorkspace().objects.find((d) => d.slug === record?.kind) ?? def
+  const pair = covers[record?.cover ?? '']
+  return (
+    <Icon
+      name={pair?.[0] ?? (record?.cover || obj?.icon || 'Box')}
+      color={pair?.[1] ?? obj?.color}
+      size={size}
+      tile={tile}
+    />
+  )
+}
+type Modal = 'search' | 'create' | 'settings' | 'schema' | 'capture' | 'assistant' | 'history' | 'layout'
+type Studio = {
+  modal: Modal | null
+  arg: string
+  mobile: boolean
+  collapsed: boolean
+  split: string
+  tabs: string[]
+  sidebar: (mobile: boolean) => void
+}
+export const useStudio = create<Studio>((set) => ({
+  modal: null,
+  arg: '',
+  mobile: false,
+  collapsed: localStorage.getItem('collapsed') === '1',
+  split: '',
+  tabs: [],
+  sidebar: (mobile) => set({ mobile }),
+}))
+export const show = (modal: Modal | null, arg = '') => useStudio.setState({ modal, arg })
+export const close = () => show(null)
+export function go(path: string) {
+  useStudio.setState({ modal: null, mobile: false, split: '' })
+  history.push('/' + path)
+}
+export function openRecord(id: string) {
+  const tabs = useStudio.getState().tabs
+  useStudio.setState({ tabs: tabs.includes(id) ? tabs : [...tabs.slice(-5), id] })
+  localStorage.setItem(`${api.namespace}opened:${id}`, String(Date.now()))
+  go('page/' + id)
+}
+export const queryKey = ['workspace']
+const snapshot: { tag: string; value?: Workspace } = { tag: '' }
+export const loadWorkspace = () => api.workspace(snapshot)
+export function useWorkspace() {
+  const { data } = useQuery({ queryKey, queryFn: loadWorkspace, staleTime: Infinity })
+  if (!data) throw Error('No workspace')
+  return data
+}
+export function useStatus() {
+  return useQuery({
+    queryKey: ['status'],
+    queryFn: () => api.status(),
+    refetchInterval: 15000,
+  }).data
+}
+const indexes = new WeakMap<Entry[], { active: Entry[]; byKind: Map<string, Entry[]> }>()
+export function active(w: Workspace, kind?: string) {
+  let index = indexes.get(w.records)
+  if (!index) {
+    const rows = w.records.filter((x) => !x.trashed)
+    const byKind = new Map<string, Entry[]>()
+    for (const row of rows) {
+      const group = byKind.get(row.kind)
+      if (group) group.push(row)
+      else byKind.set(row.kind, [row])
+    }
+    index = { active: rows, byKind }
+    indexes.set(w.records, index)
+  }
+  return kind ? (index.byKind.get(kind) ?? []) : index.active
+}
+export function problem(err: unknown) {
+  toast.error(err instanceof Error ? err.message : String(err))
+  if (err instanceof ApiError && err.status === 401) location.reload()
+}
+export function run(action: Promise<unknown>) {
+  void action.catch(problem)
+}
+export async function refresh() {
+  await client.invalidateQueries({ queryKey })
+}
+export function acceptRecord(saved: Entry) {
+  if (
+    api.account &&
+    client.getQueryData<Workspace>(queryKey)?.records.find((r) => r.id === saved.id)?.kind !== saved.kind
+  )
+    void client.invalidateQueries({ queryKey: ['directory'] })
+  client.setQueryData<Workspace>(queryKey, (w) => {
+    if (!w) return w
+    const old = w.records.find((r) => r.id === saved.id)
+    if (old && old.version > saved.version) return w
+    return { ...w, records: [saved, ...w.records.filter((x) => x.id !== saved.id)] }
+  })
+}
+export async function update(r: Entry, changes: Patch) {
+  const saved = await api.update(r.id, { version: r.version, ...changes })
+  acceptRecord(saved)
+  return saved
+}
+export function change(r: Entry, changes: Patch) {
+  run(update(r, changes))
+}
+export async function add(data: Input, open = true, idempotencyKey?: string) {
+  const r = await api.create(data, idempotencyKey)
+  const policy = client.getQueryData<Directory>(['directory'])?.policy
+  if (
+    policy &&
+    (!policy.objects.find((x) => x.kind === data.kind)?.allow.includes('records.read') ||
+      ['assigned', 'shared', 'created'].includes(policy.records))
+  ) {
+    close()
+    toast.success('Saved to ' + data.kind)
+    await refresh()
+    return
+  }
+  acceptRecord(r)
+  if (open) openRecord(r.id)
+  else {
+    close()
+    toast.success('Saved to ' + data.kind, {
+      action: { label: 'Open', onClick: () => openRecord(r.id) },
+    })
+  }
+}
+export function daily(w: Workspace) {
+  const today = day(),
+    note = !api.account && active(w).find((r) => r.kind === 'journal' && r.data['date'] === today)
+  if (note) openRecord(note.id)
+  else
+    run(
+      api.daily(today).then((r) => {
+        acceptRecord(r)
+        openRecord(r.id)
+      }),
+    )
+}
+export function configure(_w: Workspace, patch: Partial<Settings>) {
+  run(api.configure(patch).then(refresh))
+}
+export function ago(date: string | number) {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000))
+  return m < 1
+    ? 'Just now'
+    : m < 60
+      ? `${m}m ago`
+      : m < 1440
+        ? `${Math.floor(m / 60)}h ago`
+        : `${Math.floor(m / 1440)}d ago`
+}
+export function last(r: Entry) {
+  return Number(localStorage.getItem(`${api.namespace}opened:${r.id}`)) || Date.parse(r.updated)
+}
+export function recentRecords(rows: Entry[], limit = rows.length) {
+  // Read the small set of locally opened pages once instead of accessing storage on every sort comparison.
+  const opened = new Map<string, number>()
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (key?.startsWith(api.namespace + 'opened:'))
+      opened.set(key.slice(api.namespace.length + 7), Number(localStorage.getItem(key)))
+  }
+  const recent: { row: Entry; time: number }[] = []
+  for (const row of rows) {
+    const time = opened.get(row.id) || Date.parse(row.updated)
+    if (limit >= rows.length) recent.push({ row, time })
+    else if (recent.length < limit || time > (recent.at(-1)?.time ?? 0)) {
+      recent.push({ row, time })
+      recent.sort((a, b) => b.time - a.time)
+      if (recent.length > limit) recent.pop()
+    }
+  }
+  return recent.sort((a, b) => b.time - a.time).map((x) => x.row)
+}
+export function sortedObjects(w: Workspace) {
+  const order = [
+    ...w.prefs.order,
+    'notes',
+    'tasks',
+    'projects',
+    'goals',
+    'people',
+    'organizations',
+    'bookmarks',
+    'journal',
+  ]
+  const index = (x: string) => (order.includes(x) ? order.indexOf(x) : 100)
+  return [...w.objects].sort((a, b) => index(a.slug) - index(b.slug))
+}

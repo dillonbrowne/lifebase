@@ -1,0 +1,6 @@
+{
+  "name": "@lifebase/jobs",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

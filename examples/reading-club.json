@@ -1,0 +1,32 @@
+{
+  "name": "Reading club",
+  "version": "1.0.0",
+  "objects": [
+    {
+      "slug": "discussions",
+      "label": "Discussions",
+      "singular": "Discussion",
+      "icon": "BookOpen",
+      "color": "#437a69",
+      "template": "## Questions\n\n- \n\n## Takeaways\n\n",
+      "layout": "Calendar",
+      "fields": [
+        { "key": "book", "label": "Book", "type": "text" },
+        { "key": "date", "label": "Date", "type": "date" },
+        { "key": "members", "label": "Members", "type": "relation", "target": "people" }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "16b97e8d-13c2-4ece-9fca-34e2f6b88c2e",
+      "kind": "discussions",
+      "label": "Upcoming reads",
+      "layout": "List",
+      "sort": "date",
+      "desc": false,
+      "group": "",
+      "filters": [{ "field": "date", "op": "after", "value": "@today" }]
+    }
+  ]
+}

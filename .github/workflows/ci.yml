@@ -103,7 +103,7 @@ jobs:
       - if: matrix.suite == 'backups'
         run: |
           docker run -d --name rustfs -p 127.0.0.1:19400:9000 -e RUSTFS_ACCESS_KEY=lifebaseCI -e RUSTFS_SECRET_KEY=disposable-lifebase-key rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:19400/health
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 http://127.0.0.1:19400/health/ready
       - shell: bash
         run: |
           if [[ "$SUITE" == scale ]]; then
@@ -179,10 +179,9 @@ jobs:
         run: |
           base=$(git tag -l 'v*' --sort=-version:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           base=${base:-98624b1ab0717b8f97220754c17bea6d695f53e3}
-          git archive "$base" | docker build -t lifebase:previous -
+          git archive "$base" | docker buildx build --load --provenance=false -t lifebase:previous -
           node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
           docker image rm lifebase:previous
-          docker builder prune --all --force
       - name: Release build cache before exporting the tested image
         run: |
           docker buildx prune --all --force

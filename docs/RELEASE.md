@@ -14,7 +14,7 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 Install the frozen workspace, Docker with current BuildKit and Compose, Google Chrome and Playwright Firefox/WebKit. Build a previous local image or pull the prior release by digest. For the first baseline:
 
 ```sh
-git archive 98624b1ab0717b8f97220754c17bea6d695f53e3 | docker build -t lifebase:previous -
+git archive 98624b1ab0717b8f97220754c17bea6d695f53e3 | docker buildx build --load --provenance=false -t lifebase:previous -
 pnpm exec playwright install firefox webkit
 PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
 pnpm audit --prod --audit-level high

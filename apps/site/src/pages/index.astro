@@ -82,10 +82,16 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
       </div>
       <div class="inventory grid" data-moment="counter-rolls">
         <p class="span-4">
-          <span class="t-stat">{objects.size}</span> built-in collections
+          <span class="t-stat" role="img" aria-label={String(objects.size)}>
+            {objects.size}
+          </span>{' '}
+          built-in collections
         </p>
         <p class="span-4">
-          <span class="t-stat">{layouts.length}</span> ways to view records
+          <span class="t-stat" role="img" aria-label={String(layouts.length)}>
+            {layouts.length}
+          </span>{' '}
+          ways to view records
         </p>
         <a href={url('features/')} class="span-4 link">
           See all features <ArrowRight size={17} />

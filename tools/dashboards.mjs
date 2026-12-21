@@ -47,13 +47,13 @@ const panels = {
     'Provider tokens / s': 'sum by(operation)(rate(lifebase_ai_tokens_total[5m]))',
   },
   'Storage and backups': {
-    'Time since publication · hours': '(time()- (lifebase_backup_last_success_seconds > 0))/3600',
-    'Time since successful drill · days': '(time()- (lifebase_backup_last_verified_seconds > 0))/86400',
-    'Backup overdue': 'lifebase_backup_overdue',
-    'Last backup failed': 'lifebase_backup_failed',
-    'Last drill failed by destination': 'lifebase_backup_verification_failed',
-    'Hours since last database switch by outcome':
-      '(time() - (lifebase_recovery_last_switch_seconds > 0))/3600',
+    'Last publication': 'lifebase_backup_last_success_seconds * 1000',
+    'Last successful restore drill': 'lifebase_backup_last_verified_seconds * 1000',
+    'Backup schedule': 'lifebase_backup_overdue + lifebase_backup_scheduled',
+    'Last backup run': 'lifebase_backup_failed',
+    'Restore drill status':
+      '2 * lifebase_backup_verification_failed + (lifebase_backup_last_verified_seconds > bool 0)',
+    'Last database switch': '(lifebase_recovery_last_switch_seconds > 0) * 1000',
     'Snapshot size · bytes': 'lifebase_backup_size_bytes',
     'Attachment size · bytes': 'lifebase_storage_size_bytes',
     'Backup runs by trigger': 'lifebase_backup_operations_total',
@@ -73,6 +73,27 @@ const panels = {
     'Sandbox p95 · seconds': latency('lifebase_sandbox'),
   },
 }
+// Keep current recovery status readable even with a sparse daily schedule.
+const mapped = (text, color) => ({ text, color })
+const failed = mapped('Failed', 'red')
+const timestamps = { 0: mapped('Not recorded', 'text') }
+const highlights = {
+  'Last publication': [timestamps, '{{destination}}', 'dateTimeFromNow'],
+  'Last successful restore drill': [timestamps, '{{destination}}', 'dateTimeFromNow'],
+  'Backup schedule': [
+    {
+      0: mapped('Manual only', 'text'),
+      1: mapped('On schedule', 'green'),
+      2: mapped('Overdue', 'red'),
+    },
+  ],
+  'Last backup run': [{ 0: mapped('No failure reported', 'text'), 1: failed }],
+  'Restore drill status': [
+    { ...timestamps, 1: mapped('Verified', 'green'), 2: failed, 3: failed },
+    '{{destination}}',
+  ],
+  'Last database switch': [{}, '{{event}}', 'dateTimeFromNow'],
+}
 for (const [title, queries] of Object.entries(panels)) {
   const name = title.toLowerCase().replaceAll(' ', '-')
   const dashboard = {
@@ -82,14 +103,42 @@ for (const [title, queries] of Object.entries(panels)) {
     tags: ['lifebase'],
     time: { from: 'now-6h', to: 'now' },
     refresh: '30s',
-    panels: Object.entries(queries).map(([label, expr], i) => ({
-      id: i + 1,
-      title: label,
-      type: 'timeseries',
-      datasource: { type: 'prometheus', uid: 'lifebase-metrics' },
-      gridPos: { h: 8, w: 12, x: (i % 2) * 12, y: Math.floor(i / 2) * 8 },
-      targets: [{ refId: 'A', expr }],
-    })),
+    panels: Object.entries(queries).map(([label, expr], i) => {
+      const highlight = highlights[label]
+      const stats = title === 'Storage and backups' ? Object.keys(highlights).length : 0
+      const chartRow = Math.floor((i - stats) / 2)
+      const panel = {
+        id: i + 1,
+        title: label,
+        type: 'timeseries',
+        datasource: { type: 'prometheus', uid: 'lifebase-metrics' },
+        gridPos: { h: 8, w: 12, x: (i % 2) * 12, y: Math.ceil(stats / 3) * 5 + chartRow * 8 },
+        targets: [{ refId: 'A', expr }],
+      }
+      if (!highlight) return panel
+      const [options, legendFormat, unit] = highlight
+      return {
+        ...panel,
+        type: 'stat',
+        gridPos: { h: 5, w: 8, x: (i % 3) * 8, y: Math.floor(i / 3) * 5 },
+        targets: [{ refId: 'A', expr, instant: true, range: false, legendFormat }],
+        options: {
+          graphMode: 'none',
+          text: { titleSize: 16, valueSize: 26 },
+          textMode: legendFormat ? 'value_and_name' : 'value',
+          colorMode: 'value',
+        },
+        fieldConfig: {
+          defaults: {
+            unit,
+            noValue: 'Not recorded',
+            color: { mode: 'fixed', fixedColor: 'text' },
+            mappings: [{ type: 'value', options }],
+          },
+          overrides: [],
+        },
+      }
+    }),
   }
   await writeFile(`${dir}/${name}.json`, JSON.stringify(dashboard, null, 2) + '\n')
 }

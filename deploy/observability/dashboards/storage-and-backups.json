@@ -13,129 +13,347 @@
   "panels": [
     {
       "id": 1,
-      "title": "Time since publication · hours",
-      "type": "timeseries",
+      "title": "Last publication",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 5,
+        "w": 8,
         "x": 0,
         "y": 0
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "(time()- (lifebase_backup_last_success_seconds > 0))/3600"
+          "expr": "lifebase_backup_last_success_seconds * 1000",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{destination}}"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not recorded",
+                  "color": "text"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 2,
-      "title": "Time since successful drill · days",
-      "type": "timeseries",
+      "title": "Last successful restore drill",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
+        "h": 5,
+        "w": 8,
+        "x": 8,
         "y": 0
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "(time()- (lifebase_backup_last_verified_seconds > 0))/86400"
+          "expr": "lifebase_backup_last_verified_seconds * 1000",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{destination}}"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not recorded",
+                  "color": "text"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 3,
-      "title": "Backup overdue",
-      "type": "timeseries",
+      "title": "Backup schedule",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 0
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "lifebase_backup_overdue"
+          "expr": "lifebase_backup_overdue + lifebase_backup_scheduled",
+          "instant": true,
+          "range": false
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Manual only",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "On schedule",
+                  "color": "green"
+                },
+                "2": {
+                  "text": "Overdue",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 4,
-      "title": "Last backup failed",
-      "type": "timeseries",
+      "title": "Last backup run",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 8
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 5
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "lifebase_backup_failed"
+          "expr": "lifebase_backup_failed",
+          "instant": true,
+          "range": false
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No failure reported",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Failed",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 5,
-      "title": "Last drill failed by destination",
-      "type": "timeseries",
+      "title": "Restore drill status",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 16
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 5
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "lifebase_backup_verification_failed"
+          "expr": "2 * lifebase_backup_verification_failed + (lifebase_backup_last_verified_seconds > bool 0)",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{destination}}"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Not recorded",
+                  "color": "text"
+                },
+                "1": {
+                  "text": "Verified",
+                  "color": "green"
+                },
+                "2": {
+                  "text": "Failed",
+                  "color": "red"
+                },
+                "3": {
+                  "text": "Failed",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 6,
-      "title": "Hours since last database switch by outcome",
-      "type": "timeseries",
+      "title": "Last database switch",
+      "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "lifebase-metrics"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 5
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "(time() - (lifebase_recovery_last_switch_seconds > 0))/3600"
+          "expr": "(lifebase_recovery_last_switch_seconds > 0) * 1000",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{event}}"
         }
-      ]
+      ],
+      "options": {
+        "graphMode": "none",
+        "text": {
+          "titleSize": 16,
+          "valueSize": 26
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "noValue": "Not recorded",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {}
+            }
+          ]
+        },
+        "overrides": []
+      }
     },
     {
       "id": 7,
@@ -149,7 +367,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 10
       },
       "targets": [
         {
@@ -170,7 +388,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 10
       },
       "targets": [
         {
@@ -191,7 +409,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 18
       },
       "targets": [
         {
@@ -212,7 +430,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 18
       },
       "targets": [
         {
@@ -233,7 +451,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 26
       },
       "targets": [
         {
@@ -254,7 +472,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 26
       },
       "targets": [
         {
@@ -275,7 +493,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 34
       },
       "targets": [
         {
@@ -296,7 +514,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 34
       },
       "targets": [
         {

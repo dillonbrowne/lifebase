@@ -43,6 +43,10 @@ For gRPC use `http://alloy:4317` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. An exis
 
 ## Verify a backup end to end
 
+![Grafana showing a verified local restore, a failed S3 drill and a rollback](images/recovery.webp)
+
+In this rehearsal the last backup completed, then an intentionally damaged S3 object failed verification. The last successful drill timestamp stays visible. After correcting the object, run **Verify restore** again to clear the failure.
+
 Create a snapshot, then verify it under Settings → Backups. Check **Lifebase · Storage and backups** after two export intervals. In Grafana Explore try:
 
 | Source | Query |

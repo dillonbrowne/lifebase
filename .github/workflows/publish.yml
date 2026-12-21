@@ -82,6 +82,8 @@ jobs:
         run: |
           node tools/distribution.mjs
           cp quality/openapi.json images/*.spdx.json LICENSE NOTICE docs/UPGRADES.md docs/OBSERVABILITY.md dist/release/
+          cp docs/images/recovery.webp dist/release/
+          sed -i 's|images/recovery.webp|recovery.webp|' dist/release/OBSERVABILITY.md
           tar -czf dist/release/observability.tar.gz -C deploy observability
           cd dist/release
           echo "$IMAGE@$RELEASE_DIGEST" > image.txt

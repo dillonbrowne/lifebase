@@ -128,18 +128,7 @@ try {
       OTEL_EXPORTER_OTLP_TIMEOUT: '3000',
       LIFEBASE_INSTANCE_ID: `replica-${name}`,
     })
-    let text = ''
-    for (let n = 0; n < 60; n++) {
-      const raw = await readFile(`${dir}/capture.json`, 'utf8').catch(() => '')
-      assert(!raw.includes('PRIVATE_CANARY'))
-      text = raw
-        .split('\n')
-        .filter((line) => line.includes(name))
-        .join('\n')
-      if (['resourceLogs', 'resourceMetrics', 'resourceSpans'].every((key) => text.includes(key))) break
-      await delay(250)
-    }
-    for (const key of [
+    const expected = [
       'resourceLogs',
       'resourceMetrics',
       'resourceSpans',
@@ -154,13 +143,32 @@ try {
       '1234567890abcdef1234567890abcdef',
       'failure',
       'scheduled',
-    ])
-      assert(text.includes(key), `Missing ${key} over ${protocol}`)
-    const logs = text
-      .split('\n')
-      .filter((line) => line.includes('resourceLogs'))
-      .join('')
-    assert(logs.includes('1234567890abcdef1234567890abcdef'))
+    ]
+    // Alloy batches signals independently. The collector can also be in the
+    // middle of writing a line when the first three signal names are visible.
+    let missing = expected
+    for (let n = 0; n < 60; n++) {
+      const raw = await readFile(`${dir}/capture.json`, 'utf8').catch((err) => {
+        if (err.code === 'ENOENT') return ''
+        throw err
+      })
+      assert(!raw.includes('PRIVATE_CANARY'))
+      const lines = raw
+        .split('\n')
+        .slice(0, -1)
+        .filter((line) => line.includes(name))
+      const text = lines.join('\n')
+      missing = expected.filter((key) => !text.includes(key))
+      if (
+        !lines.some(
+          (line) => line.includes('resourceLogs') && line.includes('1234567890abcdef1234567890abcdef'),
+        )
+      )
+        missing.push('correlated log')
+      if (!missing.length) break
+      await delay(250)
+    }
+    assert.deepEqual(missing, [], `Missing ${missing.join(', ')} over ${protocol}`)
     console.log(
       `${protocol}: Alloy → Collector traces, metrics, correlated logs, backup outcomes, flush and canary passed`,
     )

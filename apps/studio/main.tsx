@@ -19,12 +19,15 @@ import {
   Layers,
   PanelRight,
   SquarePen,
+  Inbox,
+  Search,
 } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { Sidebar, setCollapsed, useDesktop } from './Sidebar'
 import { Brand } from './Brand'
+import { OfflineReader } from './Offline'
 import { repository } from './issues'
 import { startMeasurements } from './telemetry'
 import { ApiError } from '../../packages/sdk'
@@ -54,6 +57,11 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/source-serif-4'
 import './style.css'
 const Page = lazy(() => import('./Page'))
+const code = /^#\/pair\/([\w-]{43})$/.exec(location.hash)?.[1]
+if (code) {
+  sessionStorage.setItem('devicePair', code)
+  window.history.replaceState(null, '', '/')
+}
 const titles: Record<string, string> = {
   home: 'Home',
   trash: 'Trash',
@@ -82,6 +90,12 @@ function Session() {
       <main className="login stack">
         <p>{error.message}</p>
         <Button onClick={() => location.assign('/')}>Reload workspace</Button>
+      </main>
+    )
+  if (!data && !navigator.onLine)
+    return (
+      <main className="content">
+        <OfflineReader />
       </main>
     )
   if (!data)
@@ -203,8 +217,13 @@ function Studio() {
   }, [s, w.prefs.shortcuts, canWrite, desktop])
   useEffect(() => {
     close()
+    if (sessionStorage.getItem('devicePair')) show('settings', 'Device sync')
     document.querySelector('main')?.scrollTo(0, 0)
-  }, [path])
+    if (screen === 'capture' || screen === 'search') {
+      history.replace('/home')
+      window.requestAnimationFrame(() => show(screen, screen === 'capture' ? 'notes' : ''))
+    }
+  }, [path, screen])
   const current = r && !r.favorite ? 'object/' + r.kind : path.slice(1) || 'home'
   const objects = sortedObjects(w).filter((x) => x.enabled)
   return (
@@ -396,6 +415,36 @@ function Studio() {
               </div>
             )}
           </div>
+          {!desktop && (
+            <nav aria-label="Mobile navigation" className="mobileNav">
+              <Button
+                variant="ghost"
+                aria-current={screen === 'home' ? 'page' : undefined}
+                onClick={() => go('home')}
+              >
+                <House />
+                Home
+              </Button>
+              <Button variant="ghost" onClick={() => show('search')}>
+                <Search />
+                Search
+              </Button>
+              {canWrite && (
+                <Button onClick={() => show('capture', 'notes')}>
+                  <SquarePen />
+                  Capture
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                aria-current={screen === 'inbox' ? 'page' : undefined}
+                onClick={() => go('inbox')}
+              >
+                <Inbox />
+                Inbox
+              </Button>
+            </nav>
+          )}
         </div>
         <Overlays />
       </div>
@@ -422,6 +471,8 @@ function Recovery() {
 const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root, errorComponent: Recovery })
 const router = createRouter({ routeTree: rootRoute, history, defaultNotFoundComponent: Root })
 const root = document.getElementById('root')
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  void navigator.serviceWorker.register('/sw.js').catch(() => {})
 if (root)
   createRoot(root).render(
     <QueryClientProvider client={client}>

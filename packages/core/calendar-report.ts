@@ -217,7 +217,10 @@ function relativeTrigger(slot: Instance, end: boolean, trigger: Duration) {
   // A day before a meeting is the same local time on the previous date,
   // whereas 24 hours before it is always exactly 86400 seconds earlier.
   const part = slot.item.component
-  const prop = (end && part.getFirstProperty('dtend')) || part.getFirstProperty('dtstart')
+  const prop =
+    (end && part.getFirstProperty(part.name === 'vtodo' ? 'due' : 'dtend')) ||
+    part.getFirstProperty('dtstart') ||
+    part.getFirstProperty('due')
   const tzid = prop?.getParameter('tzid')
   const source = prop?.getFirstValue()
   if (typeof tzid !== 'string' || !(source instanceof ICAL.Time)) return anchor + seconds
@@ -258,6 +261,28 @@ function alarmMatches(alarm: Component, range: CalendarWindow, slot?: Instance) 
 }
 
 function matchesPart(part: Component, filter: ComponentFilter, slot?: Instance): boolean {
+  if (part.name === 'vtodo') {
+    const at = (key: string) => {
+      const prop = part.getFirstProperty(key)
+      const value = prop?.getFirstValue()
+      return value instanceof ICAL.Time ? unix(value, prop) : undefined
+    }
+    const start = at('dtstart'),
+      due = at('due'),
+      completed = at('completed'),
+      created = at('created')
+    const from = start ?? due ?? created ?? completed
+    const to = due ?? start ?? completed ?? Infinity
+    if (filter.range && from !== undefined && !overlaps(filter.range, { from, to })) return false
+    if (from !== undefined)
+      slot = {
+        from,
+        to: Number.isFinite(to) ? to : from,
+        original: from,
+        item: new ICAL.Event(part),
+        initial: true,
+      }
+  }
   if (filter.range && part.name === 'valarm' && !alarmMatches(part, filter.range, slot)) return false
   if (!filter.properties.every((p) => matchesProperty(part, p, slot))) return false
   return filter.children.every((child) => {

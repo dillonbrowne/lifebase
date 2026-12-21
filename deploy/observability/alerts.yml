@@ -1,6 +1,15 @@
 groups:
   - name: lifebase
     rules:
+      - alert: LifebaseDeviceSyncFailures
+        expr: sum by (protocol) (increase(lifebase_device_operations_total{outcome="failure"}[5m])) >= 5
+        for: 2m
+        annotations:
+          summary: Device requests are failing. Check server and database health.
+      - alert: LifebaseDeviceAuthFailures
+        expr: sum by (protocol) (increase(lifebase_sync_auth_failures_total[5m])) >= 30
+        annotations:
+          summary: Repeated device login failures. Check for stale credentials.
       - alert: LifebaseMissing
         expr: absent_over_time(lifebase_memory_bytes[5m])
         for: 1m

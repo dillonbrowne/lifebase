@@ -10,3 +10,4 @@ docs
 *.dump
 .lifebase
 openapi.json
+apps/mac-bridge

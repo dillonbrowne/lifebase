@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Lifebase Studio",
+  "short_name": "Lifebase",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f9faf6",
+  "theme_color": "#17684e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Quick capture", "url": "/#/capture" },
+    { "name": "Inbox", "url": "/#/inbox" },
+    { "name": "Search", "url": "/#/search" }
+  ]
+}

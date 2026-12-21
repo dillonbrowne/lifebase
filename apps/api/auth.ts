@@ -121,6 +121,7 @@ app.use('/api/*', async (c, next) => {
     const session = await observe('auth.session', () => account(c.req.raw.headers))
     if (session) {
       authenticated = true
+      c.set('verifiedAt', session.session.createdAt.getTime())
       user = await member(session.principal)
       c.set('actor', session.user.name + ' · ' + session.principal)
       c.set('scope', 'owner')
@@ -143,6 +144,7 @@ app.use('/api/*', async (c, next) => {
           challenge()
           return fail(c, 401, 'Session expired')
         }
+        c.set('verifiedAt', new Date(session.expires).getTime() - 14 * 86400000)
       }
       c.set('actor', 'Studio')
       c.set('scope', 'owner')

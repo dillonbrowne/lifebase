@@ -47,6 +47,8 @@ import { ModuleLibrary } from './ModuleLibrary'
 import { Backups } from './Backups'
 import { Help, SystemHealth } from './Feedback'
 import { Sync } from './Sync'
+import { OfflineSettings } from './Offline'
+import { shortcutRecipes } from './shortcuts'
 import {
   api,
   client,
@@ -452,6 +454,9 @@ function Rules() {
   )
 }
 function Access() {
+  const recipes = shortcutRecipes(useWorkspace().objects)
+  const [shortcut, pick] = useState('')
+  const recipe = recipes.find((x) => x.label === shortcut) ?? recipes[0]
   const [grant, change] = useState(emptyGrant())
   const [editing, edit] = useState('')
   const [token, set] = useState('')
@@ -463,6 +468,47 @@ function Access() {
   return (
     <div className="stack">
       <h3>Developer access</h3>
+      {recipe && !editing && (
+        <Disclosure>
+          <DisclosureTitle>Apple Shortcuts & Siri</DisclosureTitle>
+          <div className="stack">
+            <Select aria-label="Shortcut" value={recipe.label} onValueChange={pick}>
+              {recipes.map((x) => (
+                <Option key={x.label}>{x.label}</Option>
+              ))}
+            </Select>
+            <p>
+              {recipe.instructions} Add Get Contents of URL, choose POST and set Authorization to Bearer
+              followed by a space and your separate API key.
+            </p>
+            <Input
+              aria-label="Shortcut URL"
+              readOnly
+              value={`${location.origin}/api/v1/${recipe.path}`}
+            />
+            <Textarea
+              aria-label="Request fields"
+              readOnly
+              rows={7}
+              value={JSON.stringify(recipe.payload, null, 2)}
+            />
+            <small>
+              Replace example values with Shortcut variables. Use JSON except for files. Name the
+              shortcut to run it with Siri.
+            </small>
+            <Button
+              variant="outline"
+              onClick={() => {
+                change(recipe.grant)
+                set('')
+                toast.success('Review the REST permissions below and name your new key.')
+              }}
+            >
+              Use these permissions
+            </Button>
+          </div>
+        </Disclosure>
+      )}
       <div className="row wrap">
         <Button asChild variant="outline">
           <TextLink href="/api/docs" target="_blank" rel="noreferrer">
@@ -683,6 +729,7 @@ const tabs = {
   'Agents & review': [Zap, Workflows],
   'Connected apps': [Plug, Connected],
   'Device sync': [Smartphone, Sync],
+  Offline: [HardDrive, OfflineSettings],
   Modules: [Boxes, Modules],
   Automations: [Zap, Rules],
   'AI & search': [BrainCircuit, Intelligence],
@@ -721,7 +768,9 @@ export default function Settings() {
                     'Import & export',
                   ].includes(key)
   const [selected, set] = useState<keyof typeof tabs>(
-    arg === 'Members' || arg === 'Help & feedback' || arg === 'System health' ? arg : 'General',
+    arg === 'Members' || arg === 'Help & feedback' || arg === 'System health' || arg === 'Device sync'
+      ? arg
+      : 'General',
   )
   const tab = available(selected) ? selected : 'General'
   const Panel = tabs[tab][1]
@@ -745,6 +794,12 @@ export default function Settings() {
         })}
       </nav>
       <section aria-label={tab} tabIndex={0} key={tab}>
+        {tab === 'Security' && (
+          <Button variant="outline" onClick={() => set('Device sync')}>
+            <Smartphone />
+            App passwords
+          </Button>
+        )}
         <Panel />
       </section>
     </div>

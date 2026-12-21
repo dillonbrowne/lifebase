@@ -111,6 +111,9 @@ try {
   assert.equal((await sql`select count(*)::int n from records where id=${note.id}`)[0].n, 1)
   const recovery = randomUUID()
   await sql`insert into account_recovery values(${recovery},'fixture',now()+interval '1 day')`
+  await sql`insert into sync_devices(tenant,principal,label) select tenant,principal,'fixture' from members where principal='local' limit 1`
+  await sql`insert into push_targets(tenant,principal,endpoint,keys,include_native)
+    select tenant,principal,'https://web.push.apple.com/fixture','{}',false from members where principal='local' limit 1`
   await sql`insert into sync_connections(tenant,principal,label,protocol,kind,write,digest,restrictions)
     select tenant,principal,'fixture','carddav','people',false,${recovery},'{}' from members where principal='local' limit 1`
   assert.equal(
@@ -180,6 +183,8 @@ try {
     assert.deepEqual({ ...proof }, { title: note.title, sessions: 0, active: 0, queue: 0, checksum })
     assert.equal((await restoredSql`select count(*)::int n from account_recovery`)[0].n, 0)
     assert.equal((await restoredSql`select count(*)::int n from sync_connections`)[0].n, 0)
+    assert.equal((await restoredSql`select count(*)::int n from sync_devices`)[0].n, 0)
+    assert.equal((await restoredSql`select count(*)::int n from push_targets`)[0].n, 0)
   } finally {
     await restoredSql.end()
   }

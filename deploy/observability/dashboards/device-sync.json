@@ -1,0 +1,141 @@
+{
+  "title": "Lifebase · Device sync",
+  "uid": "lifebase-device-sync",
+  "schemaVersion": 41,
+  "tags": [
+    "lifebase"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Operations / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (protocol,operation)(rate(lifebase_device_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Traffic direction",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (direction,protocol)(rate(lifebase_device_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Results / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (protocol,outcome)(rate(lifebase_device_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Device p95 · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(lifebase_device_duration_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Conflicts in 1 h",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(protocol)(increase(lifebase_device_operations_total{outcome=\"conflict\"}[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Failed logins in 5 min",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(protocol)(increase(lifebase_sync_auth_failures_total[5m]))"
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { isolated } from './isolated.mjs'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { object, property } from '../packages/module-sdk/index.ts'
 
 await isolated(async ({ origin, sql }) => {
   const login = await fetch(origin + '/api/login', {
@@ -49,6 +50,167 @@ await isolated(async ({ origin, sql }) => {
     return { text, etag: response.headers.get('etag'), type: response.headers.get('content-type') }
   }
   const folder = '/dav/calendars/meetings/'
+  const todo = await api('sync', {
+    label: 'Shopping',
+    protocol: 'reminders',
+    device: cal.device,
+    kind: 'tasks',
+    folder: 'Shopping',
+    write: true,
+  })
+  const list = `/dav/calendars/${todo.id}/`
+  const file = list + 'bread.ics'
+  const manage = (data) => api('sync/devices', data)
+  assert.match((await dav(todo, 'PROPFIND', list, 207)).text, /VTODO/)
+  await dav(todo, 'GET', folder, 404)
+  await dav(cal, 'GET', list, 404)
+  const task = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:bread
+SUMMARY:Bread
+DESCRIPTION:Bake a loaf
+DUE;TZID=America/New_York:20260308T101500
+PRIORITY:1
+RRULE:FREQ=WEEKLY
+STATUS:NEEDS-ACTION
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Bake bread
+TRIGGER:-PT10M
+END:VALARM
+END:VTODO
+END:VCALENDAR`.replaceAll('\n', '\r\n')
+  const add = await dav(todo, 'PUT', file, 201, task, { 'if-none-match': '*' })
+  const get = await dav(todo, 'GET', file, 200)
+  assert.match(get.text, /DUE;TZID=America\/New_York:20260308T101500/)
+  assert.match(get.text, /TRIGGER:-PT10M/)
+  assert.equal(add.etag, get.etag)
+  const filter = (day) =>
+    `<c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:"><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO"><c:time-range start="202603${day}T140000Z" end="202603${day}T150000Z"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`
+  assert.match((await dav(todo, 'REPORT', list, 207, filter('08'))).text, /bread\.ics/)
+  assert.doesNotMatch((await dav(todo, 'REPORT', list, 207, filter('09'))).text, /bread\.ics/)
+  assert.equal((await dav(todo, 'PUT', file, 204, get.text)).etag, get.etag)
+  const done = get.text.replace('NEEDS-ACTION', 'COMPLETED')
+  await dav(todo, 'PUT', file, 204, done, { 'if-match': get.etag })
+  await dav(todo, 'PUT', file, 412, done, { 'if-match': get.etag })
+  await dav(todo, 'DELETE', file, 403)
+  const loaf = (await api('workspace')).records.filter((r) => r.title === 'Bread')
+  assert.equal(loaf.length, 2)
+  assert(
+    loaf.every(
+      (r) => r.folderPath === 'Shopping' && r.data.priority === 'High' && r.data.due_time === '10:15',
+    ),
+  )
+  assert.equal(loaf.find((r) => r.data.status === 'To do').data.due, '2026-03-15')
+  const checklist = await api(
+    'objects',
+    object('Packing', 'Item', 'Box', '#33866e', [
+      property('Packed', 'checkbox'),
+      property('Deadline', 'date'),
+    ]),
+  )
+  const customList = await api('sync', {
+    protocol: 'reminders',
+    label: 'Packing',
+    kind: checklist.slug,
+    write: true,
+    trash: true,
+    mapping: { status: 'packed', due: 'deadline' },
+  })
+  const customPath = `/dav/calendars/${customList.id}/packing.ics`
+  const packing = task
+    .replace('UID:bread', 'UID:pack')
+    .replace('RRULE:FREQ=WEEKLY\r\n', '')
+    .replace('SUMMARY:Bread', 'SUMMARY:Passport')
+  await dav(customList, 'PUT', customPath, 201, packing)
+  const passport = (await api('workspace')).records.find((r) => r.kind === checklist.slug)
+  assert.deepEqual(passport.data, { packed: false, deadline: '2026-03-08' })
+  await dav(customList, 'DELETE', customPath, 204)
+  await dav(customList, 'GET', customPath, 404)
+  await api(`records/${passport.id}/restore`, {})
+  const restored = (await dav(customList, 'GET', customPath, 200)).text
+  assert.match(restored, /UID:pack/)
+  assert.match(restored, /DUE;TZID=America\/New_York:20260308T101500/)
+  assert.match(restored, /TRIGGER:-PT10M/)
+  await sql`update object_types set field_ids=jsonb_set(field_ids,'{packed}',to_jsonb(gen_random_uuid())) where slug=${checklist.slug}`
+  await dav(customList, 'GET', customPath, 409)
+  console.log(
+    'Custom checkbox list preserved client time and UID through trash and restore; replacement field rejected',
+  )
+  const note = await api('records', { kind: 'notes', title: 'Review', body: 'Do not publish this text' })
+  await api('collaboration/' + note.id, { action: 'remind', at: '2027-03-08T12:00:00Z' })
+  const personal = await api('sync', {
+    label: 'Record alerts',
+    kind: 'notes',
+    protocol: 'personal',
+    write: true,
+  })
+  const alerts = `/dav/calendars/${personal.id}/`
+  const message = (await dav(personal, 'GET', alerts, 200)).text
+  assert.match(message, /Review/)
+  assert.doesNotMatch(message, /Do not publish/)
+  const alarmId = message.match(/UID:([a-f0-9-]+)/)[1]
+  const { deliverReminders } = await import('../packages/jobs/push.ts')
+  const pushes = []
+  const sendPush = async (target) => {
+    pushes.push(target.endpoint)
+  }
+  await sql`insert into push_targets(tenant,principal,endpoint,keys,include_native,created)
+    select tenant,recipient,'https://web.push.apple.com/test','{}',false,now()-interval '2 minutes' from notices where id=${alarmId}`
+  await sql`update notices set created=now()-interval '1 minute' where id=${alarmId}`
+  await deliverReminders(sendPush)
+  assert.equal(pushes.length, 0)
+  await sql`update push_targets set include_native=true`
+  await deliverReminders(async () => {
+    throw Error('Temporary delivery failure')
+  })
+  assert.equal((await sql`select count(*)::int n from push_sent`)[0].n, 0)
+  await deliverReminders(sendPush)
+  await deliverReminders(sendPush)
+  assert.equal(pushes.length, 1)
+  await dav(
+    personal,
+    'PUT',
+    alerts + alarmId + '.ics',
+    204,
+    message.replace('NEEDS-ACTION', 'COMPLETED'),
+  )
+  assert.doesNotMatch((await dav(personal, 'GET', alerts, 200)).text, /Review/)
+  assert.deepEqual(await api('records/' + note.id), note)
+  await manage({ action: 'rename', id: cal.device, label: 'iPhone' })
+  assert((await api('sync/devices')).devices.some((d) => d.label === 'iPhone'))
+  const beforePause = await manage({ action: 'pair', id: cal.id })
+  await manage({ action: 'pauseDevice', id: cal.device, suspended: true })
+  await dav(cal, 'PROPFIND', '/dav/', 401)
+  await dav(todo, 'GET', file, 401)
+  await manage({ action: 'pauseDevice', id: cal.device, suspended: false })
+  await assert.rejects(manage({ action: 'redeem', code: beforePause.pairing }), /404/)
+  const { issued: rotated } = await manage({ action: 'rotate', id: todo.id })
+  await dav(todo, 'GET', file, 401)
+  await dav(rotated, 'GET', file, 200)
+  await manage({ action: 'readOnly', id: todo.id })
+  await dav(rotated, 'PUT', file, 403, done)
+  const { pairing } = await manage({ action: 'pair', id: rotated.id })
+  const { issued: paired } = await manage({ action: 'redeem', code: pairing })
+  await assert.rejects(manage({ action: 'redeem', code: pairing }), /404/)
+  await dav(rotated, 'GET', file, 401)
+  await dav(paired, 'GET', file, 200)
+  for (const authorization of [
+    'Bearer ' + paired.password,
+    'Basic ' + Buffer.from(paired.id + ':' + paired.password).toString('base64'),
+  ]) {
+    assert.equal((await fetch(origin + '/api/v1/workspace', { headers: { authorization } })).status, 401)
+  }
+  console.log('Single-use pairing, protocol separation and push duplicate suppression passed')
+  await manage({ action: 'policy', enabled: false })
+  await dav(cal, 'PROPFIND', '/dav/', 401)
+  await manage({ action: 'policy', enabled: true })
+  await manage({ action: 'revokeDevice', id: personal.device })
+  await dav(personal, 'GET', alerts, 401)
+  console.log(
+    'VTODO lists, time zones, recurrence, private record reminders and grouped device lifecycle passed',
+  )
   const books = '/dav/addressbooks/people/'
   const event = folder + 'meeting.ics'
   const contact = books + 'friend.vcf'

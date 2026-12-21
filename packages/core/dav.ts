@@ -11,6 +11,7 @@ import { attachmentBytes, store } from '../storage'
 import { requireAction } from '../permissions/policy'
 import { requireLevel } from '../permissions'
 import { Problem, save } from './service'
+import { personalResources, putTask, writeTask, type SyncDefinition } from './tasks-dav'
 import {
   calendarData,
   calendarMatches,
@@ -175,7 +176,8 @@ function readEvent(c: Component) {
     },
   }
 }
-export async function resources(d: Definition, sharing = false) {
+export async function resources(d: SyncDefinition, sharing = false) {
+  if (d.todo?.personal) return personalResources(d)
   const rows = await db.execute<{
     entry: Entry
     href: string | null
@@ -185,12 +187,13 @@ export async function resources(d: Definition, sharing = false) {
     select r.value as entry,s.href,s.uid,s.original from records r left join sync_resources s on s.record=r.id and s.kind=r.kind
     where r.kind=${d.slug} and r.value->>'trashed'='false' ${sharing ? sql`and lb_level(r.id)>=4` : sql``} order by r.id`)
   return rows.flatMap(({ entry, href, uid, original }): Resource[] => {
+    if (d.todo?.folder != null && (entry.folderPath ?? '') !== d.todo.folder) return []
     if (isCalendar(d) && (!entry.data[key(d, 'date')] || (sharing && entry.data[key(d, 'private')])))
       return []
     return [
       {
         entry,
-        href: href ?? entry.id + (isCalendar(d) ? '.ics' : '.vcf'),
+        href: href ?? entry.id + (isCalendar(d) || d.todo ? '.ics' : '.vcf'),
         uid: uid ?? entry.id,
         original: original ?? '',
       },
@@ -198,12 +201,13 @@ export async function resources(d: Definition, sharing = false) {
   })
 }
 export async function putResource(
-  d: Definition,
+  d: SyncDefinition,
   text: string,
   href: string,
   prior?: Resource,
   importing = false,
 ) {
+  if (d.todo) return putTask(d, text, href, prior)
   const cal = isCalendar(d)
   const doc = parse(text, cal)
   const c = cal ? (event(doc) ?? doc) : doc
@@ -410,9 +414,9 @@ async function writeCard(d: Definition, r: Resource, includePhoto = true) {
   }
   return c
 }
-export async function renderResource(d: Definition, r: Resource, report?: CalendarReport) {
-  if (!isCalendar(d)) return (await writeCard(d, r)).toString() + '\r\n'
-  const doc = writeEvent(d, r)
+export async function renderResource(d: SyncDefinition, r: Resource, report?: CalendarReport) {
+  if (!isCalendar(d) && !d.todo) return (await writeCard(d, r)).toString() + '\r\n'
+  const doc = d.todo ? writeTask(d, r) : writeEvent(d, r)
   return (report ? calendarData(doc, report) : doc).toString() + '\r\n'
 }
 // Match individual properties of the same representation served by GET.
@@ -434,8 +438,8 @@ export async function matchesCard(
   }
   return all ? filters.every(test) : filters.some(test)
 }
-export function matchesCalendar(d: Definition, r: Resource, filter: ComponentFilter) {
-  return calendarMatches(writeEvent(d, r), filter)
+export function matchesCalendar(d: SyncDefinition, r: Resource, filter: ComponentFilter) {
+  return calendarMatches(d.todo ? writeTask(d, r) : writeEvent(d, r), filter)
 }
 export function freeBusy(d: Definition, items: Resource[], range: CalendarWindow) {
   function* calendars() {
@@ -445,9 +449,9 @@ export function freeBusy(d: Definition, items: Resource[], range: CalendarWindow
   doc.addSubcomponent(freeBusyComponent(calendars(), range))
   return doc.toString() + '\r\n'
 }
-export async function exportData(d: Definition, sharing = false) {
+export async function exportData(d: SyncDefinition, sharing = false) {
   const items = await resources(d, sharing)
-  if (!isCalendar(d)) {
+  if (!isCalendar(d) && !d.todo) {
     const out = []
     for (const r of items) out.push(await renderResource(d, r))
     return out.join('')
@@ -456,7 +460,7 @@ export async function exportData(d: Definition, sharing = false) {
     zones = new Set<string>()
   property(all, 'x-wr-calname', d.label)
   for (const r of items) {
-    const doc = writeEvent(d, r)
+    const doc = d.todo ? writeTask(d, r) : writeEvent(d, r)
     if (
       sharing &&
       doc

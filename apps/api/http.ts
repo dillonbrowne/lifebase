@@ -14,7 +14,9 @@ import { action, workspaceAction } from '../../packages/contracts/permissions'
 import { anyPermission, globalPermission } from '../../packages/permissions/policy'
 import { log, observeRequest } from '../../packages/observability'
 
-type Env = { Variables: { actor: string; scope: string; requestId: string; operation?: string } }
+type Env = {
+  Variables: { actor: string; scope: string; requestId: string; operation?: string; verifiedAt?: number }
+}
 const codes: Record<number, string> = {
   400: 'VALIDATION_ERROR',
   401: 'UNAUTHORIZED',
@@ -149,6 +151,7 @@ export const count = z.object({ count: z.number().int() })
 const access = ['public', 'read', 'write', 'schema', 'owner'] as const
 type Access = (typeof access)[number]
 const delegated = [
+  'ask',
   'saveView',
   'deleteView',
   'exportArchive',

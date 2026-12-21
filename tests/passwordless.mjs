@@ -80,6 +80,25 @@ await isolated(
         409,
       )
       console.log('Passkey-only owner enrollment, fresh WebAuthn sign-in and accessibility passed')
+      const appPassword = async () => {
+        const reply = await page.request.post('/api/v1/sync', {
+          headers: { origin },
+          data: { kind: 'tasks', label: 'iPhone', protocol: 'reminders' },
+        })
+        assert.equal(reply.status(), 200)
+        return reply.json()
+      }
+      const check = async (device, status) => {
+        const response = await fetch(origin + '/dav/', {
+          method: 'PROPFIND',
+          headers: {
+            authorization: 'Basic ' + Buffer.from(device.id + ':' + device.password).toString('base64'),
+          },
+        })
+        assert.equal(response.status, status)
+      }
+      const passkeyDevice = await appPassword()
+      await check(passkeyDevice, 207)
       await button('Settings').first().click()
       await button('Security').click()
       await button('Generate recovery codes').click()
@@ -106,6 +125,8 @@ await isolated(
       await button('Confirm sign-in').click()
       await home()
       await post({ action: 'confirm', token: link.hash.slice(9) }, 403)
+      const emailDevice = await appPassword()
+      await check(emailDevice, 207)
       const previous = await context.cookies()
       await context.clearCookies()
       await page.goto('/sign-in')
@@ -114,6 +135,9 @@ await isolated(
       await button('Use an account recovery code').click()
       await home()
       await post({ action: 'recover', code: codes[0] }, 403)
+      await check(emailDevice, 401)
+      await check(passkeyDevice, 401)
+      console.log('Passwordless passkey and email DAV setup, recovery suspension passed')
       await context.clearCookies()
       await context.addCookies(previous)
       assert.equal((await page.request.get('/api/v1/workspace')).status(), 401)

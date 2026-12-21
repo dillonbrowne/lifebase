@@ -8,6 +8,7 @@ import { startJobs } from '../../packages/jobs'
 import { recordSwitch } from '../../packages/jobs/backup-health'
 import { disposeModel } from '@lifebase/ai'
 import app from './app'
+import { startNotes } from './imap'
 import { closeIdentity } from './identity'
 import { commitDatabase, selection } from '../../packages/db/selection'
 import { once } from 'node:events'
@@ -37,6 +38,7 @@ const server = createServer(
 )
 server.listen(port, process.env['LIFEBASE_PASSWORD'] ? '0.0.0.0' : '127.0.0.1')
 await once(server, 'listening')
+const stopNotes = await startNotes()
 if (trial) {
   const rollback = trial === selection().previous
   await commitDatabase(trial)
@@ -51,6 +53,7 @@ ready = true
 process.send?.('ready')
 log('info', 'worker.ready')
 async function shutdown() {
+  stopNotes()
   // A browser may preconnect without sending an HTTP request. Bound the drain
   // so an unused socket cannot keep the next worker from starting.
   const limit = setTimeout(() => server.closeAllConnections(), 5000)

@@ -13,6 +13,7 @@ import { collectBlobs } from '../storage'
 import { log, meter, observe, traceHeaders } from '../observability'
 import { exporters } from '../observability/bootstrap'
 import { collectHealth } from './monitor'
+import { deliverReminders, vapid } from './push'
 
 let scheduler: PgBoss | undefined
 const retries = meter.createCounter('lifebase.jobs.retries')
@@ -46,6 +47,7 @@ export async function startJobs() {
     await eachTenant(runDaily, false)
   })
   await recurring('agent-schedules', '*/5 * * * *', scheduledAgents)
+  if (vapid) await recurring('reminder-push', '* * * * *', () => deliverReminders())
   await recurring('collect-blobs', '17 3 * * *', async () => {
     await collectBlobs()
   })

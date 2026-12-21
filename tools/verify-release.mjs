@@ -77,6 +77,7 @@ try {
   }
   for (const suite of [
     'integration',
+    'cache',
     'passwordless',
     'modules',
     'dav',

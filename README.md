@@ -73,6 +73,18 @@ docker compose up -d --wait
 
 Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new** database, retain history and vectors, and materialize external files in the local attachment volume. They clear sessions, pending deliveries, invitations, share links, device and OAuth grants, and passwordless recovery codes. API keys are suspended and scheduled agents disabled. Reissue links, codes and connections after checking the restored instance. Native backup commands require matching `pg_dump` and `pg_restore`, a database role with `CREATEDB` for restore drills and recovery, and an optional `LIFEBASE_BACKUPS_DIR`. The image includes PostgreSQL 17 tools.
 
+### Optional Valkey cache
+
+Lifebase runs without a cache by default. If you repeat semantic searches or use a metered embedding provider, Valkey can reuse the query vector for five minutes. Provider model lists are cached for one minute. PostgreSQL still evaluates every search against current records and permissions. Text-only searches don't use Valkey.
+
+For a source installation, generate a separate password with `openssl rand -hex 32`, set `LIFEBASE_CACHE_PASSWORD` in `.env`, then run:
+
+```sh
+docker compose -f compose.yaml -f deploy/valkey.compose.yaml up -d --build
+```
+
+Keep both `-f` flags on subsequent deployments. The overlay exposes no host port and limits Valkey to 128 MiB of evictable data with persistence disabled. For an existing Valkey server instead, use the base Compose file and set `LIFEBASE_CACHE_URL` to `rediss://username:password@host:6379/0` (URL-encode credentials; use `redis://` only on a trusted private network). See [installation and removal](docs/UPGRADES.md#optional-valkey) and [cache monitoring](docs/OBSERVABILITY.md#check-the-cache).
+
 ### Monitoring and feedback
 
 The original instance owner can open **Settings → System health** for backup freshness, restore drill outcomes, indexing, jobs, database connections, API latency and telemetry configuration. This works without a collector. To send metrics, traces and logs to Grafana Alloy or another OpenTelemetry collector, follow the [monitoring guide](docs/OBSERVABILITY.md). External export and browser measurements are off by default.
@@ -278,7 +290,7 @@ PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
 
 `pnpm verify:release` creates disposable PostgreSQL 17, S3-compatible storage, sandbox and Studio fixtures. It includes permissions and revocation checks, local and encrypted S3 restore drills, cross-browser feedback, OTLP delivery through Alloy and image installation, upgrade and rollback checks. It requires Docker, Compose, Chrome, Firefox and WebKit. The image named by `PREVIOUS_IMAGE` is used with new volumes.
 
-Run one fixture with `node tools/ci-suite.mjs integration` (or `passwordless`, `modules`, `dav`, `productivity`, `feedback`, `permissions`, `a11y`, `browser`, `browsers`, `performance`) after `pnpm build`, with a loopback `TEST_DATABASE_URL` as above. Integration and productivity start their own sandbox.
+Run one fixture with `node tools/ci-suite.mjs integration` (or `passwordless`, `modules`, `dav`, `productivity`, `feedback`, `permissions`, `a11y`, `browser`, `browsers`, `cache`, `performance`) after `pnpm build`, with a loopback `TEST_DATABASE_URL` as above. Integration and productivity start their own sandbox. The cache and performance suites run a throwaway Valkey container with Docker Compose. The standalone `pnpm test:performance` uses PostgreSQL alone unless `TEST_CACHE_BENCHMARK=true`.
 
 Run `pnpm test:backups` separately against a fresh, seeded, loopback-only test server with no login configured. Give it dedicated empty configuration, local file and backup directories, matching PostgreSQL clients and a database ending in `_backup`. Set `LIFEBASE_TEST_URL` and `TEST_DATABASE_URL` to that instance, plus `TEST_S3_ENDPOINT`, `TEST_S3_BUCKET`, `TEST_S3_ACCESS` and `TEST_S3_SECRET` for a disposable S3-compatible bucket. This drill changes backup settings, uploads files, simulates corruption, switches databases and tests rollback. Discard the fixture and bucket afterward.
 

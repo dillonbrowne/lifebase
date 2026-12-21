@@ -14610,6 +14610,15 @@ export interface operations {
                             traces: "none" | "otlp" | "prometheus";
                         };
                         telemetryErrors: number;
+                        cache?: {
+                            /** @enum {string} */
+                            status: "disabled" | "connected" | "degraded";
+                            hits: number;
+                            misses: number;
+                            bypasses: number;
+                            bytes?: number;
+                            evicted?: number;
+                        };
                         grafana?: string;
                         backup: {
                             scheduled: boolean;

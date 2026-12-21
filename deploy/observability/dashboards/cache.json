@@ -1,0 +1,162 @@
+{
+  "title": "Lifebase · Cache",
+  "uid": "lifebase-cache",
+  "schemaVersion": 41,
+  "tags": [
+    "lifebase"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Connected · 1 yes, 0 degraded",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_cache_connected"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Read hit rate · %",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rate(lifebase_cache_operations_total{outcome=\"hit\"}[5m])) / sum(rate(lifebase_cache_operations_total{operation=\"read\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Operations / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (workload,outcome)(rate(lifebase_cache_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Fallbacks / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(workload)(rate(lifebase_cache_operations_total{operation=\"read\",outcome=~\"bypass|error|invalid\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Read and write p95 · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,operation)(rate(lifebase_cache_duration_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Server memory · bytes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_cache_memory_bytes"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Server evictions since startup",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_cache_evictions"
+        }
+      ]
+    }
+  ]
+}

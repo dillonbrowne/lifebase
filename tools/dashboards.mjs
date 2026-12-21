@@ -32,6 +32,18 @@ const panels = {
     'Server client connections': 'lifebase_db_connections',
     'Connection utilization · %': '100 * lifebase_db_connections / lifebase_db_connection_limit',
   },
+  Cache: {
+    'Connected · 1 yes, 0 degraded': 'lifebase_cache_connected',
+    'Read hit rate · %':
+      '100 * sum(rate(lifebase_cache_operations_total{outcome="hit"}[5m])) / sum(rate(lifebase_cache_operations_total{operation="read"}[5m]))',
+    'Operations / s': rate('cache', 'workload,outcome'),
+    'Fallbacks / s':
+      'sum by(workload)(rate(lifebase_cache_operations_total{operation="read",outcome=~"bypass|error|invalid"}[5m]))',
+    'Read and write p95 · seconds':
+      'histogram_quantile(0.95,sum by(le,operation)(rate(lifebase_cache_duration_seconds_bucket[5m])))',
+    'Server memory · bytes': 'lifebase_cache_memory_bytes',
+    'Server evictions since startup': 'lifebase_cache_evictions',
+  },
   'Background jobs': {
     'Pending jobs': 'lifebase_jobs_pending',
     Retries: 'lifebase_jobs_retries_total',

@@ -57,7 +57,8 @@ try {
       (await stat(env.LIFEBASE_SANDBOX)).isSocket(),
     )
     await run(suite)
-  } else if (['modules', 'dav', 'passwordless', 'performance'].includes(suite)) {
+  } else if (['modules', 'dav', 'passwordless', 'performance', 'cache'].includes(suite)) {
+    if (suite === 'performance') env.TEST_CACHE_BENCHMARK = 'true'
     await run(suite)
   } else {
     assert(['backups', 'browser', 'permissions', 'a11y', 'feedback', 'browsers'].includes(suite))

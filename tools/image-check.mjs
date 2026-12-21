@@ -18,7 +18,9 @@ const env = {
   LIFEBASE_SANDBOX: '/run/lifebase/code.sock',
   LIFEBASE_PORT: String(20000 + (process.pid % 20000)),
   LIFEBASE_IMAGE: previous || image,
+  LIFEBASE_CACHE_PASSWORD: randomBytes(32).toString('hex'),
 }
+let caching = false
 const origin = `http://127.0.0.1:${env.LIFEBASE_PORT}`
 const compose = (...args) =>
   execFileSync(
@@ -29,6 +31,7 @@ const compose = (...args) =>
       '/dev/null',
       '-f',
       'dist/release/compose.yaml',
+      ...(caching ? ['-f', 'dist/release/valkey.compose.yaml'] : []),
       '-p',
       project,
       '--profile',
@@ -146,6 +149,10 @@ try {
   )
   compose('stop', 'lifebase', 'sandbox')
   env.LIFEBASE_IMAGE = image
+  if (!previous) {
+    caching = true
+    compose('pull', '--quiet', 'valkey')
+  }
   await start()
   assert.equal((await api('release')).version, manifest.version)
   assert.equal(await checkDevice(), cursor)
@@ -163,6 +170,19 @@ try {
     await delay(1000)
   }
   assert(Number(sql('select count(*) from vector_cache')) > 0, 'Native embedding model did not index')
+  if (caching) {
+    const query = { q: 'release fixture', semantic: true }
+    await api('search', query)
+    await api('search', query)
+    const { cache } = await api('system-health')
+    assert.equal(cache.status, 'connected')
+    assert(cache.hits >= 1)
+    compose('stop', 'valkey')
+    assert((await fetch(origin + '/ready')).ok)
+    assert((await api('search', query)).some((x) => x.id === note.id))
+    assert.equal((await api('system-health')).cache.status, 'degraded')
+    console.log('Packaged Valkey overlay, warm search and outage passed')
+  } else assert.equal((await api('system-health')).cache.status, 'disabled')
   await api('records', { kind: 'notes', title: 'Only on candidate' })
   console.log('Candidate startup, persistence, permissions, integrity, sandbox, model and write passed')
   if (previous) {

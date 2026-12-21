@@ -3,6 +3,7 @@ import { aiStatus } from '../ai'
 import { eachTenant } from '../permissions'
 import { meter } from '../observability'
 import { backupHealth } from './backup-health'
+import { cache } from '../cache'
 
 const gauges = {
   pending: meter.createGauge('lifebase.indexing.pending'),
@@ -16,8 +17,9 @@ const gauges = {
 }
 export async function collectHealth() {
   const sql = rootDB.$client
-  const [backup, tenants, [row]] = await Promise.all([
+  const [backup, cacheHealth, tenants, [row]] = await Promise.all([
     backupHealth(),
+    cache.health(),
     eachTenant(aiStatus),
     sql`select (select count(*) from outbox) as webhooks,
       (select coalesce(sum(bytes),0) from attachments) as storage,
@@ -39,5 +41,5 @@ export async function collectHealth() {
     memory: process.memoryUsage.rss(),
   }
   for (const key of Object.keys(gauges) as (keyof typeof gauges)[]) gauges[key].record(values[key])
-  return { ...values, postgres: String(row?.['version']).split(' ')[0], backup }
+  return { ...values, postgres: String(row?.['version']).split(' ')[0], backup, cache: cacheHealth }
 }

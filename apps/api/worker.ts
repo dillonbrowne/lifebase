@@ -7,6 +7,7 @@ import { db, migrate } from '../../packages/db'
 import { startJobs } from '../../packages/jobs'
 import { recordSwitch } from '../../packages/jobs/backup-health'
 import { disposeModel } from '@lifebase/ai'
+import { cache } from '@lifebase/cache'
 import app from './app'
 import { startNotes } from './imap'
 import { closeIdentity } from './identity'
@@ -27,6 +28,7 @@ if (trial) {
   }
 }
 const port = Number(process.env['PORT'] ?? 4310)
+cache.start()
 const stop = await startJobs()
 let ready = false
 const server = createServer(
@@ -62,6 +64,7 @@ async function shutdown() {
   } finally {
     clearTimeout(limit)
   }
+  cache.close()
   await Promise.all([disposeModel(), closeIdentity(), db.$client.end({ timeout: 5 })])
 }
 function drain() {
@@ -73,7 +76,7 @@ function drain() {
       await shutdownTelemetry()
     })
     .then(() => {
-        if (process.connected) process.send?.('drained', () => process.disconnect?.())
+      if (process.connected) process.send?.('drained', () => process.disconnect?.())
     })
     .catch(() => process.exit(1))
 }

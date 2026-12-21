@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import app from '../apps/api/app.ts'
 import { shutdownTelemetry } from '../packages/observability/bootstrap.ts'
 import { observe, traceHeaders } from '../packages/observability/index.ts'
+import { cache } from '../packages/cache/index.ts'
+import { aiModels } from '../packages/contracts/ai.ts'
 const secret = `PRIVATE_CANARY_${crypto.randomUUID()}`
 const headers = {
   authorization: 'Bearer ' + secret,
@@ -11,6 +13,9 @@ const headers = {
   baggage: `private=${secret}`,
 }
 try {
+  cache.start(`invalid://${secret}`)
+  await cache.remember('catalog', { tenant: secret, id: secret }, [secret], aiModels, async () => [])
+  await cache.health()
   const response = await app.request(`http://localhost/health?query=${secret}`, { headers })
   assert.equal(response.status, 200)
   assert.notEqual(response.headers.get('x-request-id'), secret)
@@ -50,8 +55,10 @@ try {
     ).text()
     assert.match(text, /lifebase_backup_verify_operations/)
     assert.match(text, /lifebase_sync_auth_failures/)
+    assert.match(text, /lifebase_cache_operations/)
     assert(!text.includes(secret))
   }
 } finally {
+  cache.close()
   await shutdownTelemetry()
 }

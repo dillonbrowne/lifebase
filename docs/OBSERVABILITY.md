@@ -8,7 +8,7 @@ Lifebase writes structured JSON to stdout. No external telemetry is enabled by d
 
 **Upgrading Grafana 12 and Tempo 2:** pause incoming telemetry, flush pending traces (`POST /flush` on the internal Tempo HTTP port 3200), confirm blocks are written, stop the stack and snapshot its volumes and configuration. Upgrade the entire directory together. Grafana 13 migrates dashboard storage. The monolithic Tempo 3 configuration uses `overrides.defaults.compaction.block_retention` for the 72-hour limit. Verify existing dashboards and query an earlier trace before resuming traffic. To roll back, restore the pre-upgrade volumes and configuration together; do not run the older images against migrated data.
 
-From a checkout use `deploy/observability`; with release assets use the extracted `observability` directory. Set a private `GRAFANA_PASSWORD` in that directory's `.env`, then run `docker compose up -d` there. Sign in as `admin` at http://127.0.0.1:3000. The stack provisions Grafana, Alloy, Prometheus, Loki, Tempo, eight dashboards and Prometheus alert rules. Grafana and Alloy's OTLP ports bind to loopback. The receivers have no authentication; keep them on trusted networks.
+From a checkout use `deploy/observability`; with release assets use the extracted `observability` directory. Set a private `GRAFANA_PASSWORD` in that directory's `.env`, then run `docker compose up -d` there. Sign in as `admin` at http://127.0.0.1:3000. The stack provisions Grafana, Alloy, Prometheus, Loki, Tempo, nine dashboards and Prometheus alert rules. Grafana and Alloy's OTLP ports bind to loopback. The receivers have no authentication; keep them on trusted networks.
 
 For a native API process export `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`. For the Compose application, create `compose.override.yaml` alongside the application Compose file:
 
@@ -42,6 +42,12 @@ For gRPC use `http://alloy:4317` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. An exis
 - `LIFEBASE_LOG_LEVEL=info` is the default. `LIFEBASE_LOG_REQUESTS=true` adds routine request logs. Request IDs are generated server-side. W3C `traceparent` connects inbound calls and configured webhook deliveries. In-process indexing uses bounded, best-effort links to recent writes. No record IDs are exported as labels.
 - `LIFEBASE_BROWSER_TELEMETRY=true` separately enables bounded counts and timings via `/api/v1/studio-metrics` (Web Vitals, navigation, API, autosave, sync and failures). The schema accepts only event and value, at most 32 per batch. No exception text, URLs, record contents, prompts, query text, cookies or tokens are required. Keep operator-provided resource attributes free of secrets.
 - `OTEL_SDK_DISABLED=true` switches off all exports and Studio measurements. Restart after configuration changes. Logs on stdout and local System health remain available.
+
+## Check the cache
+
+**Settings → System health** shows Disabled, Connected or Degraded plus hits, misses and bypasses since worker startup. **Lifebase · Cache** shows the read hit rate, fallbacks, command p95, memory and evictions. Server memory and cumulative evictions cover the whole Valkey instance and require `INFO` access. The cache dashboard is empty when disabled.
+
+`lifebase_cache_operations_total` uses `workload` (`embedding` or `catalog`), `operation` and `outcome`. `invalid` means an unusable value was treated as a miss; `bypass` and read `error` use the original provider. Write errors leave the live result available. Check server reachability, password and TLS if degraded. `/ready` depends on PostgreSQL, independently of Valkey. [Enable or disable Valkey](UPGRADES.md#optional-valkey).
 
 ## Check device synchronization
 

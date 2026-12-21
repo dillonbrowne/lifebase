@@ -141,6 +141,7 @@ try {
       'resourceSpans',
       'lifebase.backup.publish.operations',
       'lifebase.backup.verify.operations',
+      'lifebase.sync.auth_failures',
       'GET /health',
       '1234567890abcdef1234567890abcdef',
       'failure',

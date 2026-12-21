@@ -1,0 +1,12 @@
+services:
+  lifebase:
+    environment:
+      LIFEBASE_IMAP_PORT: "993"
+      LIFEBASE_IMAP_HOST: 0.0.0.0
+      LIFEBASE_IMAP_CERT: /run/notes/cert.pem
+      LIFEBASE_IMAP_KEY: /run/notes/key.pem
+    ports:
+      - "993:993"
+    volumes:
+      - ${LIFEBASE_IMAP_CERT:?Set a PEM certificate chain}:/run/notes/cert.pem:ro
+      - ${LIFEBASE_IMAP_KEY:?Set a PEM key}:/run/notes/key.pem:ro

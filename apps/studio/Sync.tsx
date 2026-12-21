@@ -13,11 +13,63 @@ import {
   TextLink,
   confirmAction,
 } from '../../packages/ui'
-import { suggestedTasks, type SyncProtocol, type TaskFields } from '../../packages/contracts/sync'
+import {
+  isMail,
+  suggestedTasks,
+  type SyncProtocol,
+  type TaskFields,
+} from '../../packages/contracts/sync'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import { appleProfile, serviceNames } from './device-profile'
 import { api, run, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
+import { toast } from 'sonner'
+import { z } from 'zod'
+
+function PushPreferences({ publicKey }: { publicKey: string }) {
+  const [native, toggle] = useState(false)
+  if (!('serviceWorker' in navigator) || !('PushManager' in window))
+    return <p>Install Lifebase on your Home Screen to enable notifications.</p>
+  async function update(enable: boolean) {
+    const permission = enable ? await Notification.requestPermission() : 'granted'
+    if (permission !== 'granted') throw Error('Allow notifications in your browser settings first.')
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration) throw Error('Install the production app before enabling notifications.')
+    const manager = registration.pushManager
+    const prior = await manager.getSubscription()
+    if (enable) {
+      const sub =
+        prior ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }))
+      await api.pushPreferences({
+        action: 'subscribe',
+        endpoint: sub.endpoint,
+        keys: z.object({ auth: z.string(), p256dh: z.string() }).parse(sub.toJSON().keys),
+        includeNative: native,
+      })
+    } else if (prior) {
+      await api.pushPreferences({ action: 'unsubscribe', endpoint: prior.endpoint })
+      await prior.unsubscribe()
+    }
+    toast.success(enable ? 'Reminder notifications enabled' : 'Reminder notifications disabled')
+  }
+  return (
+    <Disclosure>
+      <DisclosureTitle>Reminder notifications</DisclosureTitle>
+      <div className="stack">
+        <label className="row">
+          <Checkbox checked={native} onChange={(e) => toggle(e.target.checked)} />
+          Also notify me about reminders synced to Apple
+        </label>
+        <div className="row wrap">
+          <Button onClick={() => run(update(true))}>Enable on this browser</Button>
+          <Button variant="outline" onClick={() => run(update(false))}>
+            Turn off
+          </Button>
+        </div>
+      </div>
+    </Disclosure>
+  )
+}
 
 type Command = Parameters<typeof api.manageSync>[0]
 type Connection = Awaited<ReturnType<typeof api.connections>>[number]
@@ -169,6 +221,12 @@ export function Sync() {
   const [label, setLabel] = useState('')
   const [issued, reveal] = useState<Awaited<ReturnType<typeof api.issueConnection>>>()
   const [busy, wait] = useState(false)
+  const [qr, setQr] = useState('')
+  const [pairing, setPairing] = useState(() => sessionStorage.getItem('devicePair'))
+  function clearPairing() {
+    sessionStorage.removeItem('devicePair')
+    setPairing(null)
+  }
   const options =
     service === 'dav'
       ? catalog.flatMap((d) => {
@@ -181,7 +239,19 @@ export function Sync() {
           return protocols.map((protocol) => ({ protocol, d, value: d.slug + ':' + protocol }))
         })
       : objects.flatMap((d) => {
-          const protocol: SyncProtocol = service === 'personal' ? 'personal' : 'reminders'
+          const protocol: SyncProtocol =
+            service === 'personal'
+              ? 'personal'
+              : service === 'notes' || service === 'capture'
+                ? service
+                : 'reminders'
+          if (
+            isMail(protocol) &&
+            (catalog.includes(d) ||
+              d.module?.id === 'finance' ||
+              (protocol === 'capture' && !can.deviceWrite(d.slug)))
+          )
+            return []
           if (
             protocol === 'reminders' &&
             (catalog.includes(d) || d.module?.id === 'finance' || !mappingOptions(d).length)
@@ -192,6 +262,8 @@ export function Sync() {
   const current = options.find((x) => x.value === selected) ?? options[0]
   const task = current?.protocol === 'reminders'
   const personal = current?.protocol === 'personal'
+  const mail = current && isMail(current.protocol)
+  const capture = current?.protocol === 'capture'
   const status = current && mappingOptions(current.d)[0]
   const fields =
     task && current && status
@@ -221,7 +293,13 @@ export function Sync() {
     wait(true)
     try {
       const result = await api.manageSync(command)
-      reveal(result.issued)
+      if (command.action === 'redeem') clearPairing()
+      setQr(
+        result.pairing
+          ? await (await import('qrcode')).toDataURL(`${location.origin}/#/pair/${result.pairing}`)
+          : '',
+      )
+      if (!result.pairing) reveal(result.issued)
       await refresh()
     } finally {
       wait(false)
@@ -236,7 +314,16 @@ export function Sync() {
         <small>
           {x.kind}
           {x.folder ? ' / ' + x.folder : ''} ·{' '}
-          {x.suspended ? 'Suspended' : x.write ? 'Read & write' : 'Read only'} ·{' '}
+          {x.suspended
+            ? 'Suspended'
+            : x.protocol === 'capture'
+              ? x.write
+                ? 'Capture only'
+                : 'Capture disabled'
+              : x.write
+                ? 'Read & write'
+                : 'Read only'}{' '}
+          ·{' '}
           {x.lastSuccess
             ? 'Last success ' + new Date(x.lastSuccess).toLocaleString()
             : 'No successful sync yet'}
@@ -267,7 +354,7 @@ export function Sync() {
           >
             Rotate
           </Button>
-          {x.write && (
+          {x.write && x.protocol !== 'capture' && (
             <Button
               disabled={busy}
               variant="outline"
@@ -313,9 +400,9 @@ export function Sync() {
           label,
           ...(device && !sharing ? { device } : {}),
           ...(fields ? { mapping: fields } : {}),
-          ...(folder && (task || personal) ? { folder } : {}),
+          ...(folder && (task || personal || mail) ? { folder } : {}),
           trash,
-          write: !!editable && write,
+          write: !!editable && (write || capture),
           ...(expires ? { expires: new Date(expires).toISOString() } : {}),
         }),
       )
@@ -341,7 +428,21 @@ export function Sync() {
       <p>
         Connect a device without sharing your account sign-in. Use a separate password for each service.
       </p>
-      {issued ? (
+      {pairing ? (
+        <div className="panel stack">
+          <strong>Pair with this workspace?</strong>
+          <small>
+            Continuing will replace the app password for this connection. Sign in to the same workspace
+            first.
+          </small>
+          <Button disabled={busy} onClick={() => run(change({ action: 'redeem', code: pairing }))}>
+            Finish pairing
+          </Button>
+          <Button variant="ghost" onClick={clearPairing}>
+            Cancel
+          </Button>
+        </div>
+      ) : issued ? (
         <div className="panel stack" role="status">
           <strong>{issued.label}</strong>
           <small>Save these details now. They’re shown only once.</small>
@@ -359,17 +460,24 @@ export function Sync() {
                 App password
                 <Input readOnly value={issued.password} onFocus={(e) => e.target.select()} />
               </label>
-              <small>
-                On iPhone, open Settings → Apps →{' '}
-                {issued.protocol === 'carddav'
-                  ? 'Contacts'
-                  : issued.protocol === 'caldav'
-                    ? 'Calendar'
-                    : 'Reminders'}{' '}
-                → Accounts → Add Account → Other. Choose{' '}
-                {issued.protocol === 'carddav' ? 'CardDAV' : 'CalDAV'} and enter these details.
-              </small>
-              {!issued.url.startsWith('https:') && (
+              {isMail(issued.protocol) ? (
+                <small>
+                  Use the incoming IMAP host and port above with SSL. Enable Notes only. Lifebase does
+                  not send mail.
+                </small>
+              ) : (
+                <small>
+                  On iPhone, open Settings → Apps →{' '}
+                  {issued.protocol === 'carddav'
+                    ? 'Contacts'
+                    : issued.protocol === 'caldav'
+                      ? 'Calendar'
+                      : 'Reminders'}{' '}
+                  → Accounts → Add Account → Other. Choose{' '}
+                  {issued.protocol === 'carddav' ? 'CardDAV' : 'CalDAV'} and enter these details.
+                </small>
+              )}
+              {!isMail(issued.protocol) && !issued.url.startsWith('https:') && (
                 <small>Use a trusted HTTPS server reachable from your phone before connecting.</small>
               )}
               <Button
@@ -378,11 +486,36 @@ export function Sync() {
               >
                 Copy app password
               </Button>
+              {location.protocol === 'https:' &&
+                (qr ? (
+                  <>
+                    <img width="210" alt="Single-use device pairing code" src={qr} />
+                    <small>
+                      Scan within two minutes and sign in to this workspace. Pairing replaces the
+                      password above.
+                    </small>
+                  </>
+                ) : (
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => run(change({ action: 'pair', id: issued.id }))}
+                  >
+                    Pair with QR code
+                  </Button>
+                ))}
             </>
           ) : (
             <TextLink href={issued.url.replace(/^https?:/, 'webcal:')}>Subscribe in Calendar</TextLink>
           )}
-          <Button onClick={() => reveal(undefined)}>Done</Button>
+          <Button
+            onClick={() => {
+              setQr('')
+              reveal(undefined)
+            }}
+          >
+            Done
+          </Button>
         </div>
       ) : groups.data?.enabled === false ? (
         <p>Device sync is disabled for this workspace.</p>
@@ -401,6 +534,8 @@ export function Sync() {
               <Option value="dav">Calendars & contacts</Option>
               <Option value="reminders">Reminders · Tasks</Option>
               <Option value="personal">Personal record reminders</Option>
+              {groups.data?.notes && <Option value="notes">Notes · IMAP preview</Option>}
+              {groups.data?.notes && <Option value="capture">Notes · capture only</Option>}
             </Select>
           </label>
           {current ? (
@@ -451,7 +586,14 @@ export function Sync() {
                   the reminder, leaving the record intact.
                 </small>
               )}
-              {(task || personal) && hierarchyEnabled(current.d) && (
+              {mail && (
+                <small>
+                  {capture
+                    ? 'Only new notes are accepted. Existing records stay hidden.'
+                    : 'Plain text sync. Rich documents are read only. Attachments are not supported.'}
+                </small>
+              )}
+              {(task || personal || mail) && hierarchyEnabled(current.d) && (
                 <label>
                   Only this folder (optional)
                   <Input
@@ -481,7 +623,8 @@ export function Sync() {
                   manage. Notes and attendee details are omitted.
                 </small>
               ) : (
-                editable && (
+                editable &&
+                !capture && (
                   <label className="row">
                     <Checkbox checked={write} onChange={(e) => edit(e.target.checked)} />
                     Allow edits from this device
@@ -508,11 +651,13 @@ export function Sync() {
       )}
       {error && <p role="alert">{error.message}</p>}
       {groups.error && <p role="alert">{groups.error.message}</p>}
+      {groups.data?.pushKey && <PushPreferences publicKey={groups.data.pushKey} />}
       {!!groups.data?.devices.length && <h3>Connected devices</h3>}
       {groups.data?.devices.map(({ id, label, suspended }) => {
         const rows = data?.filter((x) => x.device === id) ?? []
         const active = rows.filter(
-          (x) => !x.suspended && (!x.expires || Date.parse(x.expires) > Date.now()),
+          (x) =>
+            !isMail(x.protocol) && !x.suspended && (!x.expires || Date.parse(x.expires) > Date.now()),
         )
         return (
           <Disclosure className="panel" key={id}>

@@ -15,6 +15,8 @@ try {
   assert.equal(response.status, 200)
   assert.notEqual(response.headers.get('x-request-id'), secret)
   await app.request(`http://localhost/${secret}`, { headers })
+  const denied = await app.request(`http://localhost/dav/calendars/${secret}/`, { headers })
+  assert.equal(denied.status, 401)
   await observe(
     'backup',
     () =>
@@ -47,6 +49,7 @@ try {
       await fetch(`http://127.0.0.1:${process.env.OTEL_EXPORTER_PROMETHEUS_PORT}/metrics`)
     ).text()
     assert.match(text, /lifebase_backup_verify_operations/)
+    assert.match(text, /lifebase_sync_auth_failures/)
     assert(!text.includes(secret))
   }
 } finally {

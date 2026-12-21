@@ -5,6 +5,7 @@ import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { isolated } from './isolated.mjs'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { object, property } from '../packages/module-sdk/index.ts'
 
 await isolated(async ({ origin, sql }) => {
   const login = await fetch(origin + '/api/login', {
@@ -102,6 +103,41 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     ),
   )
   assert.equal(loaf.find((r) => r.data.status === 'To do').data.due, '2026-03-15')
+  const checklist = await api(
+    'objects',
+    object('Packing', 'Item', 'Box', '#33866e', [
+      property('Packed', 'checkbox'),
+      property('Deadline', 'date'),
+    ]),
+  )
+  const customList = await api('sync', {
+    protocol: 'reminders',
+    label: 'Packing',
+    kind: checklist.slug,
+    write: true,
+    trash: true,
+    mapping: { status: 'packed', due: 'deadline' },
+  })
+  const customPath = `/dav/calendars/${customList.id}/packing.ics`
+  const packing = task
+    .replace('UID:bread', 'UID:pack')
+    .replace('RRULE:FREQ=WEEKLY\r\n', '')
+    .replace('SUMMARY:Bread', 'SUMMARY:Passport')
+  await dav(customList, 'PUT', customPath, 201, packing)
+  const passport = (await api('workspace')).records.find((r) => r.kind === checklist.slug)
+  assert.deepEqual(passport.data, { packed: false, deadline: '2026-03-08' })
+  await dav(customList, 'DELETE', customPath, 204)
+  await dav(customList, 'GET', customPath, 404)
+  await api(`records/${passport.id}/restore`, {})
+  const restored = (await dav(customList, 'GET', customPath, 200)).text
+  assert.match(restored, /UID:pack/)
+  assert.match(restored, /DUE;TZID=America\/New_York:20260308T101500/)
+  assert.match(restored, /TRIGGER:-PT10M/)
+  await sql`update object_types set field_ids=jsonb_set(field_ids,'{packed}',to_jsonb(gen_random_uuid())) where slug=${checklist.slug}`
+  await dav(customList, 'GET', customPath, 409)
+  console.log(
+    'Custom checkbox list preserved client time and UID through trash and restore; replacement field rejected',
+  )
   const note = await api('records', { kind: 'notes', title: 'Review', body: 'Do not publish this text' })
   await api('collaboration/' + note.id, { action: 'remind', at: '2027-03-08T12:00:00Z' })
   const personal = await api('sync', {
@@ -115,6 +151,24 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
   assert.match(message, /Review/)
   assert.doesNotMatch(message, /Do not publish/)
   const alarmId = message.match(/UID:([a-f0-9-]+)/)[1]
+  const { deliverReminders } = await import('../packages/jobs/push.ts')
+  const pushes = []
+  const sendPush = async (target) => {
+    pushes.push(target.endpoint)
+  }
+  await sql`insert into push_targets(tenant,principal,endpoint,keys,include_native,created)
+    select tenant,recipient,'https://web.push.apple.com/test','{}',false,now()-interval '2 minutes' from notices where id=${alarmId}`
+  await sql`update notices set created=now()-interval '1 minute' where id=${alarmId}`
+  await deliverReminders(sendPush)
+  assert.equal(pushes.length, 0)
+  await sql`update push_targets set include_native=true`
+  await deliverReminders(async () => {
+    throw Error('Temporary delivery failure')
+  })
+  assert.equal((await sql`select count(*)::int n from push_sent`)[0].n, 0)
+  await deliverReminders(sendPush)
+  await deliverReminders(sendPush)
+  assert.equal(pushes.length, 1)
   await dav(
     personal,
     'PUT',
@@ -126,15 +180,29 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
   assert.deepEqual(await api('records/' + note.id), note)
   await manage({ action: 'rename', id: cal.device, label: 'iPhone' })
   assert((await api('sync/devices')).devices.some((d) => d.label === 'iPhone'))
+  const beforePause = await manage({ action: 'pair', id: cal.id })
   await manage({ action: 'pauseDevice', id: cal.device, suspended: true })
   await dav(cal, 'PROPFIND', '/dav/', 401)
   await dav(todo, 'GET', file, 401)
   await manage({ action: 'pauseDevice', id: cal.device, suspended: false })
+  await assert.rejects(manage({ action: 'redeem', code: beforePause.pairing }), /404/)
   const { issued: rotated } = await manage({ action: 'rotate', id: todo.id })
   await dav(todo, 'GET', file, 401)
   await dav(rotated, 'GET', file, 200)
   await manage({ action: 'readOnly', id: todo.id })
   await dav(rotated, 'PUT', file, 403, done)
+  const { pairing } = await manage({ action: 'pair', id: rotated.id })
+  const { issued: paired } = await manage({ action: 'redeem', code: pairing })
+  await assert.rejects(manage({ action: 'redeem', code: pairing }), /404/)
+  await dav(rotated, 'GET', file, 401)
+  await dav(paired, 'GET', file, 200)
+  for (const authorization of [
+    'Bearer ' + paired.password,
+    'Basic ' + Buffer.from(paired.id + ':' + paired.password).toString('base64'),
+  ]) {
+    assert.equal((await fetch(origin + '/api/v1/workspace', { headers: { authorization } })).status, 401)
+  }
+  console.log('Single-use pairing, protocol separation and push duplicate suppression passed')
   await manage({ action: 'policy', enabled: false })
   await dav(cal, 'PROPFIND', '/dav/', 401)
   await manage({ action: 'policy', enabled: true })

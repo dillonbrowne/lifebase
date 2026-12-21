@@ -24,7 +24,9 @@ import {
   devices,
   syncCommand,
   syncResult,
+  pushCommand,
   suggestedTasks,
+  isMail,
   type TaskFields,
   collectionExport,
   exchangeFile,
@@ -33,10 +35,32 @@ import {
 import { exportData } from '../../packages/core/dav'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import type { SyncDefinition } from '../../packages/core/tasks-dav'
+import { vapid } from '../../packages/jobs/push'
 
 const list = sql`id,label,protocol,kind,write,expires::text,used::text,device,suspended,last_success::text as "lastSuccess",failure,mapping,folder,trash`
 const path = base + '/sync'
+const notesEnabled = !!process.env['LIFEBASE_IMAP_PORT']
 const unavailable = () => new Problem('Connection unavailable', 401)
+const rejected = meter.createCounter('lifebase.sync.auth_failures')
+export function loginThrottle(protocol: 'dav' | 'imap') {
+  const failures = new Map<string, { start: number; count: number }>()
+  return {
+    blocked(peer: string) {
+      const attempts = failures.get(peer)
+      if (!attempts) return false
+      if (Date.now() - attempts.start < 60000) return attempts.count >= 60
+      failures.delete(peer)
+      return false
+    },
+    reject(peer: string) {
+      const bucket = failures.get(peer) ?? { start: Date.now(), count: 0 }
+      if (!bucket.count && failures.size >= 4096) failures.delete(failures.keys().next().value ?? '')
+      bucket.count++
+      failures.set(peer, bucket)
+      rejected.add(1, { protocol })
+    },
+  }
+}
 const enabled = async () => !(await db.execute(sql`select 1 from sync_policy where not enabled`)).length
 function fresh(at?: number) {
   if (!at || Date.now() - at > 600000 || principal().credential)
@@ -44,6 +68,12 @@ function fresh(at?: number) {
 }
 function issued(row: unknown, token: string) {
   const result = connectionInfo.parse(row)
+  if (isMail(result.protocol))
+    return {
+      ...result,
+      url: `imaps://${new URL(origin).hostname}:${process.env['LIFEBASE_IMAP_PORT']}`,
+      password: token,
+    }
   return result.protocol === 'subscription'
     ? { ...result, url: origin + '/calendar/' + token + '.ics' }
     : { ...result, url: origin + '/dav/', password: token }
@@ -58,12 +88,34 @@ app.openapi(
     c.json(
       devices.parse({
         enabled: await enabled(),
+        notes: notesEnabled,
+        pushKey: vapid?.publicKey ?? null,
         devices: await db.execute(sql`select id,label,suspended from sync_devices order by label,id`),
       }),
       200,
     ),
 )
 
+app.openapi(
+  route('pushPreferences', 'Sync', 'Set reminder delivery for this browser', 'owner', {
+    method: 'post',
+    path: path + '/push',
+    request: body(pushCommand),
+    responses: ok(success),
+  }),
+  async (c) => {
+    const input = c.req.valid('json')
+    if (input.action === 'unsubscribe')
+      await db.execute(sql`delete from push_targets where endpoint=${input.endpoint}`)
+    else {
+      fresh(c.var.verifiedAt)
+      if (!vapid || !(await enabled())) throw new Problem('Push is disabled', 403)
+      await db.execute(sql`insert into push_targets(endpoint,keys,include_native) values(${input.endpoint},${JSON.stringify(input.keys)}::jsonb,${input.includeNative})
+      on conflict(endpoint) do update set keys=excluded.keys,include_native=excluded.include_native`)
+    }
+    return c.json({ ok: true as const }, 200)
+  },
+)
 app.openapi(
   route('manageSync', 'Sync', 'Manage devices and rotate app passwords', 'owner', {
     method: 'post',
@@ -74,6 +126,22 @@ app.openapi(
   async (c) => {
     const input = c.req.valid('json')
     const success = { ok: true as const }
+    if (input.action === 'pair' || input.action === 'redeem') {
+      fresh(c.var.verifiedAt)
+      if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
+      const token = randomBytes(32).toString('base64url')
+      const [row] = await db.execute(
+        input.action === 'pair'
+          ? sql`update sync_connections set pairing=${digest(token)},pair_until=now()+interval '2 minutes' where id=${input.id} and device in (select id from sync_devices where not suspended) and not suspended and (expires is null or expires>now()) returning id`
+          : sql`update sync_connections set pairing=null,pair_until=null,digest=${digest(token)} where pairing=${digest(input.code)} and pair_until>clock_timestamp()
+          and not suspended and (expires is null or expires>clock_timestamp()) and device in (select id from sync_devices where not suspended) returning ${list}`,
+      )
+      if (!row) throw new Problem('Pairing unavailable or expired', 404)
+      if (input.action === 'pair') return c.json({ ...success, pairing: token }, 200)
+      const item = connectionInfo.parse(row)
+      await collection(item.kind, item.protocol, item.mapping, item.folder)
+      return c.json({ ...success, issued: issued(row, token) }, 200)
+    }
     if (input.action === 'policy') {
       if (!administrator() || principal().policy)
         throw new Problem('Workspace administrator required', 403)
@@ -100,12 +168,16 @@ app.openapi(
             : input.action === 'pauseDevice'
               ? sql`update sync_devices set suspended=${input.suspended} where id=${id} returning id`
               : input.action === 'pause'
-                ? sql`update sync_connections set suspended=${input.suspended} where id=${id} returning id`
+                ? sql`update sync_connections set suspended=${input.suspended},pairing=null where id=${id} returning id`
                 : input.action === 'readOnly'
                   ? sql`update sync_connections set write=false where id=${id} returning id`
-                  : sql`update sync_connections set digest=${digest(token)},used=null,last_success=null,failure=null where id=${id} and (expires is null or expires>now()) returning ${list}`,
+                  : sql`update sync_connections set pairing=null,digest=${digest(token)},used=null,last_success=null,failure=null where id=${id} and (expires is null or expires>now()) returning ${list}`,
       )
       if (!row) throw new Problem('Device or connection unavailable', 404)
+      if (input.action === 'pauseDevice' && input.suspended)
+        await db.execute(
+          sql`update sync_connections set pairing=null,pair_until=null where device=${id}`,
+        )
       if (input.action === 'rotate') {
         const item = connectionInfo.parse(row)
         await collection(item.kind, item.protocol, item.mapping, item.folder)
@@ -128,7 +200,8 @@ async function collection(
 ): Promise<SyncDefinition> {
   const d = (await definitions()).find((x) => x.slug === kind)
   const tasks = method === 'reminders'
-  const special = tasks || method === 'personal'
+  const mail = method && isMail(method)
+  const special = tasks || method === 'personal' || mail
   if (
     !d?.enabled ||
     (!special &&
@@ -145,6 +218,11 @@ async function collection(
     throw new Problem('Full collection read and export permissions required', 403)
   if (!special) return d
   if (folder != null && !hierarchyEnabled(d)) throw new Problem('Hierarchy is disabled', 409)
+  if (mail) {
+    if (!notesEnabled || protocol(d) || d.module?.id === 'finance')
+      throw new Problem('Notes gateway unavailable', 409)
+    return d
+  }
   if (method === 'personal')
     return { ...d, todo: { personal: true, origin, folder }, label: `${d.label} · Personal reminders` }
   if (d.module?.id === 'finance' || protocol(d)) throw new Problem('Choose a task-compatible object')
@@ -218,10 +296,14 @@ app.openapi(
     if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
     const input = c.req.valid('json')
     const d = await collection(kind, method, input.mapping, input.folder)
-    if ((input.mapping && method !== 'reminders') || (input.folder != null && !d.todo))
+    if (
+      (input.mapping && method !== 'reminders') ||
+      (input.folder != null && !d.todo && !isMail(method))
+    )
       throw new Problem('Invalid mapping')
     const mapping = d.todo?.fields ?? null
-    const trash = write && method !== 'personal' && (input.trash ?? method !== 'reminders')
+    const trash =
+      write && method !== 'personal' && (input.trash ?? (method !== 'reminders' && !isMail(method)))
     if (expires && Date.parse(expires) <= Date.now()) throw new Problem('Choose a future expiration')
     if (write && (!writer() || rule(kind)?.writeFields || !permits('records.update', kind)))
       throw new Problem('Full edit access required', 403)
@@ -233,7 +315,7 @@ app.openapi(
       ...(write && method !== 'personal'
         ? [
             'records.create',
-            'records.update',
+            ...(method === 'capture' ? [] : ['records.update']),
             ...(trash ? ['records.archive'] : []),
             ...(method === 'carddav' ? ['files.upload'] : []),
           ]
@@ -310,6 +392,7 @@ export async function connected<T>(
   user: string | undefined,
   operation: string,
   work: (d: SyncDefinition, connection: z.infer<typeof connectionInfo>) => Promise<T>,
+  channel: 'dav' | 'imap' = 'dav',
 ) {
   if (!/^[\w-]{43}$/.test(token)) throw unavailable()
   const hash = digest(token)
@@ -321,6 +404,7 @@ export async function connected<T>(
     where digest=${hash} and ${active}`)
   if (!row) throw unavailable()
   const device = connectionInfo.parse(row)
+  if (isMail(device.protocol) !== (channel === 'imap')) throw unavailable()
   if (device.protocol === 'subscription' ? user !== undefined : device.id !== user) throw unavailable()
   const current = await member(row.principal, row.tenant)
   const p = await authorize(
@@ -358,7 +442,9 @@ export async function connected<T>(
           device.write &&
           writer() &&
           !rule(d.slug)?.writeFields &&
-          (device.protocol === 'personal' || permits('records.update', d.slug)),
+          (device.protocol === 'capture'
+            ? permits('records.create', d.slug)
+            : device.protocol === 'personal' || permits('records.update', d.slug)),
       })
       status = result instanceof Response ? result.status : 200
       if (
@@ -415,6 +501,6 @@ export async function connected<T>(
     operations.add(1, tags)
     elapsed.record((performance.now() - start) / 1000, tags)
     await rootDB.execute(sql`insert into audit_events(tenant,actor,credential,operation,resource,decision,request)
-    values(${p.tenant},${p.id},${device.id},${device.protocol + '.' + operation},${device.kind},${decision},${crypto.randomUUID()})`)
+    values(${p.tenant},${p.id},${device.id},${device.protocol + '.' + verb},${device.kind},${decision},${crypto.randomUUID()})`)
   }
 }

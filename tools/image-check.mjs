@@ -116,6 +116,25 @@ try {
       package: { ...kit.manifest.package, bindings: suggestedBindings(kit, objects) },
     })
   }
+  const credential = await api('sync', {
+    kind: 'meetings',
+    protocol: 'caldav',
+    label: 'Upgrade fixture',
+  })
+  const checkDevice = async () => {
+    const res = await fetch(origin + '/dav/calendars/meetings/', {
+      method: 'PROPFIND',
+      headers: {
+        authorization:
+          'Basic ' + Buffer.from(`${credential.id}:${credential.password}`).toString('base64'),
+        connection: 'close',
+      },
+    })
+    assert.equal(res.status, 207)
+    return (await res.text()).match(/<d:sync-token>([^<]+)<\/d:sync-token>/)?.[1]
+  }
+  const cursor = await checkDevice()
+  assert(cursor)
   const before = fingerprint()
   await api('backups', { action: 'create' })
   const {
@@ -129,6 +148,9 @@ try {
   env.LIFEBASE_IMAGE = image
   await start()
   assert.equal((await api('release')).version, manifest.version)
+  assert.equal(await checkDevice(), cursor)
+  assert((await api('sync')).some((row) => row.id === credential.id && row.device))
+  console.log('Existing device password and sync cursor survived upgrade')
   assert.equal(fingerprint(), before)
   assert.equal(
     await (

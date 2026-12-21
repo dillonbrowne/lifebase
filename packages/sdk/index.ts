@@ -10,6 +10,7 @@ import {
   devices,
   syncCommand,
   syncResult,
+  pushCommand,
 } from '../contracts/sync'
 import { codexQuery, codexResult, moduleRun, type CodexQuery } from '../contracts/productivity'
 import { oidcTeam, serviceStatus } from '../contracts/permissions'
@@ -137,6 +138,14 @@ export class Lifebase {
   }
   manageSync(command: z.input<typeof syncCommand>) {
     return this.request('/sync/devices', syncResult, 'POST', syncCommand.parse(command))
+  }
+  pushPreferences(command: z.input<typeof pushCommand>) {
+    return this.request(
+      '/sync/push',
+      z.object({ ok: z.literal(true) }),
+      'POST',
+      pushCommand.parse(command),
+    )
   }
   issueConnection(data: z.input<typeof connectionInput>) {
     return this.request('/sync', issuedConnection, 'POST', connectionInput.parse(data))

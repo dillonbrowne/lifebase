@@ -151,6 +151,7 @@ export const count = z.object({ count: z.number().int() })
 const access = ['public', 'read', 'write', 'schema', 'owner'] as const
 type Access = (typeof access)[number]
 const delegated = [
+  'ask',
   'saveView',
   'deleteView',
   'exportArchive',

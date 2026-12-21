@@ -1,7 +1,16 @@
 import { z } from 'zod'
 import { id, key, name, folderPath, type Definition } from './index'
 
-export const syncProtocol = z.enum(['caldav', 'carddav', 'subscription', 'reminders', 'personal'])
+export const syncProtocol = z.enum([
+  'caldav',
+  'carddav',
+  'subscription',
+  'reminders',
+  'personal',
+  'notes',
+  'capture',
+])
+export const isMail = (protocol: SyncProtocol) => protocol === 'notes' || protocol === 'capture'
 export const taskFields = z
   .strictObject({
     status: key,
@@ -50,6 +59,7 @@ export const connectionInput = z
     expires: z.iso.datetime().optional(),
   })
   .refine((x) => x.protocol !== 'subscription' || !x.write, 'Subscriptions are read-only')
+  .refine((x) => x.protocol !== 'capture' || (x.write && !x.trash), 'Capture only creates notes')
 export const connectionInfo = z.object({
   id,
   label: name,
@@ -69,6 +79,8 @@ export const connectionInfo = z.object({
 export const issuedConnection = connectionInfo.extend({ url: z.url(), password: z.string().optional() })
 export const devices = z.object({
   enabled: z.boolean(),
+  notes: z.boolean(),
+  pushKey: z.string().nullable(),
   devices: z.array(z.object({ id, label: name, suspended: z.boolean() })),
 })
 export const syncCommand = z.discriminatedUnion('action', [
@@ -79,8 +91,42 @@ export const syncCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('pause'), id, suspended: z.boolean() }),
   z.strictObject({ action: z.literal('readOnly'), id }),
   z.strictObject({ action: z.literal('rotate'), id }),
+  z.strictObject({ action: z.literal('pair'), id }),
+  z.strictObject({ action: z.literal('redeem'), code: z.string().regex(/^[\w-]{43}$/) }),
 ])
-export const syncResult = z.object({ ok: z.literal(true), issued: issuedConnection.optional() })
+export const syncResult = z.object({
+  ok: z.literal(true),
+  issued: issuedConnection.optional(),
+  pairing: z.string().optional(),
+})
+const pushEndpoint = z
+  .url()
+  .max(2048)
+  .refine((s) => {
+    const u = new URL(s)
+    return (
+      u.protocol === 'https:' &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      !u.hash &&
+      ['web.push.apple.com', 'fcm.googleapis.com', 'updates.push.services.mozilla.com'].includes(
+        u.hostname,
+      )
+    )
+  }, 'Unsupported push service')
+export const pushCommand = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('subscribe'),
+    endpoint: pushEndpoint,
+    keys: z.strictObject({
+      auth: z.string().regex(/^[\w-]{22}$/),
+      p256dh: z.string().regex(/^[\w-]{87}$/),
+    }),
+    includeNative: z.boolean().default(false),
+  }),
+  z.strictObject({ action: z.literal('unsubscribe'), endpoint: pushEndpoint }),
+])
 export type SyncProtocol = z.infer<typeof syncProtocol>
 export const collectionExport = z.object({ kind: key })
 export const exchangeFile = z.object({ format: z.enum(['ics', 'vcf']), text: z.string() })

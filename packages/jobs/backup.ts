@@ -307,6 +307,8 @@ async function restore(path: string, destination?: string) {
         await restored`delete from sync_connections`
       if ((await restored`select to_regclass('sync_devices') as devices`)[0]?.['devices'])
         await restored`delete from sync_devices`
+      if ((await restored`select to_regclass('push_targets') as targets`)[0]?.['targets'])
+        await restored`delete from push_targets`
       if ((await restored`select to_regclass('account_recovery') as codes`)[0]?.['codes'])
         await restored`delete from account_recovery`
       await restored`delete from outbox`

@@ -18,6 +18,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'syncConnections',
     'syncDevices',
     'manageSync',
+    'pushPreferences',
     'issueConnection',
     'revokeConnection',
     'logout',

@@ -81,6 +81,8 @@ The original instance owner can open **Settings → System health** for backup f
 
 ### Personal modules and device sync
 
+See [Apple devices, offline access and Mac Bridge](docs/apple-sync.md) for passwordless setup, task and personal reminder lists, one-time pairing, the optional IMAP preview, Shortcuts, Home Screen installation and push delivery.
+
 Install modules under **Settings → Modules**. Administrators can attach Contacts to People, Calendar to Meetings and Trips to an existing travel collection. Map compatible properties in the preview. Updates are additive and version checked. **Customize object** controls the ordered set of enabled layouts and the default separately for each object. Hiding a layout preserves saved views for later. Definitions predating layout selection keep all eight layouts.
 
 **Customize object → Enable hierarchy** controls folders and nesting independently for each collection. Books, Recipes, People (Contacts), Notes, Tasks and Projects are among those enabled by default. Select **Hierarchy** to browse, expand branches or save a filtered tree as a view. **New folder** takes a path such as `Dinner/Weeknight` and a first record. Folders exist while they contain visible records. To return a record to the root, choose **Move → Top level** and **No parent**. Turning hierarchy off preserves paths, parent links and saved views.

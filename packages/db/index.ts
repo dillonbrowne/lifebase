@@ -397,6 +397,31 @@ const migrations = [
       select from members m where m.tenant=lb_tenant() and m.principal=lb_user() and m.role in ('owner','admin')));
     create index device_connections on sync_connections(tenant,principal,device);`,
   sql`alter table sync_connections add column mapping jsonb,add column folder text,add column trash boolean not null default true;`,
+  sql`create table sync_messages(
+    connection uuid not null references sync_connections on delete cascade,
+    uid int generated always as identity primary key,record uuid not null references records on delete cascade,
+    version int not null,external uuid not null,source text,unique(connection,record,version),unique(connection,source));
+    alter table sync_messages enable row level security;
+    create policy own_mailbox on sync_messages using(connection::text=current_setting('lb.credential',true)
+      and exists(select from records where id=record and tenant=lb_tenant()));`,
+  sql`alter table sync_connections add column pairing text unique,add column pair_until timestamptz;
+    create table push_targets(id uuid primary key default gen_random_uuid(),tenant uuid not null default lb_tenant(),
+      principal text not null default lb_user(),endpoint text unique not null,keys jsonb not null,include_native boolean not null,
+      created timestamptz not null default now(),foreign key(tenant,principal) references members on delete cascade);
+    alter table push_targets enable row level security;
+    create policy own_targets on push_targets using(tenant=lb_tenant() and principal=lb_user() and current_setting('lb.credential',true)='');
+    create table push_sent(target uuid references push_targets on delete cascade,notice uuid references notices on update cascade on delete cascade,
+      due timestamptz not null,primary key(target,notice,due));
+    alter table push_sent enable row level security;
+    create policy own_deliveries on push_sent using(exists(select from push_targets t where t.id=target));`,
+  sql`create table sync_mailboxes(
+    connection uuid primary key references sync_connections on delete cascade,
+    next_uid int not null default 1 check(next_uid>0));
+    insert into sync_mailboxes(connection,next_uid)
+      select id,coalesce((select last_value+1 from sync_messages_uid_seq),1) from sync_connections where protocol in ('notes','capture');
+    alter table sync_messages alter column uid drop identity,drop constraint sync_messages_pkey,add primary key(connection,uid);
+    alter table sync_mailboxes enable row level security;
+    create policy own_counter on sync_mailboxes using(connection::text=current_setting('lb.credential',true));`,
 ]
 export async function migrate() {
   await db.transaction(async (tx) => {

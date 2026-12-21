@@ -211,7 +211,10 @@ function passwordless() {
             if (!used || !(await localLogin(used.account))) throw denied()
             user = await adapter.findUserById(used.account)
             if (user) {
-              await rootDB.execute(sql`update sync_connections set suspended=true
+              await rootDB.execute(
+                sql`delete from push_targets where principal in (select id from principals where account_id=${user.id})`,
+              )
+              await rootDB.execute(sql`update sync_connections set suspended=true,pairing=null
                 where principal in (select id from principals where account_id=${user.id})`)
               await adapter.deleteUserSessions(user.id)
             }

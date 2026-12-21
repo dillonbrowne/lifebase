@@ -1461,6 +1461,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set reminder delivery for this browser
+         * @description Minimum access: owner.
+         */
+        post: operations["pushPreferences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync": {
         parameters: {
             query?: never;
@@ -14826,6 +14846,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         enabled: boolean;
+                        notes: boolean;
+                        pushKey: string | null;
                         devices: {
                             /** Format: uuid */
                             id: string;
@@ -14964,6 +14986,15 @@ export interface operations {
                     action: "rotate";
                     /** Format: uuid */
                     id: string;
+                } | {
+                    /** @enum {string} */
+                    action: "pair";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @enum {string} */
+                    action: "redeem";
+                    code: string;
                 };
             };
         };
@@ -14983,7 +15014,7 @@ export interface operations {
                             label: string;
                             kind: string;
                             /** @enum {string} */
-                            protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                            protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
                             write: boolean;
                             expires: string | null;
                             used: string | null;
@@ -15010,6 +15041,131 @@ export interface operations {
                             url: string;
                             password?: string;
                         };
+                        pairing?: string;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    pushPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "subscribe";
+                    /** Format: uri */
+                    endpoint: string;
+                    keys: {
+                        auth: string;
+                        p256dh: string;
+                    };
+                    /** @default false */
+                    includeNative?: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "unsubscribe";
+                    /** Format: uri */
+                    endpoint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -15117,7 +15273,7 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
                         write: boolean;
                         expires: string | null;
                         used: string | null;
@@ -15239,7 +15395,7 @@ export interface operations {
                     label: string;
                     kind: string;
                     /** @enum {string} */
-                    protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                    protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
                     /** Format: uuid */
                     device?: string;
                     mapping?: {
@@ -15276,7 +15432,7 @@ export interface operations {
                         label: string;
                         kind: string;
                         /** @enum {string} */
-                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal";
+                        protocol: "caldav" | "carddav" | "subscription" | "reminders" | "personal" | "notes" | "capture";
                         write: boolean;
                         expires: string | null;
                         used: string | null;

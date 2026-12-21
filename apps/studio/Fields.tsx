@@ -17,7 +17,7 @@ import {
   Item,
   IconButton,
 } from '../../packages/ui'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Rows } from './Groups'
 import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
@@ -318,6 +318,112 @@ export function starting(d: Definition): Data {
   if (d.slug === 'journal') data['date'] = day()
   return data
 }
+function CaptureMedia({
+  attach,
+  onBusy,
+}: {
+  attach: (link: string) => void
+  onBusy: (busy: boolean) => void
+}) {
+  const recorder = useRef<MediaRecorder | null>(null)
+  const mounted = useRef(false)
+  const [recording, record] = useState(false)
+  const [saving, save] = useState(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      onBusy(false)
+      const r = recorder.current
+      if (r) {
+        r.onstop = null
+        r.stream.getTracks().forEach((t) => t.stop())
+      }
+      recorder.current = null
+    }
+  }, [onBusy])
+  async function upload(file: File) {
+    save(true)
+    onBusy(true)
+    try {
+      const url = await api.upload(file)
+      if (!mounted.current) return
+      attach(file.type.startsWith('image/') ? `![Photo](${url})` : `[Voice memo](${url})`)
+      toast.success('Attached')
+    } finally {
+      if (mounted.current) {
+        save(false)
+        onBusy(false)
+      }
+    }
+  }
+  async function voice() {
+    if (recording) {
+      if (recorder.current?.state === 'recording') recorder.current.stop()
+      return
+    }
+    save(true)
+    onBusy(true)
+    let stream: MediaStream | undefined
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!mounted.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      const r = new MediaRecorder(stream)
+      recorder.current = r
+      const chunks: Blob[] = []
+      r.ondataavailable = (e) => chunks.push(e.data)
+      r.onstop = () => {
+        r.stream.getTracks().forEach((t) => t.stop())
+        record(false)
+        recorder.current = null
+        run(
+          upload(
+            new File(chunks, r.mimeType.includes('mp4') ? 'memo.m4a' : 'memo.webm', {
+              type: r.mimeType.split(';')[0] ?? 'audio/webm',
+            }),
+          ),
+        )
+      }
+      r.start()
+      save(false)
+      record(true)
+      setTimeout(() => {
+        if (r.state === 'recording') r.stop()
+      }, 180000)
+    } catch (error) {
+      stream?.getTracks().forEach((t) => t.stop())
+      if (mounted.current) {
+        save(false)
+        onBusy(false)
+      }
+      throw error
+    }
+  }
+  return (
+    <div className="row wrap">
+      <label>
+        Camera
+        <FilePicker
+          disabled={saving || recording}
+          accept="image/*"
+          capture="environment"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) run(upload(file))
+          }}
+        />
+      </label>
+      {'MediaRecorder' in window && navigator.mediaDevices && (
+        <Button disabled={saving} variant="outline" type="button" onClick={() => run(voice())}>
+          {recording ? 'Stop and attach' : 'Record voice memo'}
+        </Button>
+      )}
+    </div>
+  )
+}
 export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const can = useCapabilities()
   const w = useWorkspace()
@@ -340,11 +446,13 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   })
   const [body, write] = useState(d?.template ?? '')
   const [details, expand] = useState(false)
+  const [media, setMedia] = useState(false)
   const [busy, load] = useState(false)
   if (!d) return null
   const selected = d
   const location = !capture && hierarchyEnabled(d) && can.field(d.slug, '$parent')
   function submit(local = false) {
+    if (media || busy) return
     load(true)
     const input = {
       kind: selected.slug,
@@ -370,6 +478,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
     >
       <Select
         aria-label="Object type"
+        disabled={media}
         value={d.slug}
         onValueChange={(choice) => {
           const next = w.objects.find((x) => x.slug === choice)
@@ -419,12 +528,22 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         disabled={!can.field(d.slug, '$body')}
         onChange={(e) => write(e.target.value)}
       />
+      {capture &&
+        can.field(d.slug, '$body') &&
+        can.allow(d.slug, 'files.upload') &&
+        can.allow(d.slug, 'files.read') && (
+          <CaptureMedia
+            key={d.slug}
+            onBusy={setMedia}
+            attach={(link) => write((text) => [text, link].filter(Boolean).join('\n'))}
+          />
+        )}
       <div className="row wrap end">
         {capture && can.captureLocally(d) && (
           <Button
             type="button"
             variant="outline"
-            disabled={busy || !title.trim()}
+            disabled={busy || media || !title.trim()}
             onClick={() => submit(true)}
           >
             Save on device
@@ -433,7 +552,9 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         <Button type="button" variant="ghost" onClick={close}>
           Cancel
         </Button>
-        <Button disabled={busy || !title.trim() || (location && !folderPath.safeParse(path).success)}>
+        <Button
+          disabled={busy || media || !title.trim() || (location && !folderPath.safeParse(path).success)}
+        >
           {capture ? 'Save to inbox' : `Create ${d.singular.toLowerCase()}`}
         </Button>
       </div>

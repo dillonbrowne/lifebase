@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { appleProfile } from '../apps/studio/device-profile'
+import { reconcile } from '../apps/studio/offline-vault'
 import { connectionInput, suggestedTasks } from '../packages/contracts/sync'
 import ICAL from 'ical.js'
 import {
@@ -25,6 +26,25 @@ import { ancestors, descendants, folderPaths, outline } from '../packages/contra
 import { money, timezone } from '../packages/contracts/structured'
 import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
 
+it('rebases offline title changes without replacing newer text or rich documents', () => {
+  const row = record.parse({
+    id: crypto.randomUUID(),
+    title: 'Original',
+    body: 'Text',
+    kind: 'notes',
+    version: 1,
+    created: 'today',
+    updated: 'today',
+  })
+  const local = { ...row, editable: true, draft: { title: 'Offline', body: 'Text' } }
+  expect(reconcile(local, { ...row, body: 'Online', version: 2 })).toEqual({
+    version: 2,
+    title: 'Offline',
+  })
+  expect(reconcile(local, { ...row, title: 'Online', version: 2 })).toBe('conflict')
+  expect(reconcile(local, { ...row, doc: { type: 'doc' } })).toBe('blocked')
+  expect(reconcile(local, { ...row, trashed: true })).toBe('blocked')
+})
 it('creates HTTPS account profiles without copying reusable credentials', () => {
   const phone = crypto.randomUUID()
   const connection = {

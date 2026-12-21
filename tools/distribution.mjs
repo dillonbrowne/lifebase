@@ -18,4 +18,5 @@ for (const key of ['sandbox', 'lifebase']) {
 await mkdir('dist/release', { recursive: true })
 await writeFile('dist/release/compose.yaml', compose)
 await copyFile('.env.example', 'dist/release/env.example')
+await copyFile('deploy/notes.compose.yaml', 'dist/release/notes.compose.yaml')
 console.log('Image-only Compose:', image)

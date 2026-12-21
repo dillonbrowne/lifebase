@@ -6,6 +6,8 @@ export const serviceNames: Record<SyncProtocol, string> = {
   reminders: 'Reminders',
   personal: 'Personal reminders',
   subscription: 'Subscription link',
+  notes: 'Notes',
+  capture: 'Notes · capture only',
 }
 const xml = (s: string) =>
   s
@@ -35,7 +37,8 @@ export function appleProfile(
   const url = new URL(server)
   if (url.protocol !== 'https:') throw Error('Set up HTTPS before downloading a profile.')
   const payloads = connections.map(({ id, protocol, label }) => {
-    if (protocol === 'subscription') throw Error('Use a calendar subscription link.')
+    if (protocol === 'subscription' || protocol === 'notes' || protocol === 'capture')
+      throw Error('Choose a DAV account.')
     const type = protocol === 'carddav' ? 'CardDAV' : 'CalDAV'
     const title = `${serviceNames[protocol]} · ${label}`
     return `<dict>${dict({

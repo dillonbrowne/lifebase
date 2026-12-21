@@ -10,9 +10,11 @@ A self-hosted personal database and knowledge workspace with private accounts, s
 
 The [client SDK](packages/sdk), [module SDK](packages/module-sdk), [shared contracts](packages/contracts), generated OpenAPI document and [standalone CLI](apps/cli.ts) remain [Apache-2.0](LICENSE-APACHE). See [NOTICE](NOTICE) for scope and third-party components.
 
+**Studio guides:** [Plan a first project](docs/first-project.md) · [Import and organize](docs/organize.md) · [Set up modules](docs/modules.md) · [Share a page](docs/sharing.md) · [Connect an iPhone](docs/apple-sync.md).
+
 ## Run in Docker
 
-Use recent Docker Compose and BuildKit (Dockerfile 1.20 or later for `COPY --parents`). From the repository root:
+Get the [Lifebase source](https://github.com/dillonbrowne/lifebase) and open the repository root in a terminal. Use recent Docker Compose and BuildKit (Dockerfile 1.20 or later for `COPY --parents`).
 
 ```sh
 cp -n .env.example .env

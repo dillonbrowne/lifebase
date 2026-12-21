@@ -1,0 +1,30 @@
+# Set up personal modules
+
+An administrator can install a module in **Settings → Modules**. Choose a module and review its collections and fields. Map compatible fields when the preview offers an existing collection. For example, attach Contacts to People to keep your existing people and their links.
+
+Confirm the installation, then adjust the order and visibility of collections in the sidebar. Hiding a collection changes navigation. It does not restrict access.
+
+## Turn a recipe into a shopping list
+
+1. Install **Recipes**. Open **Recipes → New recipe**, name the dish and set the original number of servings to four.
+2. Under **Ingredients**, add an ingredient such as two cups of flour. Save the ingredient. Add a step, its instructions and a time, then save the step and create the recipe.
+3. Open the recipe and change **Servings** to three. Two cups should now read as one and a half. Choose **Create shopping list** and open the resulting list to check items off.
+4. When cooking, start the timer beside a timed step. Keep the recipe open to follow the next step.
+
+## Pack from a checklist
+
+Install **Checklists**. Create a checklist template with a passport, charger and tickets. Start a run for this trip and check off a packed item. Start another run from the template for the next trip. Each run keeps its own completion state.
+
+Install **Trips** to add stops and reservations. Give each leg its actual departure and arrival time zones. Check the chronological itinerary, especially for overnight flights.
+
+## Track spending
+
+Install **Personal finance**. Create an account, set its currency and opening balance, then record a small expense with an explicit currency such as `USD 25.00`. Check the account and budget after posting. Correct a posted mistake with a reversal. For a transfer, select different editable accounts in the same currency.
+
+Use only the last four digits of a card. Finance capture needs a network connection. External chat and embedding providers exclude financial records by default.
+
+## Keep recurring work visible
+
+Use **Habits** for a weekly target and daily check-ins. Use **Subscriptions** for the price and renewal of a recurring service. In **Customize home**, enable **Renewals**, **Timeline** or **Checklists** to put upcoming work on the first screen.
+
+For a repeating task, set **Repeat** before marking it done. Completion creates the next task. For a personal reminder instead, open **Share and discuss** and set a reminder. Snooze or dismiss it in **Shared with me**.

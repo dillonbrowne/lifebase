@@ -25,6 +25,8 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 
 ## Review policy
 
+The required gate includes the [website and documentation checks](SITE.md). Website deployment and registry publication use separate dispatch inputs, environments and approvals.
+
 `main` requires a pull request, the GitHub Actions `gate` check against current `main`, resolved review threads and squash merging. Neither admins nor bots can bypass these requirements or force-push/delete `main`. The separate review rule requires a current CODEOWNER approval, dismisses stale reviews and requires someone other than the last pusher to approve. GitHub does not permit self-approval: the sole owner may explicitly use the **review-only** exception on their own PR after CI passes. Remove that exception and add a second owner before delegating administration. Review the actual diff, especially workflows, local actions, dependency lifecycle scripts, license changes and generated artifacts. Confirm contributor assent and provenance before merging. The checkbox is evidence, not identity verification.
 
 No ordinary push, tag, fork, PR, scheduled job or rehearsal publishes. Actions use pinned revisions; review changes to the third-party allowlist with the pin update. Add a release tag only through the release workflow: `v*` cannot be updated or deleted. Only give write access to trusted maintainers. Keep CI tokens read-only by default and Actions PR creation/approval disabled.

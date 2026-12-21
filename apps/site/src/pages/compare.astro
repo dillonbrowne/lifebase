@@ -1,0 +1,70 @@
+---
+import Site from '../layouts/Site.astro'
+import Intro from '../components/Intro.astro'
+import { alternatives, comparison } from '../lib/features'
+import { doc, url } from '../lib/product'
+import '../styles/catalog.css'
+const description =
+  'Compare Lifebase with Notion, Obsidian and Baserow. See where each stores your work, how you organize it and what you can take with you.'
+---
+
+<Site title="Lifebase vs Notion, Obsidian and Baserow" description={description}>
+  <div class="wrap compare">
+    <Intro
+      title="Where should your notes live?"
+      description={description}
+      href={url('features/')}
+      label="All features"
+    />
+    <div class="table-scroll" role="region" aria-label="Compare product features" tabindex="0">
+      <table>
+        <caption>Product comparison · December 2026</caption>
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            <th scope="col">Lifebase</th>
+            {alternatives.map((item) => (
+              <th scope="col">{item.name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {comparison.map(([label, href, ...values]) => (
+            <tr>
+              <th scope="row">{label}</th>
+              {values.map((value, i) => (
+                <td>{i === 0 ? <a href={href}>{value}</a> : value}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">
+      Selected built-in capabilities. Some views and exports depend on the plan or edition. Scroll across
+      the table on smaller screens.
+    </p>
+    <h2>Which one fits?</h2>
+    <div class="choices">
+      <section>
+        <h3>Lifebase</h3>
+        <p>
+          Choose Lifebase if you want a private database that connects everyday records to the notes
+          behind them. You run the server and take responsibility for backups and updates.
+        </p>
+        <a href={doc('backups')}>Backups</a>
+        <a href={doc('license')}>License</a>
+        <a href={doc('organize')}>Import guide</a>
+      </section>
+      {alternatives.map((item) => (
+        <section>
+          <h3>{item.name}</h3>
+          <p>{item.fit}</p>
+          {item.sources.map(([label, href]) => (
+            <a href={href}>{label}</a>
+          ))}
+        </section>
+      ))}
+    </div>
+  </div>
+</Site>

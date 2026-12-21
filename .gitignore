@@ -10,4 +10,7 @@ test-results
 .DS_Store
 .lifebase
 .claude/worktrees/
+.astro
+.taste-skill
+apps/site/shots
 openapi.json

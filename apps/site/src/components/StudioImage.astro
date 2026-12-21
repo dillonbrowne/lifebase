@@ -1,0 +1,19 @@
+---
+import studio from '../../../../docs/images/studio.webp'
+import phone from '../../../../docs/images/studio-mobile.webp'
+interface Props {
+  hero?: boolean
+}
+const { hero = false } = Astro.props
+---
+
+<picture class:list={[hero ? 'ly-piece studio' : 'studio-shot']}>
+  <source media="(max-width: 639px)" srcset={phone.src} width={phone.width} height={phone.height} />
+  <img
+    src={studio.src}
+    width={studio.width}
+    height={studio.height}
+    fetchpriority={hero ? 'high' : 'auto'}
+    alt="Lifebase Studio showing recent notes, the Japan trip project and upcoming tasks"
+  />
+</picture>

@@ -1,0 +1,21 @@
+---
+import Action from './Action.astro'
+interface Props {
+  title: string
+  description: string
+  href: string
+  label: string
+}
+const { title, description, href, label } = Astro.props
+---
+
+<div class="intro">
+  <h1>{title}</h1>
+  <p>{description}</p>
+  <div class="btn-row">
+    <Action />
+    <Action secondary href={href}>
+      {label}
+    </Action>
+  </div>
+</div>

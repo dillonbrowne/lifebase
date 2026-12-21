@@ -37,6 +37,8 @@ node tools/chart-check.mjs --context k3d-lifebase-chart --image lifebase:release
 k3d cluster delete lifebase-chart
 ```
 
+CI runs the same check in kind for every pull request. Scheduled and manual runs also upgrade from the last stable release's chart and image once one exists; pass `--previous-chart` and `--previous-image` to do that locally.
+
 ## Promote
 
 Release Please prepares a version/changelog PR from conventional commits. Review the version, package manifest, migrations, recovery and compatibility notes. Merge it after CI. To publish a candidate or stable version explicitly dispatch **Lifebase** from current `main` with **publish checked** and approve the protected environment. This performs the full rehearsal again. No separate tag push is required.

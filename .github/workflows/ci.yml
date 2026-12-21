@@ -184,17 +184,6 @@ jobs:
           docker pull pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
           docker buildx build --load --provenance=false --build-arg REVISION="$GITHUB_SHA" --build-arg VERSION="$(node -p "require('./package.json').version")" -t "lifebase:$ARCH" .
           node --import tsx tools/image-check.mjs "lifebase:$ARCH"
-      - if: matrix.arch == 'amd64'
-        name: Install and upgrade the Helm chart in a disposable cluster
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
-          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  $RUNNER_TEMP/kind" | sha256sum -c
-          chmod +x "$RUNNER_TEMP/kind"
-          "$RUNNER_TEMP/kind" create cluster --name chart --wait 120s --image kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
-          "$RUNNER_TEMP/kind" load docker-image lifebase:amd64 --name chart
-          node tools/chart-check.mjs --context kind-chart --image lifebase:amd64
-          "$RUNNER_TEMP/kind" delete cluster --name chart
-          docker image ls -q kindest/node | xargs -r docker image rm -f
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         name: Upgrade and roll back from previous stable or pre-release baseline
         env:
@@ -202,11 +191,31 @@ jobs:
         run: |
           base=$(git tag -l 'v*' --sort=-version:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           base=${base:-98624b1ab0717b8f97220754c17bea6d695f53e3}
+          echo "BASELINE=$base" >> "$GITHUB_ENV"
           git archive "$base" | docker buildx build --load --provenance=false -t lifebase:previous -
           node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
-          docker image rm lifebase:previous
+      - if: matrix.arch == 'amd64'
+        name: Install and upgrade the Helm chart in a disposable cluster
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  $RUNNER_TEMP/kind" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/kind"
+          kind() { "$RUNNER_TEMP/kind" "$@" --name chart; }
+          kind create cluster --wait 120s --image kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+          kind load docker-image lifebase:amd64
+          node tools/chart-check.mjs --context kind-chart --image lifebase:amd64
+          # Scheduled and manual runs also upgrade the last stable release's chart.
+          if [ -n "$BASELINE" ] && git cat-file -e "$BASELINE:deploy/helm/lifebase" 2>/dev/null; then
+            mkdir "$RUNNER_TEMP/previous"
+            git archive "$BASELINE" deploy/helm/lifebase | tar -x -C "$RUNNER_TEMP/previous"
+            kind load docker-image lifebase:previous
+            node tools/chart-check.mjs --context kind-chart --image lifebase:amd64 --previous-chart "$RUNNER_TEMP/previous/deploy/helm/lifebase" --previous-image lifebase:previous
+          fi
+          kind delete cluster
+          docker image ls -q kindest/node | xargs -r docker image rm -f
       - name: Release build cache before exporting the tested image
         run: |
+          docker image ls -q lifebase:previous | xargs -r docker image rm -f
           docker buildx prune --all --force
           df -h /
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

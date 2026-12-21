@@ -7,12 +7,22 @@ import manifest from '../package.json' with { type: 'json' }
 
 // The context is never inferred: this creates and deletes a namespace.
 const { values: args } = parseArgs({
-  options: { context: { type: 'string' }, image: { type: 'string' } },
+  options: {
+    context: { type: 'string' },
+    image: { type: 'string' },
+    // Install this chart and image first, then upgrade to the current ones.
+    'previous-chart': { type: 'string' },
+    'previous-image': { type: 'string' },
+  },
 })
-const split = args.image?.lastIndexOf(':') ?? -1
+const locate = (image = '') => {
+  const at = image.lastIndexOf(':')
+  return { repository: image.slice(0, Math.max(at, 0)), tag: image.slice(at + 1) }
+}
+const previous = args['previous-chart']
 assert(
-  args.context && split > 0,
-  'Usage: node tools/chart-check.mjs --context <kube context> --image <repository:tag>',
+  args.context && locate(args.image).repository && !previous === !args['previous-image'],
+  'Usage: node tools/chart-check.mjs --context <kube context> --image <repository:tag> [--previous-chart <dir> --previous-image <repository:tag>]',
 )
 const chart = 'deploy/helm/lifebase'
 const namespace = 'lb-chart-' + randomBytes(4).toString('hex')
@@ -36,16 +46,16 @@ const apply = (...items) =>
 const settings = {
   url: origin,
   existingSecret: 'lifebase',
-  image: { repository: args.image.slice(0, split), tag: args.image.slice(split + 1) },
+  image: locate(args.image),
 }
 const values = (extra) => JSON.stringify({ ...settings, ...extra })
-const helm = (command, extra) =>
+const helm = (command, extra, source = chart) =>
   run(
     'helm',
     [
       ...command,
       'lifebase',
-      chart,
+      source,
       '--kube-context',
       args.context,
       '-n',
@@ -202,11 +212,11 @@ try {
   )
   kubectl(['rollout', 'status', 'deployment/postgres', '--timeout=180s'])
 
-  helm(['install'])
+  if (previous) helm(['install'], { image: locate(args['previous-image']) }, previous)
+  else helm(['install'])
   run('helm', ['test', 'lifebase', '--kube-context', args.context, '-n', namespace, '--timeout', '60s'])
   await connect()
   await call('login', { password })
-  assert.equal((await api('release')).version, manifest.version)
   const file = new FormData()
   file.set('file', new File(['chart fixture'], 'fixture.txt'))
   const { id } = await api('files', file)
@@ -217,11 +227,15 @@ try {
   }
   await intact()
   await replicas({ apis: 1, workers: 1 })
-  console.log('Install, helm test, sign-in, record and attachment passed without a superuser')
+  console.log(
+    `${previous ? 'Previous release' : 'Current'} chart:`,
+    'install, helm test, sign-in, record and attachment passed without a superuser',
+  )
 
   const scaled = { api: { replicas: 2 }, metrics: { enabled: true } }
   upgrade(scaled)
   await connect()
+  assert.equal((await api('release')).version, manifest.version)
   await intact()
   await replicas({ apis: 2, workers: 1 })
   for (const role of ['api', 'worker'])
@@ -269,5 +283,11 @@ try {
   throw error
 } finally {
   forward?.kill()
-  kubectl(['delete', 'namespace', namespace, '--ignore-not-found', '--wait=false'])
+  // Do not let a lost cluster hide the original failure.
+  try {
+    kubectl(['delete', 'namespace', namespace, '--ignore-not-found', '--wait=false'])
+  } catch {
+    console.error(`Could not delete namespace ${namespace}. Remove it manually.`)
+    process.exitCode = 1
+  }
 }

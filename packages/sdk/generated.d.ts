@@ -1376,6 +1376,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get build information and Studio metrics preference
+         * @description Minimum access: read.
+         */
+        get: operations["releaseInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect instance health and backup freshness
+         * @description Minimum access: owner.
+         */
+        get: operations["systemHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit bounded Studio measurements
+         * @description Minimum access: read.
+         */
+        post: operations["studioMetrics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync": {
         parameters: {
             query?: never;
@@ -2759,7 +2819,9 @@ export interface operations {
                              * @default Forest
                              * @enum {string}
                              */
-                            accent?: "Forest" | "Indigo" | "Clay";
+                            accent?: "Forest" | "Mono" | "Indigo" | "Clay";
+                            accentColor?: string;
+                            coloredIcons?: boolean;
                             /**
                              * @default Sans
                              * @enum {string}
@@ -2800,6 +2862,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */
@@ -2862,6 +2925,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -2929,6 +2993,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -3090,6 +3155,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -3232,6 +3298,7 @@ export interface operations {
                          * @enum {string}
                          */
                         layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                         module?: {
                             id: string;
@@ -3388,6 +3455,7 @@ export interface operations {
                      * @enum {string}
                      */
                     layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                    hierarchy?: boolean;
                     enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                     module?: {
                         id: string;
@@ -3459,6 +3527,7 @@ export interface operations {
                          * @enum {string}
                          */
                         layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                         module?: {
                             id: string;
@@ -3738,6 +3807,7 @@ export interface operations {
                          * @enum {string}
                          */
                         layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                         module?: {
                             id: string;
@@ -3779,6 +3849,7 @@ export interface operations {
                         kind: string;
                         /** @enum {string} */
                         layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         filters: {
                             field: string;
                             /** @enum {string} */
@@ -3848,6 +3919,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -3889,6 +3961,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */
@@ -4041,6 +4114,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -4187,6 +4261,7 @@ export interface operations {
                      * @default null
                      */
                     parent?: string | null;
+                    folderPath?: string;
                     /** @default false */
                     favorite?: boolean;
                     /** @default false */
@@ -4237,6 +4312,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -4390,6 +4466,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -4525,6 +4602,7 @@ export interface operations {
                         }[];
                         /** Format: uuid */
                         parent?: string | null;
+                        folderPath?: string;
                         favorite?: boolean;
                         trashed?: boolean;
                         cover?: string;
@@ -4574,6 +4652,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -4722,6 +4801,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -4877,6 +4957,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5025,6 +5106,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5173,6 +5255,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5307,6 +5390,7 @@ export interface operations {
                     }[];
                     /** Format: uuid */
                     parent?: string | null;
+                    folderPath?: string;
                     favorite?: boolean;
                     trashed?: boolean;
                     cover?: string;
@@ -5355,6 +5439,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5503,6 +5588,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5667,6 +5753,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -5816,6 +5903,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -5942,7 +6030,9 @@ export interface operations {
                          * @default Forest
                          * @enum {string}
                          */
-                        accent?: "Forest" | "Indigo" | "Clay";
+                        accent?: "Forest" | "Mono" | "Indigo" | "Clay";
+                        accentColor?: string;
+                        coloredIcons?: boolean;
                         /**
                          * @default Sans
                          * @enum {string}
@@ -5983,6 +6073,7 @@ export interface operations {
                         kind: string;
                         /** @enum {string} */
                         layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         filters: {
                             field: string;
                             /** @enum {string} */
@@ -6138,7 +6229,9 @@ export interface operations {
                          * @default Forest
                          * @enum {string}
                          */
-                        accent?: "Forest" | "Indigo" | "Clay";
+                        accent?: "Forest" | "Mono" | "Indigo" | "Clay";
+                        accentColor?: string;
+                        coloredIcons?: boolean;
                         /**
                          * @default Sans
                          * @enum {string}
@@ -6179,6 +6272,7 @@ export interface operations {
                         kind: string;
                         /** @enum {string} */
                         layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         filters: {
                             field: string;
                             /** @enum {string} */
@@ -6333,6 +6427,7 @@ export interface operations {
                         kind: string;
                         /** @enum {string} */
                         layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         filters: {
                             field: string;
                             /** @enum {string} */
@@ -6446,6 +6541,7 @@ export interface operations {
                     kind: string;
                     /** @enum {string} */
                     layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                    hierarchy?: boolean;
                     filters: {
                         field: string;
                         /** @enum {string} */
@@ -7255,7 +7351,9 @@ export interface operations {
                              * @default Forest
                              * @enum {string}
                              */
-                            accent?: "Forest" | "Indigo" | "Clay";
+                            accent?: "Forest" | "Mono" | "Indigo" | "Clay";
+                            accentColor?: string;
+                            coloredIcons?: boolean;
                             /**
                              * @default Sans
                              * @enum {string}
@@ -7296,6 +7394,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */
@@ -7358,6 +7457,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -7425,6 +7525,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -7562,7 +7663,9 @@ export interface operations {
                              * @default Forest
                              * @enum {string}
                              */
-                            accent?: "Forest" | "Indigo" | "Clay";
+                            accent?: "Forest" | "Mono" | "Indigo" | "Clay";
+                            accentColor?: string;
+                            coloredIcons?: boolean;
                             /**
                              * @default Sans
                              * @enum {string}
@@ -7603,6 +7706,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */
@@ -7665,6 +7769,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -7732,6 +7837,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -9448,6 +9554,7 @@ export interface operations {
                         }[];
                         shared: string[];
                         editableShared: string[];
+                        manageableShared?: string[];
                         owned: string[];
                         policy?: {
                             objects: {
@@ -11920,6 +12027,7 @@ export interface operations {
                          * @enum {string}
                          */
                         layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                         module?: {
                             id: string;
@@ -12477,6 +12585,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -12513,6 +12622,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -12576,6 +12686,7 @@ export interface operations {
                                 }[];
                                 /** Format: uuid */
                                 parent?: string | null;
+                                folderPath?: string;
                                 favorite?: boolean;
                                 trashed?: boolean;
                                 cover?: string;
@@ -12590,6 +12701,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */
@@ -12862,6 +12974,7 @@ export interface operations {
                                  * @default null
                                  */
                                 parent?: string | null;
+                                folderPath?: string;
                                 /** @default false */
                                 favorite?: boolean;
                                 /** @default false */
@@ -12898,6 +13011,7 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                                hierarchy?: boolean;
                                 enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                                 module?: {
                                     id: string;
@@ -12961,6 +13075,7 @@ export interface operations {
                                     }[];
                                     /** Format: uuid */
                                     parent?: string | null;
+                                    folderPath?: string;
                                     favorite?: boolean;
                                     trashed?: boolean;
                                     cover?: string;
@@ -12975,6 +13090,7 @@ export interface operations {
                                 kind: string;
                                 /** @enum {string} */
                                 layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                                hierarchy?: boolean;
                                 filters: {
                                     field: string;
                                     /** @enum {string} */
@@ -13243,6 +13359,7 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                                hierarchy?: boolean;
                                 enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                                 module?: {
                                     id: string;
@@ -13284,6 +13401,7 @@ export interface operations {
                                 kind: string;
                                 /** @enum {string} */
                                 layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                                hierarchy?: boolean;
                                 filters: {
                                     field: string;
                                     /** @enum {string} */
@@ -13340,6 +13458,7 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                                hierarchy?: boolean;
                                 enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                                 module?: {
                                     id: string;
@@ -13503,6 +13622,7 @@ export interface operations {
                          * @enum {string}
                          */
                         layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                         module?: {
                             id: string;
@@ -13544,6 +13664,7 @@ export interface operations {
                         kind: string;
                         /** @enum {string} */
                         layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                        hierarchy?: boolean;
                         filters: {
                             field: string;
                             /** @enum {string} */
@@ -13831,6 +13952,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -14204,6 +14326,374 @@ export interface operations {
                         message: string;
                         database?: string;
                         recoveryPoint?: string;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    releaseInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: string;
+                        revision: string;
+                        browser: boolean;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    systemHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        release: {
+                            version: string;
+                            revision: string;
+                            browser: boolean;
+                        };
+                        postgres: string;
+                        running: boolean;
+                        pending: number;
+                        failed: number;
+                        jobs: number;
+                        webhooks: number;
+                        storage: number;
+                        connections: number;
+                        limit: number;
+                        memory: number;
+                        requests: number;
+                        uptime: number;
+                        httpP95: number;
+                        searchP95: number;
+                        exporters: {
+                            /** @enum {string} */
+                            logs: "none" | "otlp" | "prometheus";
+                            /** @enum {string} */
+                            metrics: "none" | "otlp" | "prometheus";
+                            /** @enum {string} */
+                            traces: "none" | "otlp" | "prometheus";
+                        };
+                        telemetryErrors: number;
+                        grafana?: string;
+                        backup: {
+                            scheduled: boolean;
+                            overdue: boolean;
+                            /** @enum {string} */
+                            destination: "local" | "s3";
+                            local: number;
+                            s3: number;
+                            localDrill: number;
+                            s3Drill: number;
+                            localDrillFailure: number;
+                            s3DrillFailure: number;
+                            lastFailure: number;
+                            lastSuccess: number;
+                            lastSwitch?: {
+                                /** @enum {string} */
+                                event: "activated" | "rollback" | "fallback";
+                                at: number;
+                            };
+                            bytes: number;
+                        };
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    studioMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event: "LCP" | "CLS" | "INP" | "FCP" | "TTFB" | "api" | "failure" | "exception" | "navigation" | "autosave" | "sync";
+                    value: number;
+                }[];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -14927,6 +15417,7 @@ export interface operations {
                          * @default null
                          */
                         parent?: string | null;
+                        folderPath?: string;
                         /** @default false */
                         favorite?: boolean;
                         /** @default false */
@@ -15623,6 +16114,7 @@ export interface operations {
                              * @default null
                              */
                             parent?: string | null;
+                            folderPath?: string;
                             /** @default false */
                             favorite?: boolean;
                             /** @default false */
@@ -15659,6 +16151,7 @@ export interface operations {
                              * @enum {string}
                              */
                             layout?: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             enabledLayouts?: ("Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas")[];
                             module?: {
                                 id: string;
@@ -15722,6 +16215,7 @@ export interface operations {
                                 }[];
                                 /** Format: uuid */
                                 parent?: string | null;
+                                folderPath?: string;
                                 favorite?: boolean;
                                 trashed?: boolean;
                                 cover?: string;
@@ -15736,6 +16230,7 @@ export interface operations {
                             kind: string;
                             /** @enum {string} */
                             layout: "Table" | "List" | "Board" | "Calendar" | "Gallery" | "Timeline" | "Graph" | "Canvas";
+                            hierarchy?: boolean;
                             filters: {
                                 field: string;
                                 /** @enum {string} */

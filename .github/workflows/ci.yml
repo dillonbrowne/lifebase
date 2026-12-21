@@ -1,0 +1,222 @@
+name: Lifebase
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the checked-in version after the full rehearsal
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: lifebase-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm check
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm sdk:check
+      - run: pnpm test:unit --coverage
+      - run: pnpm build
+      - run: |
+          pnpm dashboards
+          git diff --exit-code -- deploy/observability/dashboards
+          node --import tsx tools/contracts.mjs --export
+          node tools/distribution.mjs
+          docker compose --env-file /dev/null -f dist/release/compose.yaml config -q
+        env:
+          LIFEBASE_PASSWORD: temporary
+          POSTGRES_PASSWORD: temporary
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: quality
+          path: |
+            coverage/
+            openapi.json
+          if-no-files-found: error
+          retention-days: 14
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: ./.github/actions/setup
+      - run: pnpm audit --prod --audit-level high
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact
+      - if: github.event_name == 'pull_request' && !github.event.repository.private
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+        with: {fail-on-severity: high}
+  codeql:
+    if: "!github.event.repository.private"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with: {languages: 'javascript-typescript,actions'}
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(contains(fromJSON('["schedule","workflow_dispatch"]'),github.event_name) && '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback","browsers","performance","scale","backups"]' || '["integration","modules","passwordless","dav","productivity","browser","a11y","permissions","feedback"]') }}
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lifebase_ci_integration
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d lifebase_ci_integration" --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/lifebase_ci_integration
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: google-chrome --version
+      - if: matrix.suite == 'browsers'
+        run: pnpm exec playwright install --with-deps firefox webkit
+      - run: pnpm build
+      - if: matrix.suite == 'backups'
+        run: |
+          docker run -d --name rustfs -p 127.0.0.1:19400:9000 -e RUSTFS_ACCESS_KEY=lifebaseCI -e RUSTFS_SECRET_KEY=disposable-lifebase-key rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:19400/health
+      - shell: bash
+        run: |
+          if [[ "$SUITE" == scale ]]; then
+            pnpm test:scale
+          else
+            node tools/ci-suite.mjs "$SUITE" | tee "test-results/$SUITE.log"
+          fi
+        env:
+          TEST_PG_CONTAINER: ${{ job.services.postgres.id }}
+          TEST_S3_ENDPOINT: http://127.0.0.1:19400
+          TEST_S3_ACCESS: lifebaseCI
+          TEST_S3_SECRET: disposable-lifebase-key
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: evidence-${{ matrix.suite }}
+          retention-days: 14
+          path: |
+            test-results/*.png
+            test-results/axe.json
+            test-results/*.log
+  components:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm test:components
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: component-diffs
+          path: test-results/*.png
+  observability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm test:telemetry
+      - run: |
+          docker run --rm -v "$PWD/deploy/observability:/etc/prometheus:ro" --entrypoint=/bin/promtool quay.io/prometheus/prometheus:v3.14.0 check config /etc/prometheus/prometheus.yml
+          GRAFANA_PASSWORD=ci docker compose -f deploy/observability/compose.yaml config -q
+  images:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && '["amd64"]' || '["amd64","arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: ./.github/actions/setup
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Build once and test the runtime image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker pull pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+          docker buildx build --load --provenance=false --build-arg REVISION="$GITHUB_SHA" --build-arg VERSION="$(node -p "require('./package.json').version")" -t "lifebase:$ARCH" .
+          node --import tsx tools/image-check.mjs "lifebase:$ARCH"
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        name: Upgrade and roll back from previous stable or pre-release baseline
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          base=$(git tag -l 'v*' --sort=-version:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          base=${base:-98624b1ab0717b8f97220754c17bea6d695f53e3}
+          git archive "$base" | docker build -t lifebase:previous -
+          node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: lifebase:${{ matrix.arch }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          image: lifebase:${{ matrix.arch }}
+          output-file: sbom-${{ matrix.arch }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - if: "!github.event.repository.private && (github.event_name == 'push' || inputs.publish)"
+        run: docker save "lifebase:${{ matrix.arch }}" -o "${{ matrix.arch }}.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: |
+            ${{ matrix.arch }}.tar
+            sbom-${{ matrix.arch }}.spdx.json
+          retention-days: 3
+  gate:
+    needs: [quality, security, codeql, tests, components, observability, images]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all applicable checks
+        env:
+          CHECKS: ${{ toJSON(needs) }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          jq -e 'to_entries | all(.value.result == "success" or (.key == "codeql" and env.PRIVATE == "true" and .value.result == "skipped"))' <<< "$CHECKS"
+  publish:
+    needs: gate
+    if: github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && !github.event.repository.private && (github.event_name == 'push' || inputs.publish)
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      release: ${{ inputs.publish == true }}

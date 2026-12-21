@@ -1,7 +1,7 @@
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #85948c55 transparent;
+  scrollbar-color: #88888855 transparent;
 }
 body {
   margin: 0;
@@ -138,7 +138,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 .selectTrigger:focus-visible {
-  outline: 2px solid #549f88;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .btn {
@@ -149,15 +149,8 @@ textarea:focus-visible,
   gap: 7px;
 }
 .btn.primary {
-  background: #17674e;
-  color: white;
-  box-shadow:
-    inset 0 1px 1px #ffffff30,
-    0 1px 2px #112f231f;
-  border: 1px solid #165d47;
-}
-.btn.primary:hover {
-  background: #12553f;
+  box-shadow: var(--shadow);
+  border: 1px solid;
 }
 .outlineBtn {
   background: var(--paper);
@@ -332,8 +325,8 @@ kbd {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #225c47;
-  background: #d9e9de;
+  color: var(--ink);
+  background: var(--hover);
   font-family: var(--serif);
   font-size: 17px;
   font-weight: 600;
@@ -342,7 +335,7 @@ kbd {
 .scrim {
   position: fixed;
   inset: 0;
-  background: #12241e45;
+  background: #0005;
   z-index: 20;
 }
 .modal,
@@ -352,7 +345,7 @@ kbd {
   background: var(--paper);
   border: 1px solid var(--border);
   border-radius: 15px;
-  box-shadow: 0 16px 66px #14292021;
+  box-shadow: 0 16px 66px #0002;
   max-height: 88dvh;
   overflow: auto;
 }
@@ -395,7 +388,7 @@ kbd {
   font-weight: 500;
   line-height: 1.4;
   overflow-wrap: anywhere;
-  box-shadow: 0 3px 12px #0d281624;
+  box-shadow: 0 3px 12px #0002;
 }
 @media (prefers-reduced-motion: no-preference) {
   .hint[data-state='delayed-open'] {
@@ -410,9 +403,7 @@ kbd {
   padding: 5px;
   overflow: auto;
   z-index: 50;
-  box-shadow:
-    0 6px 30px #122d211a,
-    0 2px 6px #122d210a;
+  box-shadow: var(--popover-shadow);
   border: 1px solid var(--border);
   border-radius: 10px;
 }

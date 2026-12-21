@@ -1,0 +1,99 @@
+{
+  "title": "Lifebase · Database",
+  "uid": "lifebase-database",
+  "schemaVersion": 41,
+  "tags": [
+    "lifebase"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Transactions / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome)(rate(lifebase_db_transaction_operations_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Transaction p95 · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(lifebase_db_transaction_duration_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Server client connections",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_db_connections"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Connection utilization · %",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * lifebase_db_connections / lifebase_db_connection_limit"
+        }
+      ]
+    }
+  ]
+}

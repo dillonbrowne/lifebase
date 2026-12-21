@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from 'node:crypto'
+import { log } from '../../packages/observability'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { betterAuth } from 'better-auth'
@@ -46,7 +47,7 @@ export const registration = z
   .enum(['open', 'invite', 'disabled'])
   .parse(env['LIFEBASE_REGISTRATION'] || 'invite')
 const database = new Pool({ connectionString: connection, max: 6, allowExitOnIdle: true })
-database.on('error', (e) => console.error('Account connection closed:', e.name))
+database.on('error', () => log('error', 'auth.connection_error'))
 export const closeIdentity = () => database.end()
 export const ssoOnly =
   env['LIFEBASE_SSO_ONLY'] === 'true' ||
@@ -197,7 +198,7 @@ function passwordless() {
                   subject: 'Sign in to Lifebase',
                   text: `Confirm your sign-in within ten minutes:\n${url.href}\n\nIf you did not request this link, ignore this email.`,
                 })
-                .catch(() => console.error('Could not deliver sign-in email'))
+                .catch(() => log('error', 'auth.delivery_error'))
             }
             return ctx.json({ ok: true as const })
           }
@@ -317,8 +318,9 @@ export async function bindIssuer(tx: Tx, id: string, issuer: string) {
 }
 const apiKey = async () => {
   if (env['BETTER_AUTH_SECRET']) return z.string().min(32).parse(env['BETTER_AUTH_SECRET'])
-  await mkdir('.lifebase/secrets', { recursive: true, mode: 0o700 })
-  const file = '.lifebase/secrets/accounts.key'
+  const dir = env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const file = `${dir}/accounts.key`
   try {
     await writeFile(file, randomBytes(48).toString('base64url'), { flag: 'wx', mode: 0o600 })
   } catch (e) {

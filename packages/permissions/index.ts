@@ -253,6 +253,7 @@ export function retainHidden(raw: Entry, visible: Entry, edited: Entry, def: Def
       : {}),
     ...(!fieldAllowed(raw.kind, '$tags') && !edited.tags.length ? { tags: raw.tags } : {}),
     ...(!fieldAllowed(raw.kind, '$cover') && !edited.cover ? { cover: raw.cover } : {}),
+    ...(!fieldAllowed(raw.kind, '$parent') ? { folderPath: raw.folderPath } : {}),
     data,
     parent: raw.parent && !visible.parent ? raw.parent : edited.parent,
     links: [...edited.links, ...raw.links.filter((x) => !shown.has(x.to))],

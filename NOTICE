@@ -1,0 +1,25 @@
+Lifebase
+https://github.com/dillonbrowne/lifebase
+
+This notice identifies third-party components. It does not grant a license to
+the Lifebase source code. The repository owner has not yet selected a license.
+
+The local embedding model is the Xenova ONNX conversion of
+sentence-transformers/all-MiniLM-L6-v2 (Apache-2.0), distributed via
+@ryanstark24/sfgraph-models (MIT):
+https://huggingface.co/Xenova/all-MiniLM-L6-v2
+https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+https://github.com/ryanStark24/sfgraph
+
+Studio includes Inter and Source Serif 4 through Fontsource (SIL OFL 1.1).
+The image includes Node.js, Debian packages, PostgreSQL client tools,
+ONNX Runtime, sharp and dynamically linked libvips and dependencies.
+For libvips source and build information see:
+https://github.com/lovell/sharp-libvips
+https://github.com/libvips/libvips
+
+See pnpm-lock.yaml and the per-platform SPDX inventories for versions.
+Run `pnpm licenses list --prod` in a frozen installation for dependency
+license metadata. Individual components retain their own copyright and
+license terms. PostgreSQL/pgvector and the optional monitoring stack are
+separate container images with their own notices and licenses.

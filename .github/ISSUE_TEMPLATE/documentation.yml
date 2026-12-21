@@ -1,0 +1,11 @@
+name: Documentation
+description: Tell us where an explanation or example needs work.
+labels: [documentation, needs-triage]
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: Which instructions need work?
+      description: Link the public page or file and describe what would have helped.
+    validations:
+      required: true

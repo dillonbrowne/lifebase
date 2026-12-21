@@ -1,4 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { build } from '../../packages/observability/config'
+import { observe } from '../../packages/observability'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { z } from 'zod'
 import { sql } from 'drizzle-orm'
@@ -10,7 +12,7 @@ import { execute } from '../../packages/operations/executor'
 import { Problem } from '@lifebase/core/service'
 
 export async function mcp(request: Request, scope: string, actor: string) {
-  const server = new McpServer({ name: 'lifebase-mcp', version: '2.0.0' })
+  const server = new McpServer({ name: 'lifebase-mcp', version: build.version })
   const p = principal()
   const operations = await catalog(scope, actor)
   const result = (data: unknown) => ({
@@ -20,7 +22,7 @@ export async function mcp(request: Request, scope: string, actor: string) {
   async function invoke(name: string, raw: unknown) {
     const op = operations.get(name)
     if (!op) throw new Problem('Operation unavailable', 403)
-    const data = await op.invoke(raw)
+    const data = await observe('mcp', async () => op.invoke(raw), { operation: name })
     await db.execute(
       sql`insert into audit_events(credential,operation,decision,request) values(${p.credential ?? null},${name},'allowed',${execution})`,
     )
@@ -86,7 +88,10 @@ export async function mcp(request: Request, scope: string, actor: string) {
           'Run an async JavaScript function, e.g. async () => await lifebase.objects.list(). Await every call. No network. Errors roll back the entire execution.',
         inputSchema: { code: z.string().min(1).max(32768) },
       },
-      async ({ code }) => guarded(() => execute(code, [...operations.keys()], invoke, request.signal)),
+      async ({ code }) =>
+        guarded(() =>
+          observe('sandbox', () => execute(code, [...operations.keys()], invoke, request.signal)),
+        ),
     )
   }
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true })

@@ -18,7 +18,17 @@ import { useQuery } from '@tanstack/react-query'
 import { useDirectory } from './Sharing'
 import { useCapabilities } from './Capabilities'
 import { ChevronDown, Plus, Link2, X, Settings2, Check, PanelRight, ExternalLink } from 'lucide-react'
-import { edge, mentions, related, type Entry, type Patch } from '../../packages/contracts'
+import {
+  edge,
+  hierarchyEnabled,
+  folderPath,
+  mentions,
+  related,
+  type Entry,
+  type Patch,
+} from '../../packages/contracts'
+import { descendants } from '../../packages/contracts/hierarchy'
+import { FolderField, Location } from './Hierarchy'
 import { compute } from '../../packages/core/query'
 import {
   api,
@@ -229,6 +239,7 @@ export default function Page({ r }: { r: Entry }) {
       <article className="content page stack">
         <small>{access.data?.level === 2 ? 'Can comment' : 'Read only'}</small>
         <h1>{r.title}</h1>
+        {d && hierarchyEnabled(d) && <Location entry={r} />}
         {d && <Highlights r={r} d={d} />}
         {d && <Productivity r={r} d={d} />}
         {d && <Properties d={d} data={compute(r, d, w.records).data} />}
@@ -243,6 +254,20 @@ export default function Page({ r }: { r: Entry }) {
       draftKey={draftKey}
       r={r}
       manage={!shared || (access.data?.level ?? 0) >= 4}
+    />
+  )
+}
+function PageFolder({ entry, rows, edit }: { entry: Entry; rows: Entry[]; edit: (p: Patch) => void }) {
+  const [path, set] = useState(entry.folderPath ?? '')
+  // Keep unfinished paths (for example "Dinner/") out of the autosave queue.
+  return (
+    <FolderField
+      rows={rows}
+      value={path}
+      set={(value) => {
+        set(value)
+        if (folderPath.safeParse(value).success) edit({ folderPath: value })
+      }}
     />
   )
 }
@@ -279,6 +304,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
     }
   }, [r, queue])
   const all = useMemo(() => active(w).filter((x) => x.id !== entry.id), [w, entry.id])
+  const blocked = useMemo(() => descendants(all, entry.id), [all, entry.id])
   const { backlinks, unlinked } = useMemo(() => {
     const backlinks: Entry[] = [],
       unlinked: Entry[] = []
@@ -300,6 +326,8 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
     queue.schedule(p)
   }
   const parent = all.find((x) => x.id === entry.parent)
+  const hierarchy = hierarchyEnabled(d)
+  const move = manage && can.move(r.kind, r.id) && d.hierarchy !== false
   const sections = {
     Properties: (
       <>
@@ -331,14 +359,29 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
               placeholder="Comma-separated tags"
             />
           </div>
-          {manage && can.field(r.kind, '$parent') && can.allow(r.kind, 'records.move') && (
+          {hierarchy && move && (
+            <div className="property">
+              <span>Folder</span>
+              <PageFolder key={rev} entry={entry} rows={active(w, d.slug)} edit={edit} />
+            </div>
+          )}
+          {move && (
             <div className="property">
               <span>Parent page</span>
               <SearchPicker
                 label="Parent page"
-                items={all.filter((x) => can.edit(x.id))}
+                items={all.filter((x) => !blocked.has(x.id) && can.edit(x.id))}
                 selected={[entry.parent ?? '']}
-                onSelect={(id) => edit({ parent: id || null })}
+                onSelect={(id) => {
+                  const target = all.find((x) => x.id === id)
+                  edit({
+                    parent: id || null,
+                    ...(hierarchy && target?.kind === entry.kind
+                      ? { folderPath: target.folderPath ?? '' }
+                      : {}),
+                  })
+                  if (hierarchy && target?.kind === entry.kind) reset((n) => n + 1)
+                }}
                 clearLabel="No parent"
               />
             </div>
@@ -449,16 +492,23 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
     ),
     Children: (
       <>
-        <Button
-          className="mt-2"
-          disabled={!can.createKind('notes') || !can.field('notes', '$parent')}
-          variant="ghost"
-          size="sm"
-          onClick={() => show('create', 'notes:' + r.id)}
-        >
-          <Plus />
-          Child page
-        </Button>
+        {hierarchy && d.slug !== 'notes' && can.createKind(d.slug) && can.field(d.slug, '$parent') && (
+          <Button variant="ghost" size="sm" onClick={() => show('create', `${d.slug}:${r.id}`)}>
+            <Plus /> Child {d.singular.toLowerCase()}
+          </Button>
+        )}
+        {d.hierarchy !== false && (
+          <Button
+            className="mt-2"
+            disabled={!can.createKind('notes') || !can.field('notes', '$parent')}
+            variant="ghost"
+            size="sm"
+            onClick={() => show('create', 'notes:' + r.id)}
+          >
+            <Plus />
+            Child page
+          </Button>
+        )}
         <RecordList rows={all.filter((x) => x.parent === entry.id)} split />
       </>
     ),
@@ -553,7 +603,11 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
         ) : (
           <small>{d.singular}</small>
         )}
-        {parent && <Action onClick={() => openRecord(parent.id)}> / {parent.title}</Action>}
+        {hierarchy ? (
+          <Location entry={entry} />
+        ) : (
+          parent && <Action onClick={() => openRecord(parent.id)}> / {parent.title}</Action>
+        )}
         <Action
           className="row muted ml-auto"
           onClick={() => run(queue.flush())}
@@ -591,6 +645,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
                       tags: entry.tags,
                       links: entry.links,
                       parent: entry.parent,
+                      ...(hierarchy && entry.folderPath ? { folderPath: entry.folderPath } : {}),
                       cover: entry.cover,
                     })
                     .then(async (saved) => {

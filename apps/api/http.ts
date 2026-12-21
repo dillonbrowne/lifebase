@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z, type RouteConfig } from '@hono/zod-openapi'
 import { requestId } from 'hono/request-id'
-import { routePath } from 'hono/route'
+import { matchedRoutes } from 'hono/route'
 import { secureHeaders } from 'hono/secure-headers'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
@@ -12,8 +12,9 @@ import { principal, primaryTenant } from '../../packages/db'
 import { operation } from '../../packages/operations/registry'
 import { action, workspaceAction } from '../../packages/contracts/permissions'
 import { anyPermission, globalPermission } from '../../packages/permissions/policy'
+import { log, observeRequest } from '../../packages/observability'
 
-type Env = { Variables: { actor: string; scope: string; requestId: string } }
+type Env = { Variables: { actor: string; scope: string; requestId: string; operation?: string } }
 const codes: Record<number, string> = {
   400: 'VALIDATION_ERROR',
   401: 'UNAUTHORIZED',
@@ -59,23 +60,18 @@ export const app = new OpenAPIHono<Env>({
 })
 app.use(
   '*',
-  requestId({ limitLength: 80 }),
+  requestId({ limitLength: 0 }),
   secureHeaders({ referrerPolicy: 'same-origin', crossOriginResourcePolicy: 'same-origin' }),
 )
-app.use('*', async (c, next) => {
-  const start = performance.now()
-  await next()
-  if (process.env['LIFEBASE_LOG_REQUESTS'] === 'true' || c.res.status >= 500)
-    console.log(
-      JSON.stringify({
-        id: c.var.requestId,
-        method: c.req.method,
-        route: routePath(c),
-        status: c.res.status,
-        ms: Math.round(performance.now() - start),
-      }),
-    )
-})
+app.use('*', (c, next) =>
+  observeRequest(c.req.raw, c.var.requestId, next, () => ({
+    route:
+      matchedRoutes(c).find((r) => r.path !== '/*' && r.path !== '/api/*' && r.path !== '*')?.path ??
+      '*',
+    response: c.res,
+    operation: c.var.operation,
+  })),
+)
 app.onError((err, c) => {
   if (err instanceof Problem) return fail(c, err.status, err.message)
   if (err instanceof z.ZodError) return invalid(c, err)
@@ -87,15 +83,13 @@ app.onError((err, c) => {
     if (['40001', '40P01'].includes(String(err.cause.code)))
       return fail(c, 409, 'Concurrent change. Refresh and retry.')
   }
-  console.error(
-    JSON.stringify({
-      id: c.var.requestId,
-      error: err.name,
-      cause: err.cause instanceof Error ? err.cause.name : undefined,
-    }),
-  )
+  log('error', 'http.error', { request_id: c.var.requestId })
   return fail(c, 500, 'Operation failed. Check the server logs.')
 })
+app.use(
+  '/api/v1/studio-metrics',
+  bodyLimit({ maxSize: 4096, onError: (c) => fail(c, 413, 'Measurement batch too large') }),
+)
 app.use(
   '/api/*',
   bodyLimit({ maxSize: 60 * 1024 * 1024, onError: (c) => fail(c, 413, 'Request exceeds 60 MiB') }),
@@ -173,6 +167,7 @@ export function route<const R extends RouteConfig>(
 ) {
   const classified = operation(operationId, config.method)
   const middleware: MiddlewareHandler<Env> = async (c, next) => {
+    c.set('operation', operationId)
     if (
       [
         'profileHistory',

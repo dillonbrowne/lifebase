@@ -1,4 +1,5 @@
-FROM node:24-trixie-slim AS base
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
+FROM node AS base
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -7,10 +8,18 @@ FROM base AS build
 RUN --mount=type=cache,id=lifebase-pnpm,target=/store pnpm install --store-dir=/store --frozen-lockfile
 COPY . .
 RUN pnpm build
-FROM base
+FROM base AS production
+RUN --mount=type=cache,id=lifebase-pnpm,target=/store pnpm install --store-dir=/store --frozen-lockfile --prod
+FROM node
+WORKDIR /app
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+ARG REVISION=dev
+ARG VERSION=dev
+LABEL org.opencontainers.image.source="https://github.com/dillonbrowne/lifebase" org.opencontainers.image.revision=$REVISION org.opencontainers.image.version=$VERSION
+ENV LIFEBASE_REVISION=$REVISION
 ENV NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && rm -rf /var/lib/apt/lists/*
-RUN --mount=type=cache,id=lifebase-pnpm,target=/store pnpm install --store-dir=/store --frozen-lockfile --prod
+COPY --from=production /app/ ./
 COPY --from=build /app/dist dist
 COPY apps/api apps/api
 COPY apps/sandbox apps/sandbox

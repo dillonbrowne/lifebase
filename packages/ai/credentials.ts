@@ -4,7 +4,7 @@ import { Problem } from '../core/service'
 
 // Keep the wrapping key outside the database, portable exports and attachment volume.
 async function wrappingKey(create: boolean) {
-  const dir = '.lifebase/secrets'
+  const dir = process.env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
   const path = `${dir}/ai.key`
   if (create) {
     await mkdir(dir, { recursive: true, mode: 0o700 })

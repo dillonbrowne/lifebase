@@ -1,4 +1,5 @@
 import { desc, eq, sql, and } from 'drizzle-orm'
+import { log } from '../observability'
 import { createHash } from 'node:crypto'
 import {
   db,
@@ -32,7 +33,7 @@ import {
   visibleDefinition,
   globalPermission,
 } from '../permissions/policy'
-import { checkDefinition, checkMutation } from '../permissions/changes'
+import { checkDefinition, checkMutation, movesRecord } from '../permissions/changes'
 import {
   automationAllowed,
   bindAutomation,
@@ -42,6 +43,7 @@ import {
 } from '../permissions/automations'
 import {
   compileObjectSchema,
+  hierarchyEnabled,
   numericField,
   day,
   record,
@@ -426,9 +428,12 @@ async function write(
       if (Object.keys(p).every((k) => ['version', 'favorite'].includes(k)))
         return { ...old, favorite: p.favorite }
     }
-    await requireLevel(old.id, p.parent !== undefined && p.parent !== old.parent ? 4 : 3, tx)
+    await requireLevel(old.id, movesRecord(p, old) ? 4 : 3, tx)
   }
-  if (p.parent && p.parent !== old?.parent) await requireLevel(p.parent, 3, tx)
+  if (p.parent && p.parent !== old?.parent) {
+    await requireLevel(p.parent, 3, tx)
+    if (canonical?.parent && !old?.parent) throw new Problem('Parent unavailable', 403)
+  }
   if (p.body !== undefined && p.doc === undefined) p.doc = null
   const r = old
     ? record.parse({
@@ -465,6 +470,11 @@ async function write(
     compileObjectSchema(d).parse(r.data)
     w.records = await dependencies(tx, r, d)
   }
+  if (p.parent && p.parent !== old?.parent) {
+    const parent = w.records.find((x) => x.id === p.parent)
+    if (parent && !permits('records.read', parent.kind)) throw new Problem('Parent unavailable', 403)
+    if (parent?.trashed) throw new Problem('Restore the parent before nesting records')
+  }
   validate(record.parse(r), w)
   if (old && !canonical) {
     const [source] = await tx
@@ -489,6 +499,13 @@ async function write(
     }
   }
   const def = w.objects.find((x) => x.slug === r.kind)
+  if (
+    def &&
+    p.folderPath !== undefined &&
+    (old?.folderPath ?? '') !== p.folderPath &&
+    !hierarchyEnabled(def)
+  )
+    throw new Problem('Enable hierarchy before assigning folders')
   const stored = canonical && old && def ? retainHidden(canonical, old, r, def) : r
   await validatePosting(tx, w.objects, stored, canonical ?? old)
   await persist(tx, stored, actor, event)
@@ -896,9 +913,7 @@ export async function restore(
   }, preview)
   if (!preview && count >= 1000) {
     // Flush pending GIN entries after large loads, outside the restore transaction.
-    await db.$client`vacuum analyze records`.catch(() =>
-      console.warn('Post-import maintenance deferred to autovacuum'),
-    )
+    await db.$client`vacuum analyze records`.catch(() => log('warn', 'db.maintenance'))
   }
   return count
 }

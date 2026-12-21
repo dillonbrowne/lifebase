@@ -19,6 +19,7 @@ import {
 } from '../../packages/ui'
 import { useState } from 'react'
 import { Rows } from './Groups'
+import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
 import { isGroup, valueText } from '../../packages/contracts/structured'
 import { useCapabilities } from './Capabilities'
@@ -28,6 +29,8 @@ import { ArrowUp, ArrowDown, Plus, Trash2, X, Check, ChevronDown } from 'lucide-
 import {
   definition,
   fieldTypes,
+  folderPath,
+  hierarchyEnabled,
   day,
   kinds,
   layouts,
@@ -318,7 +321,12 @@ export function starting(d: Definition): Data {
 export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const can = useCapabilities()
   const w = useWorkspace()
-  const [slug, parent, field, initial] = kind.split(':')
+  const [slug, parent, field, initial, folder] = kind.split(':')
+  const [path, setPath] = useState(() =>
+    folder
+      ? decodeURIComponent(folder)
+      : (w.records.find((x) => x.id === parent && x.kind === slug)?.folderPath ?? ''),
+  )
   const [d, select] = useState(
     w.objects.find((x) => x.slug === slug && can.createKind(x.slug)) ??
       w.objects.find((x) => can.createKind(x.slug)),
@@ -335,6 +343,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const [busy, load] = useState(false)
   if (!d) return null
   const selected = d
+  const location = !capture && hierarchyEnabled(d) && can.field(d.slug, '$parent')
   function submit(local = false) {
     load(true)
     const input = {
@@ -343,6 +352,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       body: can.field(selected.slug, '$body') ? body : '',
       data: Object.fromEntries(Object.entries(data).filter(([k]) => can.field(selected.slug, k))),
       parent: (can.field(selected.slug, '$parent') && parent) || null,
+      ...(location && path ? { folderPath: path } : {}),
       tags: capture && can.field(selected.slug, '$tags') ? ['inbox'] : [],
     }
     void (local ? keepCapture(input) : add(input, !capture)).catch((err) => {
@@ -365,6 +375,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           const next = w.objects.find((x) => x.slug === choice)
           if (next) {
             select(next)
+            setPath('')
             set(starting(next))
             if (body === d.template) write(next.template)
           }
@@ -387,6 +398,12 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
+      {location && (
+        <div>
+          <span className="muted">Folder</span>
+          <FolderField value={path} rows={active(w, d.slug)} set={setPath} />
+        </div>
+      )}
       {capture && !!d.fields.length && !d.fields.some((x) => x.required) && (
         <Button variant="ghost" type="button" onClick={() => expand(!details)}>
           {details ? 'Hide properties' : 'Add properties'}
@@ -416,7 +433,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         <Button type="button" variant="ghost" onClick={close}>
           Cancel
         </Button>
-        <Button disabled={busy || !title.trim()}>
+        <Button disabled={busy || !title.trim() || (location && !folderPath.safeParse(path).success)}>
           {capture ? 'Save to inbox' : `Create ${d.singular.toLowerCase()}`}
         </Button>
       </div>
@@ -544,6 +561,20 @@ export function Schema({ kind }: { kind: string }) {
           onChange={(e) => set({ ...d, template: e.target.value })}
         />
       </label>
+      <div className="structureSetting">
+        <label className="row">
+          <Checkbox
+            checked={hierarchyEnabled({ ...d, slug: nextSlug })}
+            disabled={!manageLayouts}
+            onChange={(e) => set({ ...d, hierarchy: e.target.checked })}
+          />
+          Enable hierarchy
+        </label>
+        <small>
+          Group {d.label.toLowerCase()} in folders and nest records. Turning this off keeps existing
+          paths and parent links.
+        </small>
+      </div>
       <Disclosure>
         <DisclosureTitle>Views & page layout</DisclosureTitle>
         <label>

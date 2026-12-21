@@ -40,6 +40,7 @@ export const directory = z.object({
   placements: z.array(z.object({ record: id, space: id })),
   shared: z.array(id),
   editableShared: z.array(id),
+  manageableShared: z.array(id).optional(),
   owned: z.array(id),
   policy: policy.optional(),
   editableOwned: z.array(id).optional(),

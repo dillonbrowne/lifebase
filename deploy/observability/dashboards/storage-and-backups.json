@@ -1,0 +1,309 @@
+{
+  "title": "Lifebase · Storage and backups",
+  "uid": "lifebase-storage-and-backups",
+  "schemaVersion": 41,
+  "tags": [
+    "lifebase"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Time since publication · hours",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time()- (lifebase_backup_last_success_seconds > 0))/3600"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Time since successful drill · days",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time()- (lifebase_backup_last_verified_seconds > 0))/86400"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Backup overdue",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_overdue"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Last backup failed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_failed"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Last drill failed by destination",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_verification_failed"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Hours since last database switch by outcome",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(time() - (lifebase_recovery_last_switch_seconds > 0))/3600"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Snapshot size · bytes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_size_bytes"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Attachment size · bytes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_storage_size_bytes"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Backup runs by trigger",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_operations_total"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Local and S3 publications",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_publish_operations_total"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Restore drills",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_verify_operations_total"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Restores",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_restore_operations_total"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Pruned snapshots",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_pruned_total"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Backup duration · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lifebase_backup_duration_seconds_sum / lifebase_backup_duration_seconds_count"
+        }
+      ]
+    }
+  ]
+}

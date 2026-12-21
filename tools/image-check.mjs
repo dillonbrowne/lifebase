@@ -1,0 +1,172 @@
+import { execFileSync } from 'node:child_process'
+import { randomUUID, randomBytes } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import manifest from '../package.json' with { type: 'json' }
+import './distribution.mjs'
+
+const [image, previous] = process.argv.slice(2)
+assert(image, 'Supply a local candidate image')
+const project = 'lb-rehearsal-' + randomUUID().slice(0, 8)
+const env = {
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  POSTGRES_PASSWORD: randomBytes(20).toString('hex'),
+  LIFEBASE_PASSWORD: randomBytes(20).toString('hex'),
+  LIFEBASE_SAMPLE: 'true',
+  LIFEBASE_SANDBOX: '/run/lifebase/code.sock',
+  LIFEBASE_PORT: String(20000 + (process.pid % 20000)),
+  LIFEBASE_IMAGE: previous || image,
+}
+const origin = `http://127.0.0.1:${env.LIFEBASE_PORT}`
+const compose = (...args) =>
+  execFileSync(
+    'docker',
+    [
+      'compose',
+      '--env-file',
+      '/dev/null',
+      '-f',
+      'dist/release/compose.yaml',
+      '-p',
+      project,
+      '--profile',
+      'code',
+      ...args,
+    ],
+    { env, encoding: 'utf8', timeout: 180000 },
+  ).trim()
+const sql = (query) =>
+  compose(
+    'exec',
+    '-T',
+    'postgres',
+    'psql',
+    '-U',
+    'postgres',
+    '-d',
+    env.LIFEBASE_DATABASE || 'lifebase',
+    '-Atc',
+    query,
+  )
+let cookie = ''
+async function call(path, body, method = body ? 'POST' : 'GET') {
+  const upload = body instanceof FormData
+  const res = await fetch(origin + '/api/' + path, {
+    method,
+    headers: {
+      cookie,
+      origin,
+      connection: 'close',
+      ...(upload ? {} : { 'content-type': 'application/json' }),
+    },
+    body: upload ? body : JSON.stringify(body),
+  })
+  assert(res.ok, `${path}: ${res.status} ${res.ok ? '' : await res.text()}`)
+  if (path === 'login') cookie = res.headers.get('set-cookie').split(';')[0]
+  return res.json()
+}
+const api = (path, ...args) => call('v1/' + path, ...args)
+async function start() {
+  compose('up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '120')
+  for (const path of ['/health', '/ready', '/'])
+    assert((await fetch(origin + path, { headers: { connection: 'close' } })).ok)
+  await call('login', { password: env.LIFEBASE_PASSWORD })
+  assert.equal(compose('exec', '-T', 'lifebase', 'id', '-un'), 'node')
+  const id = compose('ps', '-q', 'sandbox')
+  assert.equal(
+    execFileSync('docker', ['inspect', '-f', '{{.HostConfig.NetworkMode}}', id], {
+      encoding: 'utf8',
+    }).trim(),
+    'none',
+  )
+  compose(
+    'exec',
+    '-T',
+    'lifebase',
+    'node',
+    '-e',
+    `const socket=require('node:net').connect(process.env.LIFEBASE_SANDBOX,()=>socket.end());socket.setTimeout(3000,()=>process.exit(1))`,
+  )
+}
+const fingerprint = () =>
+  sql(`select json_build_array(
+  (select md5(string_agg(value::text,'' order by id)) from records),
+  (select md5(string_agg(snapshot::text,'' order by seq)) from revisions),
+  (select md5(string_agg(checksum,'' order by id)) from attachments),
+  (select md5(string_agg(value::text,'' order by slug)) from object_types),
+  (select md5(string_agg(row_to_json(m)::text,'' order by principal)) from members m)
+)`)
+try {
+  await start()
+  const file = new FormData()
+  file.set('file', new File(['upgrade fixture'], 'fixture.txt'))
+  const { id } = await api('files', file)
+  const note = await api('records', {
+    kind: 'notes',
+    title: 'Release fixture',
+    body: `[file](/api/v1/files/${id})`,
+  })
+  await api('records/' + note.id, { title: 'Updated release fixture', version: note.version }, 'PATCH')
+  for (const kit of library) {
+    const { objects } = await api('workspace')
+    await api('modules', {
+      ...kit.manifest,
+      package: { ...kit.manifest.package, bindings: suggestedBindings(kit, objects) },
+    })
+  }
+  const before = fingerprint()
+  await api('backups', { action: 'create' })
+  const {
+    local: [snapshot],
+  } = await api('backups')
+  await api('backups', { action: 'verify', source: 'local', name: snapshot.name })
+  console.log(
+    `Verified pre-upgrade restore drill for ${snapshot.records} records, ${snapshot.revisions} revisions, ${snapshot.attachments} files and ${library.length} installed modules`,
+  )
+  compose('stop', 'lifebase', 'sandbox')
+  env.LIFEBASE_IMAGE = image
+  await start()
+  assert.equal((await api('release')).version, manifest.version)
+  assert.equal(fingerprint(), before)
+  assert.equal(
+    await (
+      await fetch(`${origin}/api/v1/files/${id}`, { headers: { cookie, connection: 'close' } })
+    ).text(),
+    'upgrade fixture',
+  )
+  for (let n = 0; n < 45; n++) {
+    if (sql('select count(*) from vector_cache') !== '0') break
+    await delay(1000)
+  }
+  assert(Number(sql('select count(*) from vector_cache')) > 0, 'Native embedding model did not index')
+  await api('records', { kind: 'notes', title: 'Only on candidate' })
+  console.log('Candidate startup, persistence, permissions, integrity, sandbox, model and write passed')
+  if (previous) {
+    compose('stop', 'lifebase', 'sandbox')
+    env.LIFEBASE_IMAGE = previous
+    compose(
+      'run',
+      '--rm',
+      '--no-deps',
+      'lifebase',
+      'node',
+      '--import',
+      'tsx',
+      'apps/api/backup.ts',
+      'restore',
+      snapshot.name,
+      'ci_rollback',
+    )
+    env.LIFEBASE_DATABASE = 'ci_rollback'
+    await start()
+    assert.equal(fingerprint(), before)
+    console.log('Rollback to previous image and restored database passed')
+  }
+} catch (error) {
+  console.error(compose('logs', '--tail', '12', 'lifebase', 'sandbox'))
+  throw error
+} finally {
+  compose('down', '-v', '--remove-orphans')
+}

@@ -1,0 +1,47 @@
+groups:
+  - name: lifebase
+    rules:
+      - alert: LifebaseMissing
+        expr: absent_over_time(lifebase_memory_bytes[5m])
+        for: 1m
+        annotations:
+          summary: Lifebase metrics missing. Check the service and collector.
+      - alert: LifebaseBackupOverdue
+        expr: lifebase_backup_overdue == 1
+        for: 5m
+        annotations:
+          summary: No successful publication at the configured destination since the last scheduled deadline.
+      - alert: LifebaseBackupFailed
+        expr: lifebase_backup_failed == 1
+        annotations:
+          summary: Last backup failed. Check publication and retention logs.
+      - alert: LifebaseRestoreDrillFailed
+        expr: lifebase_backup_verification_failed == 1
+        annotations:
+          summary: Restore verification failed.
+      - alert: LifebaseRecoveryFallback
+        expr: time() - (lifebase_recovery_last_switch_seconds{event="fallback"} > 0) < 86400
+        annotations:
+          summary: Activation failed. The previous database was reopened.
+      - alert: LifebaseHighErrorRate
+        expr: sum(rate(lifebase_http_requests_total{http_response_status_code=~"5.."}[5m])) / sum(rate(lifebase_http_requests_total[5m])) > 0.05
+        for: 5m
+      - alert: LifebaseHighLatency
+        expr: histogram_quantile(0.95,sum by(le)(rate(http_server_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+      - alert: LifebaseDatabaseConnections
+        expr: lifebase_db_connections / lifebase_db_connection_limit > 0.9
+        for: 5m
+      - alert: LifebaseIndexBacklog
+        expr: delta(lifebase_indexing_pending[30m]) > 500
+        for: 10m
+      - alert: LifebaseJobsFailing
+        expr: increase(lifebase_jobs_operations_total{outcome="failure"}[15m]) > 2
+      - alert: LifebaseStalledWebhooks
+        expr: min_over_time(lifebase_webhook_pending[30m]) > 100
+      - alert: LifebaseHighMemory
+        expr: lifebase_memory_bytes > 2147483648
+        for: 10m
+      - alert: LifebaseCollectorFailure
+        expr: up{job="alloy"} == 0 or sum(rate({__name__=~"otelcol_exporter_send_failed_.+"}[5m])) > 0
+        for: 5m

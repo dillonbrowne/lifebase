@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { observe } from '../../packages/observability'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import { z } from '@hono/zod-openapi'
@@ -117,7 +118,7 @@ app.use('/api/*', async (c, next) => {
       c.set('scope', key.scope === 'custom' ? 'schema' : key.scope)
     }
   } else {
-    const session = await account(c.req.raw.headers)
+    const session = await observe('auth.session', () => account(c.req.raw.headers))
     if (session) {
       authenticated = true
       user = await member(session.principal)
@@ -152,7 +153,7 @@ app.use('/api/*', async (c, next) => {
   const who = c.req.header('x-lifebase-principal')
   if ((expected && user.tenant !== expected) || (who && who !== user.id))
     return fail(c, 409, 'Workspace changed. Reload Studio.')
-  await authorize(user, mcp ? 'mcp' : 'rest')
+  await observe('permissions.authorize', () => authorize(user, mcp ? 'mcp' : 'rest'))
   c.header('X-Lifebase-Workspace', user.tenant)
   c.header('X-Lifebase-Principal', user.id)
   c.header('X-Lifebase-Account', String(authenticated))

@@ -2,6 +2,10 @@
 
 A self-hosted personal database and knowledge workspace with private accounts, shared pages and scoped AI access. **Studio** is the React client; the Hono API, MCP tools, scheduled work and local embedding model run in one Node process. PostgreSQL stores accounts, workspaces, objects, rich documents, attachment metadata, revisions, vectors and the job queue.
 
+![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
+
+**Release candidate.** Use the source installation below until a signed [release](https://github.com/dillonbrowne/lifebase/releases) is available. For published releases, follow the [image installation and upgrade guide](docs/UPGRADES.md). The repository owner has not selected a distribution license yet. See [NOTICE](NOTICE) for third-party components.
+
 ## Run in Docker
 
 Use recent Docker Compose and BuildKit (Dockerfile 1.20 or later for `COPY --parents`). From the repository root:
@@ -50,26 +54,36 @@ For encrypted S3 copies, select **Local + encrypted S3** and enter a dedicated b
 For operational backups, set `LIFEBASE_BACKUP_CRON="0 3 * * *"` and `TZ` to run at 03:00 daily; omit the schedule for manual backups only. `LIFEBASE_BACKUP_KEEP` retains the newest successful backups (default 7, including manual ones). Each folder contains a PostgreSQL custom dump, one verified copy of each external blob in that snapshot and a checksum manifest. A database dump alone omits external bytes. Keep a separate copy of `.env` and move completed backups off the deployment host.
 
 ```sh
-docker compose exec -T lifebase pnpm backup create
+docker compose exec -T lifebase node --import tsx apps/api/backup.ts create
 # Set B to the printed folder name.
 B=lifebase-YYYY-MM-DDTHH-MM-SS-mmmZ
-docker compose exec -T lifebase pnpm backup verify "$B"
+docker compose exec -T lifebase node --import tsx apps/api/backup.ts verify "$B"
 docker compose cp "lifebase:/app/.lifebase/backups/$B" .
 ```
 
 `verify` checks the manifest, restores to a temporary database, checks record, revision and file counts and file checksums, then drops the temporary database. Backup, verification and recovery take an exclusive maintenance lock for the source database, so retention cannot remove a folder during a drill. Normal record edits can continue. To recover, place the trusted folder in `/app/.lifebase/backups` on the destination, then run:
 
 ```sh
-docker compose exec -T lifebase pnpm backup restore "$B" lifebase_recovered
+docker compose exec -T lifebase node --import tsx apps/api/backup.ts restore "$B" lifebase_recovered
 # Set LIFEBASE_DATABASE=lifebase_recovered in .env, then:
 docker compose up -d --wait
 ```
 
 Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new** database, retain history and vectors, and materialize external files in the local attachment volume. They clear sessions, pending deliveries, invitations, share links, device and OAuth grants, and passwordless recovery codes. API keys are suspended and scheduled agents disabled. Reissue links, codes and connections after checking the restored instance. Native backup commands require matching `pg_dump` and `pg_restore`, a database role with `CREATEDB` for restore drills and recovery, and an optional `LIFEBASE_BACKUPS_DIR`. The image includes PostgreSQL 17 tools.
 
+### Monitoring and feedback
+
+The original instance owner can open **Settings → System health** for backup freshness, restore drill outcomes, indexing, jobs, database connections, API latency and telemetry configuration. This works without a collector. To send metrics, traces and logs to Grafana Alloy or another OpenTelemetry collector, follow the [monitoring guide](docs/OBSERVABILITY.md). External export and browser measurements are off by default.
+
+**Help & feedback** opens a reviewable GitHub draft. Technical details are optional. For sensitive reports use [private reporting](SECURITY.md). See [support](SUPPORT.md), [contributing](CONTRIBUTING.md), [changes](CHANGELOG.md) and the [release runbook](docs/RELEASE.md).
+
 ### Personal modules and device sync
 
 Install modules under **Settings → Modules**. Administrators can attach Contacts to People, Calendar to Meetings and Trips to an existing travel collection. Map compatible properties in the preview. Updates are additive and version checked. **Customize object** controls the ordered set of enabled layouts and the default separately for each object. Hiding a layout preserves saved views for later. Definitions predating layout selection keep all eight layouts.
+
+**Customize object → Enable hierarchy** controls folders and nesting independently for each collection. Books, Recipes, People (Contacts), Notes, Tasks and Projects are among those enabled by default. Select **Hierarchy** to browse, expand branches or save a filtered tree as a view. **New folder** takes a path such as `Dinner/Weeknight` and a first record. Folders exist while they contain visible records. To return a record to the root, choose **Move → Top level** and **No parent**. Turning hierarchy off preserves paths, parent links and saved views.
+
+Folders are labels within one object, so moving a record between folders does not change its sharing or move other records. Parent pages can affect inherited access. The tree nests a record beneath its parent when both are visible in the same folder and collection. The API uses optional `hierarchy` booleans on definitions and views, `folderPath` on records (`""` for the root) and `parent` for page IDs. Paths follow the `$parent` field permission. Changing a record's location requires Manage access, full field visibility, `records.update`, `records.move` and write access to `$parent`.
 
 - **Settings → Device sync** issues a separate collection-bound username and app password for each CalDAV or CardDAV device. Use the public HTTPS server URL, forward `/.well-known/caldav`, `/.well-known/carddav`, `/dav/` and `/calendar/`, and allow `OPTIONS`, `PROPFIND`, `REPORT`, `GET`, `HEAD`, `PUT` and `DELETE`. Enable writes only when needed. On iPhone use **Settings → Apps → Calendar or Contacts → Accounts → Add Account → Other**. Full collection export and unrestricted property visibility are required, and photos require file access. Download ICS or VCF in the same panel. Import through **Import & export**.
 - CalDAV `calendar-query` and `calendar-multiget` reports support `calendar-data` component and property selection, `novalue`, `expand` and `limit-recurrence-set` for events. Expansion uses an inclusive UTC start and exclusive UTC end. GET, ETag and content length refer to the full resource, even when a report returns just selected fields or occurrences.
@@ -102,7 +116,8 @@ Vite serves Studio on http://127.0.0.1:5173, proxying the API on port 4310. With
 - **Organize:** Make a child page or a named relation with optional start and end dates. Convert a note using its type menu. Trash is reversible. The global graph includes links, field relationships and hierarchy. Click nodes to open them or drag to rearrange.
 - **Customize:** Use the Workspace `+` to create an object, or the collection gear to change the schema, default content, page sections and layout. Keys remain stable across renames. Changes invalidating existing records are rejected. Formula examples: `price * quantity`, `(revenue - cost) / revenue * 100`. Rollups use `count`, `sum price`, `average rating`, or `lookup email`; append a target slug to narrow a rollup, e.g. `sum cost repairs`. They read directly linked records.
 - **Views:** Choose Table, List, Board, Calendar, Gallery, Timeline, Graph or Canvas. Resize table columns, move between cells with Alt + arrows, and select up to 100 rows for atomic changes. Group boards by a select or status field. Drag cards or use their menus to move them. Calendar offers month, week, day and agenda modes. Timeline supports one-, two- and four-week ranges and rescheduling by drag or date picker. Filter with `@today` for a rolling date. Save a view to pin it in navigation, embed it or add it to Home. Graph and Canvas lay out up to 350 matching records.
-- **Home:** Choose **Customize home** to arrange widgets, change widths and show or hide the cover. Resize the sidebar and split pane by dragging their separators or using the arrow keys. Settings includes light, dark and system themes, accent colors, density and editor typography.
+- **Home:** Choose **Customize home** to arrange widgets, change widths and show or hide the cover. Resize the sidebar and split pane by dragging their separators or using the arrow keys.
+- **Appearance:** In **Settings → Appearance**, choose Color (Forest green by default) or Monochrome. Both support Light, Dark and System. Pick one of seven accents, use the color picker or enter a six-digit HEX value. Studio adjusts shades for contrast, and Monochrome remembers your accent and icon preference. **Reset** returns to Forest. **Save appearance** applies your personal preferences across devices; leaving the panel discards unsaved previews.
 - **Modules:** Settings → Modules installs built-ins and JSON manifests such as [the reading club example](examples/reading-club.json). Change sidebar visibility and order there. TypeScript modules use `defineModule`, `object` and `property` from `@lifebase/module-sdk`. Installation validates the complete manifest in one transaction. Modules are declarative data, not downloaded code.
 - **Automations:** Configure create, update or daily triggers and a condition. Actions can set a property, tag a record or create a linked task. `{{title}}` interpolates the record title. Automated tasks do not recursively trigger rules. Recurrence creates the next task on completion.
 - **Portable data:** Settings → Import & export handles Markdown, ZIP vaults, CSV, vCard, iCalendar and Notion Markdown exports. A Lifebase ZIP includes typed JSON, attachments, Markdown with frontmatter, CSV and an HTML reading copy. Restoring a Lifebase snapshot replaces objects, records, settings, rules and views and starts fresh revision history. API keys remain server-local. Other imports merge into the workspace. Uploads allow 20 MiB per attachment and 60 MiB per request. ZIP expansion is limited to 128 MiB and 10,000 entries. Use operational backups for large workspaces and revision history.
@@ -252,13 +267,14 @@ export TEST_DATABASE_URL=postgres://postgres:lifebase-dev@127.0.0.1:55439/lifeba
 # For Code Mode coverage, start the local runner first and set LIFEBASE_SANDBOX to its socket.
 pnpm verify
 pnpm storybook
-# With a separate disposable seeded server running the build under test:
-LIFEBASE_TEST_URL=http://127.0.0.1:4312 LIFEBASE_PASSWORD=your_test_password pnpm verify:release
+# For the full rehearsal, pull or build the baseline image first.
+pnpm exec playwright install firefox webkit
+PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
 ```
 
-`pnpm test:permissions` uses the same disposable Studio URL to create a title-only profile and key, inspect access, check audit history, create an agent, approve a blueprint and verify key suspension. The release suite includes this test.
+`pnpm verify:release` creates disposable PostgreSQL 17, S3-compatible storage, sandbox and Studio fixtures. It includes permissions and revocation checks, local and encrypted S3 restore drills, cross-browser feedback, OTLP delivery through Alloy and image installation, upgrade and rollback checks. It requires Docker, Compose, Chrome, Firefox and WebKit. The image named by `PREVIOUS_IMAGE` is used with new volumes.
 
-`pnpm verify:release` also runs `test:passwordless`, `test:modules`, `test:dav` and `test:productivity`. Each uses a temporary database. With `LIFEBASE_SANDBOX` set, the productivity suite compares approved Codex rules across REST, MCP and Code Mode and checks restricted discovery.
+Run one fixture with `node tools/ci-suite.mjs integration` (or `passwordless`, `modules`, `dav`, `productivity`, `feedback`, `permissions`, `a11y`, `browser`, `browsers`, `performance`) after `pnpm build`, with a loopback `TEST_DATABASE_URL` as above. Integration and productivity start their own sandbox.
 
 Run `pnpm test:backups` separately against a fresh, seeded, loopback-only test server with no login configured. Give it dedicated empty configuration, local file and backup directories, matching PostgreSQL clients and a database ending in `_backup`. Set `LIFEBASE_TEST_URL` and `TEST_DATABASE_URL` to that instance, plus `TEST_S3_ENDPOINT`, `TEST_S3_BUCKET`, `TEST_S3_ACCESS` and `TEST_S3_SECRET` for a disposable S3-compatible bucket. This drill changes backup settings, uploads files, simulates corruption, switches databases and tests rollback. Discard the fixture and bucket afterward.
 

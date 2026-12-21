@@ -1,0 +1,40 @@
+otelcol.receiver.otlp "lifebase" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces  = [otelcol.processor.batch.lifebase.input]
+    metrics = [otelcol.processor.batch.lifebase.input]
+    logs    = [otelcol.processor.batch.lifebase.input]
+  }
+}
+
+otelcol.processor.batch "lifebase" {
+  timeout = "1s"
+  output {
+    metrics = [otelcol.exporter.otlphttp.metrics.input]
+    logs    = [otelcol.exporter.otlphttp.logs.input]
+    traces  = [otelcol.exporter.otlphttp.traces.input]
+  }
+}
+
+otelcol.exporter.otlphttp "metrics" {
+  client {
+    endpoint = sys.env("METRICS_ENDPOINT")
+  }
+}
+
+otelcol.exporter.otlphttp "logs" {
+  client {
+    endpoint = sys.env("LOGS_ENDPOINT")
+  }
+}
+
+otelcol.exporter.otlphttp "traces" {
+  client {
+    endpoint = sys.env("TRACES_ENDPOINT")
+  }
+}

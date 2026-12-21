@@ -1,0 +1,43 @@
+import { rootDB } from '../db'
+import { aiStatus } from '../ai'
+import { eachTenant } from '../permissions'
+import { meter } from '../observability'
+import { backupHealth } from './backup-health'
+
+const gauges = {
+  pending: meter.createGauge('lifebase.indexing.pending'),
+  failed: meter.createGauge('lifebase.indexing.failed'),
+  jobs: meter.createGauge('lifebase.jobs.pending'),
+  webhooks: meter.createGauge('lifebase.webhook.pending'),
+  storage: meter.createGauge('lifebase.storage.size', { unit: 'By' }),
+  connections: meter.createGauge('lifebase.db.connections'),
+  limit: meter.createGauge('lifebase.db.connection_limit'),
+  memory: meter.createGauge('lifebase.memory', { unit: 'By' }),
+}
+export async function collectHealth() {
+  const sql = rootDB.$client
+  const [backup, tenants, [row]] = await Promise.all([
+    backupHealth(),
+    eachTenant(aiStatus),
+    sql`select (select count(*) from outbox) as webhooks,
+      (select coalesce(sum(bytes),0) from attachments) as storage,
+      (select count(*) from pg_stat_activity where backend_type='client backend') as connections,
+      current_setting('max_connections') as capacity,
+      current_setting('server_version') as version`,
+  ])
+  const [queue] = (await sql`select to_regclass('pgboss.job') as present`)[0]?.['present']
+    ? await sql`select count(*) as pending from pgboss.job where state in ('created','retry')`
+    : []
+  const values = {
+    pending: tenants.reduce((n, t) => n + t.pending, 0),
+    failed: tenants.reduce((n, t) => n + t.failed, 0),
+    jobs: Number(queue?.['pending'] ?? 0),
+    webhooks: Number(row?.['webhooks']),
+    storage: Number(row?.['storage']),
+    connections: Number(row?.['connections']),
+    limit: Number(row?.['capacity']),
+    memory: process.memoryUsage.rss(),
+  }
+  for (const key of Object.keys(gauges) as (keyof typeof gauges)[]) gauges[key].record(values[key])
+  return { ...values, postgres: String(row?.['version']).split(' ')[0], backup }
+}

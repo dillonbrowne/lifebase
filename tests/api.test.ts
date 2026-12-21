@@ -50,6 +50,18 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
   it('generates OpenAPI for the schema and record lifecycle', async () => {
     expect(await (await call('openapi.json')).json()).toHaveProperty('paths./api/v1/records/{id}.patch')
   })
+  it('preserves a personal accent in monochrome and rejects invalid colors atomically', async () => {
+    const read = async () => workspace.parse(await (await call('workspace')).json()).prefs
+    const original = await read()
+    const prefs = { ...original, theme: 'System', accent: 'Mono', accentColor: '#db8e52' }
+    expect((await call('settings', { prefs }, 'PATCH')).status).toBe(200)
+    expect(await read()).toEqual(prefs)
+    const invalid = { ...prefs, theme: 'Light', accentColor: 'red' }
+    expect((await call('settings', { prefs: invalid }, 'PATCH')).status).toBe(400)
+    expect(await read()).toEqual(prefs)
+    expect((await call('settings', { prefs: original }, 'PATCH')).status).toBe(200)
+    expect(await read()).toEqual(original)
+  })
   const issue = async (permissions: unknown) => {
     const res = await call('keys', { scope: 'custom', label: 'Policy ' + sample, permissions })
     expect(res.status).toBe(200)
@@ -58,7 +70,10 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
   it('bounds grants, preserves hidden fields, enforces live reductions and rejects stale blueprints', async () => {
     const title = 'visible-' + sample
     const body = 'hidden-' + sample
-    const note = record.parse(await (await call('records', { kind: 'notes', title, body })).json())
+    const folderPath = 'Private/' + sample
+    const note = record.parse(
+      await (await call('records', { kind: 'notes', title, body, folderPath })).json(),
+    )
     const grant = {
       objects: [
         {
@@ -76,10 +91,15 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     const url = 'records/' + note.id
     const read = async () => call(url, undefined, 'GET', token)
     expect(await (await read()).json()).toMatchObject({ title, body: '' })
+    expect(await (await read()).json()).not.toHaveProperty('folderPath')
     expect(await (await call('search', { q: body, semantic: false }, 'POST', token)).json()).toEqual([])
     expect((await call(url, { body: 'no' }, 'PATCH', token)).status).toBe(403)
     expect((await call(url, { title: 'updated-' + sample }, 'PATCH', token)).status).toBe(200)
-    expect(await (await call(url)).json()).toMatchObject({ title: 'updated-' + sample, body })
+    expect(await (await call(url)).json()).toMatchObject({
+      title: 'updated-' + sample,
+      body,
+      folderPath,
+    })
     expect((await call(url, undefined, 'DELETE', token)).status).toBe(403)
     expect((await call('export/archive', undefined, 'GET', token)).status).toBe(403)
     const exporter = await issue({ policy: { ...grant, global: ['records.export'] } })
@@ -266,10 +286,10 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       const search = await tool('search', { query: 'records' })
       expect(search.content[0]?.text).toContain('records.create')
       expect(search.content[0]?.text).not.toContain('records.update')
-      const program = `async()=>{const r=await lifebase.records.create({record:{kind:'notes',title:'Code ${sample}'}});return [r.title,typeof process,typeof fetch]}`
+      const program = `async()=>{const r=await lifebase.records.create({record:{kind:'notes',title:'Code ${sample}',folderPath:'Code/Notes'}});return [r.title,r.folderPath,typeof process,typeof fetch]}`
       const result = await tool('execute', { code: program })
       expect(result.content[0]?.text).toEqual(
-        JSON.stringify(['Code ' + sample, 'undefined', 'undefined']),
+        JSON.stringify(['Code ' + sample, 'Code/Notes', 'undefined', 'undefined']),
       )
       const failed = await tool('execute', { code: program.replace('return [', 'throw [') })
       expect(failed.isError).toBe(true)
@@ -652,6 +672,59 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     expect((await call('records/' + r.id, { parent: r.id }, 'PATCH')).status).toBe(400)
     expect(await (await call('activity?id=' + r.id)).json()).toHaveLength(2)
     expect((await call('objects', { ...d, fields: [] })).status).toBe(400)
+  })
+  it('keeps folders dormant across schema edits and checks paths, moves and page ancestry', async () => {
+    const d = object('Record crates ' + sample, 'Crate', 'Box', '#123456')
+    const create = (title: string, extra: Record<string, unknown> = {}) =>
+      call('records', { kind: d.slug, title, ...extra })
+    const define = (hierarchy: boolean, token?: string) =>
+      call('objects', { ...d, hierarchy }, 'POST', token)
+    expect((await define(true)).status).toBe(200)
+    const parent = record.parse(await (await create('Shelf', { folderPath: 'Music/Jazz' })).json())
+    const child = record.parse(
+      await (await create('Album', { parent: parent.id, folderPath: 'Music/Jazz' })).json(),
+    )
+    expect(child.folderPath).toBe('Music/Jazz')
+    const path = 'records/' + child.id
+    const move = (folderPath: string, token?: string) => call(path, { folderPath }, 'PATCH', token)
+    expect((await move('Music/../Jazz')).status).toBe(400)
+    expect((await call('records/' + parent.id, { parent: child.id }, 'PATCH')).status).toBe(400)
+    const allow = ['records.read', 'records.update', 'schema.read', 'schema.objects.update']
+    const key = (extra: Record<string, unknown>) =>
+      issue({ policy: { objects: [{ kind: d.slug, allow, ...extra }] } })
+    const editor = await key({})
+    expect((await define(false, editor)).status).toBe(403)
+    expect((await move('Hidden', editor)).status).toBe(403)
+    const mover = [...allow, 'records.move']
+    for (const restriction of [{ writeFields: ['$title'] }, { readFields: ['$title', '$parent'] }])
+      expect((await move('Hidden', await key({ allow: mover, ...restriction }))).status).toBe(403)
+    expect((await define(false)).status).toBe(200)
+    expect((await move('Hidden')).status).toBe(400)
+    expect((await create('Other', { folderPath: 'Hidden' })).status).toBe(400)
+    expect(record.parse(await (await call(path + '/duplicate', {})).json())).not.toHaveProperty(
+      'folderPath',
+    )
+    expect(await (await call(path, { title: 'Renamed' }, 'PATCH')).json()).toMatchObject({
+      folderPath: 'Music/Jazz',
+      parent: parent.id,
+    })
+    expect((await define(true)).status).toBe(200)
+    expect(await (await move('', await key({ allow: mover }))).json()).toMatchObject({
+      folderPath: '',
+      parent: parent.id,
+    })
+    expect((await call('records/' + parent.id, { trashed: true }, 'PATCH')).status).toBe(200)
+    expect((await create('Archived parent', { parent: parent.id })).status).toBe(400)
+    expect((await call(path, { parent: null }, 'PATCH')).status).toBe(200)
+    const plain = record.parse(await (await create('Top level')).json())
+    const url = 'records/' + plain.id
+    const seq = z
+      .array(z.object({ seq: z.number() }))
+      .parse(await (await call('activity?id=' + plain.id)).json())[0]?.seq
+    const filed = record.parse(await (await call(url, { folderPath: 'Reference' }, 'PATCH')).json())
+    expect(
+      await (await call(`${url}/revisions/${seq}`, { version: filed.version })).json(),
+    ).toMatchObject({ folderPath: '' })
   })
   it('keeps conversion separate from delegated access to sharing metadata', async () => {
     const note = record.parse(

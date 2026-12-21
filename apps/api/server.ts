@@ -1,13 +1,18 @@
+import './fatal'
 import { fork } from 'node:child_process'
 import { selection } from '../../packages/db/selection'
 
 // Pool, identity and scheduler must always use the same database. Drain the
 // entire worker before starting another. A failed trial leaves the old pointer.
 let stopping = false
-function start(trial?: string) {
+function start(trial?: string, fallback = false) {
   const worker = fork(new URL('./worker.ts', import.meta.url), [], {
     execArgv: ['--import', 'tsx'],
-    env: { ...process.env, LIFEBASE_TRIAL_DATABASE: trial ?? '' },
+    env: {
+      ...process.env,
+      LIFEBASE_TRIAL_DATABASE: trial ?? '',
+      LIFEBASE_RECOVERY_FALLBACK: String(fallback),
+    },
   })
   let ready = false
   let drained = false
@@ -35,8 +40,7 @@ function start(trial?: string) {
     if (stopping) return
     if (drained && next) child = start(next)
     else if (trial && !ready && selection().active !== trial) {
-      console.error('Recovery startup failed. Returning to the previous database.')
-      child = start()
+      child = start(undefined, true)
     } else process.exitCode = code ?? 1
   })
   return worker

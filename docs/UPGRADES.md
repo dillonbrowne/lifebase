@@ -1,0 +1,56 @@
+# Install, upgrade and recover Lifebase
+
+Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker Desktop. Use one application replica. PostgreSQL 17, pgvector, the local model and Studio are included in the deployment. Allow room for the database, a second database during recovery, attachments and local snapshots.
+
+## Install a published release
+
+Download all assets for one tag into a new directory. With GitHub CLI, cosign and GNU coreutils:
+
+```sh
+repo=dillonbrowne/lifebase
+gh release list --repo "$repo"
+# Set TAG to a published tag from the list.
+gh release download "$TAG" --repo "$repo"
+gh attestation verify SHA256SUMS --repo "$repo"
+sha256sum -c SHA256SUMS
+image=$(cat image.txt)
+gh attestation verify "oci://$image" --repo "$repo"
+cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image"
+cp -n env.example .env
+chmod 600 .env
+```
+
+Set different `LIFEBASE_PASSWORD` and URL-safe `POSTGRES_PASSWORD` values in `.env`. Set `TZ` and, behind an HTTPS proxy, the exact external `LIFEBASE_URL`. Leave `LIFEBASE_IMAGE` unset to use the verified digest for the app and optional sandbox. Leave `LIFEBASE_SAMPLE=false` for an empty workspace. To enable Code Mode set both `COMPOSE_PROFILES=code` and `LIFEBASE_SANDBOX=/run/lifebase/code.sock`.
+
+```sh
+docker compose config -q
+docker compose pull
+docker compose up -d --wait
+curl -fsS http://127.0.0.1:4310/ready
+```
+
+Sign in at the configured origin, claim the instance owner and save recovery codes. Keep the environment file and `secrets` volume backed up separately. Set a backup schedule and verify a restore in Settings → Backups. For the optional monitoring stack extract `observability.tar.gz` and see `OBSERVABILITY.md`.
+
+## Upgrade an installation
+
+1. Read migration and breaking-change notes for every intervening release. Keep the old Compose file, project name (`docker compose ls`), image digest, database selection, `.env`, secrets, attachment storage and encryption keys. A different project name can make existing volumes look empty. Never use `down -v` for upgrades.
+2. Pause edits and external writes. Create a snapshot in Settings → Backups. Run **Verify restore** for the local snapshot and the encrypted S3 copy if enabled. Save the snapshot name, copy the completed folder off-host and record counts for records, revisions and attachments. A successful upload alone does not prove recovery.
+3. Verify the new assets in a separate directory. Replace the installation's Compose file, retain the project name and merge new environment options without replacing secrets. Remove stale image overrides. Keep the PostgreSQL major version fixed. For a source deployment rebuild with `docker compose up -d --build --wait` instead of pulling the application image.
+4. Run the install commands above from `docker compose config -q` onward. The application migrates on startup. Confirm readiness and the expected version in System health. Check customized objects, hierarchy, views, permissions using a restricted account, revisions, file downloads, search and a reversible test edit. Verify another snapshot before resuming writes.
+
+## Recover
+
+For a data error on the same release, **Restore copy** stages a separate database and takes a safety snapshot. **Activate restored copy** drains the current worker. Sign in again and verify the data. A failed startup before commit falls back to the original database. **Roll back** returns to the previous database. Changes made on either branch stay there; they are not merged.
+
+For an incompatible upgrade, stop writes and save any new data separately. Stop the application and optional sandbox, restore the previous Compose file and image, preserve the database service and use the **pre-upgrade** snapshot with the previous image:
+
+```sh
+docker compose stop lifebase sandbox
+docker compose run --rm --no-deps lifebase node --import tsx apps/api/backup.ts restore "$B" lifebase_recovered
+# Set LIFEBASE_DATABASE=lifebase_recovered in .env, then:
+docker compose up -d --wait
+```
+
+Use a fresh database name. For S3 use `restore-s3` and the original key and prefix. On a replacement host start PostgreSQL and initialize a fresh matching Lifebase instance first, restore the trusted snapshot folder to the backups volume and ensure it is readable by the container's `node` user. Keep the old database intact until validation. Do not start an older build on a newer schema.
+
+Recovery materializes external files locally, clears sessions, invitations, recovery codes, device and OAuth grants, links and pending deliveries, suspends API keys and disables scheduled agents. Reissue access deliberately. Test recovery periodically and after storage, key or database changes.

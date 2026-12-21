@@ -18,7 +18,8 @@ const origin = `http://localhost:${port}`
 const oidcOnly = process.argv.includes('--oidc-only')
 const mail = await mailbox()
 for (const name of Object.keys(process.env))
-  if (name.startsWith('LIFEBASE_') || name.startsWith('OPENAI_')) delete process.env[name]
+  if (name !== 'LIFEBASE_SECRETS_DIR' && (name.startsWith('LIFEBASE_') || name.startsWith('OPENAI_')))
+    delete process.env[name]
 Object.assign(process.env, {
   DATABASE_URL: url.href,
   PORT: String(port),
@@ -160,6 +161,15 @@ try {
     console.log('Daily rule grant and fail-closed replacement import passed')
     await bob('collaboration', { action: 'accept', token })
     await bob('collaboration', { action: 'switch', tenant: a.tenant })
+    await bob('system-health', undefined, 403)
+    const ownerPrefs = (await alice('workspace')).prefs
+    const editorPrefs = (await bob('workspace')).prefs
+    const custom = { ...editorPrefs, accentColor: '#7149db', theme: 'Dark' }
+    await bob('settings', { prefs: custom }, 200, {}, 'PATCH')
+    assert.deepEqual((await bob('workspace')).prefs, custom)
+    assert.deepEqual((await alice('workspace')).prefs, ownerPrefs)
+    await bob('settings', { prefs: editorPrefs }, 200, {}, 'PATCH')
+    console.log('Editor saved a personal accent and mode independently of the workspace owner')
     const r = await alice('records', {
       kind: 'notes',
       title: 'Shared budget',
@@ -394,6 +404,8 @@ try {
       [{ label: 'Record sharing and space', passed: false }],
     )
     await bob('records/' + r.id, { kind: 'tasks', data: {} }, 403, {}, 'PATCH')
+    assert(!(await bob('collaboration')).manageableShared.includes(r.id))
+    await bob('records/' + r.id, { folderPath: 'Private' }, 403, {}, 'PATCH')
     await bob('records/' + r.id, { title: 'Reviewed budget' }, 200, {}, 'PATCH')
     assert.equal((await alice('records/' + r.id)).links[0].to, hidden.id)
     await bob('records/' + r.id, { title: r.title }, 200, {}, 'PATCH')

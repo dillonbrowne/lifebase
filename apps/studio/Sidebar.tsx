@@ -1,11 +1,13 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   CalendarDays,
+  CircleHelp,
   ChevronDown,
   ChevronRight,
   Ellipsis,
   FolderClosed,
   FolderOpen,
+  FolderTree,
   House,
   Inbox,
   ListChecks,
@@ -241,7 +243,11 @@ export function Sidebar({
             compact={compact}
             current={current}
             icon={<Table2 />}
-            items={w.views.map((x) => ({ key: 'view/' + x.id, icon: <Table2 />, label: x.label }))}
+            items={w.views.map((x) => ({
+              key: 'view/' + x.id,
+              icon: x.hierarchy ? <FolderTree /> : <Table2 />,
+              label: x.label,
+            }))}
           />
           <NavGroup
             name="Favorites"
@@ -258,6 +264,13 @@ export function Sidebar({
         </div>
         <div className="navFoot">
           {nav({ key: 'trash', icon: <Trash2 />, label: 'Trash' })}
+          {!compact &&
+            nav({
+              key: 'help',
+              icon: <CircleHelp />,
+              label: 'Help & feedback',
+              action: () => show('settings', 'Help & feedback'),
+            })}
           {nav({
             key: 'settings',
             icon: <Settings2 />,

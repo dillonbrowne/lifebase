@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { release, health, batch, type Measurement } from '../contracts/health'
 import { moduleSchema } from '../module-sdk'
 import { backupAction, backupStatus, backupResult } from '../contracts/backups'
 import { connectionInfo, connectionInput, issuedConnection, exchangeFile } from '../contracts/sync'
@@ -45,10 +46,6 @@ import {
   type DirectoryCommand,
   type ShareCommand,
 } from '../contracts/access'
-export type { paths, operations }
-export function createLifebaseClient({ baseUrl = '', token = '' } = {}) {
-  return createClient<paths>({ baseUrl, headers: token ? { Authorization: `Bearer ${token}` } : {} })
-}
 import {
   workspace,
   record,
@@ -65,10 +62,22 @@ import {
   type View,
   type Rule,
 } from '../contracts'
+export type { paths, operations }
+export function createLifebaseClient({ baseUrl = '', token = '' } = {}) {
+  return createClient<paths>({ baseUrl, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
 export class ApiError extends Error {
+  static from(
+    { message, code, requestId }: { message: string; code: string; requestId: string },
+    status: number,
+  ) {
+    return new ApiError(message, status, code, requestId)
+  }
   constructor(
     message: string,
     readonly status: number,
+    readonly code = '',
+    readonly requestId = '',
   ) {
     super(message)
   }
@@ -78,6 +87,7 @@ export class Lifebase {
   tenant = ''
   principal = ''
   account = false
+  onMeasurement?: (measurement: Measurement) => void
   get namespace() {
     return this.account ? `${this.principal}:${this.tenant}:` : ''
   }
@@ -89,13 +99,27 @@ export class Lifebase {
   }
   async login(password: string) {
     const result = await this.client.POST('/api/login', { body: { password } })
-    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    if (result.error) throw ApiError.from(result.error.error, result.response.status)
   }
   loginOptions() {
     return this.request('/account/options', loginOptions)
   }
   backups() {
     return this.request('/backups', backupStatus)
+  }
+  releaseInfo() {
+    return this.request('/release', release)
+  }
+  health() {
+    return this.request('/system-health', health)
+  }
+  sendMetrics(values: Measurement[]) {
+    return this.request(
+      '/studio-metrics',
+      z.object({ ok: z.literal(true) }),
+      'POST',
+      batch.parse(values),
+    )
   }
   connections() {
     return this.request('/sync', z.array(connectionInfo))
@@ -165,19 +189,19 @@ export class Lifebase {
   }
   async logout() {
     const result = await this.client.POST('/api/logout')
-    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    if (result.error) throw ApiError.from(result.error.error, result.response.status)
   }
   async download(id: string) {
     const result = await this.client.GET('/api/v1/files/{id}', {
       params: { path: { id } },
       parseAs: 'arrayBuffer',
     })
-    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    if (result.error) throw ApiError.from(result.error.error, result.response.status)
     return result.data
   }
   async exportArchive() {
     const result = await this.client.GET('/api/v1/export/archive', { parseAs: 'arrayBuffer' })
-    if (result.error) throw new ApiError(result.error.error.message, result.response.status)
+    if (result.error) throw ApiError.from(result.error.error, result.response.status)
     return result.data
   }
   archive(files: File[], mode: 'preview' | 'merge' | 'replace') {
@@ -205,19 +229,49 @@ export class Lifebase {
     if (cache?.tag) headers.set('If-None-Match', cache.tag)
     if (this.token) headers.set('Authorization', `Bearer ${this.token}`)
     if (data && !(data instanceof FormData)) headers.set('Content-Type', 'application/json')
+    const start = performance.now()
+    const measure = path !== '/studio-metrics' ? this.onMeasurement : undefined
     const res = await fetch(this.url + path, {
       method,
       headers,
       body: data instanceof FormData ? data : data ? JSON.stringify(data) : null,
+    }).catch((error) => {
+      measure?.({ event: 'failure', value: 1 })
+      throw error
+    })
+    measure?.({
+      event:
+        res.status >= 400
+          ? 'failure'
+          : method === 'PATCH' && path.startsWith('/records/')
+            ? 'autosave'
+            : idempotencyKey
+              ? 'sync'
+              : 'api',
+      value: performance.now() - start,
     })
     if (res.status === 304 && cache?.value !== undefined) return cache.value
     const value: unknown = await res.json()
     if (!res.ok) {
       const err = z
-        .object({ error: z.union([z.string(), z.object({ message: z.string() })]) })
+        .object({
+          error: z.union([
+            z.string(),
+            z.object({
+              message: z.string(),
+              code: z.string().optional(),
+              requestId: z.string().optional(),
+            }),
+          ]),
+        })
         .safeParse(value)
       const why = err.data?.error
-      throw new ApiError(typeof why === 'string' ? why : (why?.message ?? 'Request failed'), res.status)
+      throw new ApiError(
+        typeof why === 'string' ? why : (why?.message ?? 'Request failed'),
+        res.status,
+        typeof why === 'object' ? why.code : '',
+        typeof why === 'object' ? why.requestId : '',
+      )
     }
     const parsed = shape.parse(value)
     if (path === '/workspace') {

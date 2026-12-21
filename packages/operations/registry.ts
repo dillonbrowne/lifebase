@@ -13,6 +13,8 @@ type Requirement =
 const groups: Partial<Record<Requirement, string[]>> = {
   public: ['health', 'ready', 'login', 'loginOptions', 'claimOwner', 'readShared'],
   session: [
+    'releaseInfo',
+    'studioMetrics',
     'syncConnections',
     'issueConnection',
     'revokeConnection',
@@ -31,6 +33,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'agentHistory',
   ],
   administration: [
+    'systemHealth',
     'listBackups',
     'manageBackups',
     'listSessions',

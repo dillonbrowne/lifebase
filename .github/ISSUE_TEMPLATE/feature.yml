@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a change to Lifebase.
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: Feature request
+      description: What problem are you solving? What should change? How do you handle it today? Use examples without personal data.
+    validations:
+      required: true

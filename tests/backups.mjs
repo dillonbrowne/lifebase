@@ -95,6 +95,7 @@ try {
   assert.equal((await sql`select cron from pgboss.schedule where name='backup'`)[0].cron, '13 4 * * *')
   const { secret: token } = await api('keys', { scope: 'schema', label: 'Backup access test' })
   await api('backups', undefined, 403, token)
+  await api('system-health', undefined, 403, token)
   await api('backups', { action: 'create' }, 403, token)
   console.log('Browser configuration, live schedule, masked credentials, schema-key denial passed')
   const blob = randomBytes(9 * 1024 * 1024)
@@ -140,6 +141,11 @@ try {
   await button('S3').click()
   await button('Verify restore').first().click()
   await page.getByText(/^Restore drill passed/).waitFor()
+  const health = await api('system-health')
+  for (const field of ['s3', 'local', 's3Drill', 'localDrill', 'bytes', 'lastSuccess'])
+    assert(health.backup[field] > 0, field)
+  assert.equal(health.backup.scheduled, true)
+  assert(!JSON.stringify(health).includes(secret) && !JSON.stringify(health).includes(key))
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()
@@ -153,6 +159,8 @@ try {
   damaged[100] ^= 1
   await client.send(new PutObjectCommand({ ...object(checksum), Body: damaged }))
   await api('backups', { action: 'verify', name, source: 's3' }, 503)
+  assert.equal((await api('system-health')).backup.s3Drill, health.backup.s3Drill)
+  assert((await api('system-health')).backup.s3DrillFailure > health.backup.s3Drill)
   await client.send(new PutObjectCommand({ ...object(checksum), Body: encrypted }))
   const { database: copy, recoveryPoint } = await api('backups', {
     action: 'restore',
@@ -184,7 +192,8 @@ try {
   console.log(
     'Tampering rejected, restored database isolated, credentials suspended, pre-restore snapshot retained, retention passed',
   )
-  if (pruned.selection) {
+  assert(pruned.selection, 'Backup rehearsal requires the recovery supervisor')
+  {
     const original = new URL(database).pathname.slice(1)
     assert.equal(pruned.selection.active, original)
     assert.equal(pruned.selection.candidate, copy)
@@ -215,6 +224,7 @@ try {
     try {
       await future`insert into schema_migrations(version) values(9999)`
       await switchTo('activate', copy, original)
+      assert.equal((await api('system-health')).backup.lastSwitch.event, 'fallback')
       assert.equal((await api('records/' + marker.id)).title, marker.title)
       await future`delete from schema_migrations where version=9999`
     } finally {
@@ -222,10 +232,13 @@ try {
     }
     console.log('Failed trial returned to the original database')
     await switchTo('activate', copy)
+    assert.equal((await api('system-health')).backup.lastSwitch.event, 'activated')
     assert.equal((await api('backups')).selection.previous, original)
     assert(!(await api('workspace')).records.some((r) => r.id === marker.id))
     assert.equal((await api('records/' + note.id)).title, note.title)
     await switchTo('rollback', original)
+    assert.equal((await api('system-health')).backup.lastSwitch.event, 'rollback')
+    assert.equal((await api('system-health')).backup.s3Drill, health.backup.s3Drill)
     assert.equal((await api('records/' + marker.id)).title, marker.title)
     console.log('Interrupted publication ignored, owner-only activation and live rollback passed')
   }

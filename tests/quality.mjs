@@ -2,7 +2,8 @@ import { chromium } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-const url = process.env.LIFEBASE_TEST_URL ?? 'http://127.0.0.1:4310'
+const url = process.env.LIFEBASE_TEST_URL
+if (!url) throw Error('Set LIFEBASE_TEST_URL to a disposable seeded instance')
 const browser = await chromium.launch({ channel: 'chrome' })
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 },
@@ -17,6 +18,8 @@ await page.route('**/api/v1/workspace', async (route) => {
   if (response.status() !== 200) return route.fulfill({ response })
   const data = await response.json()
   data.prefs.theme = theme
+  data.prefs.accent = 'Forest'
+  delete data.prefs.accentColor
   return route.fulfill({ response, json: data })
 })
 page.setDefaultTimeout(8000)
@@ -68,9 +71,10 @@ try {
     if (theme === 'Dark') await page.reload({ waitUntil: 'networkidle' })
     await nav('Home')
     assert(
-      await page
-        .locator('.landscape')
-        .evaluate((el) => getComputedStyle(el).backgroundImage.includes('valley.webp')),
+      await page.locator('.landscape').evaluate((el) => {
+        const cover = getComputedStyle(el, '::before')
+        return cover.backgroundImage.includes('valley.webp') && cover.filter === 'none'
+      }),
     )
     await inspect('studio-' + theme)
     const sidebar = page.locator('aside')
@@ -162,6 +166,14 @@ try {
     await nav('Settings')
     await button('Save preferences').waitFor()
     await inspect('settings-' + theme)
+    await button('Appearance').click()
+    await inspect('appearance-' + theme)
+    await page.setViewportSize({ width: 320, height: 800 })
+    await button('Amber').click()
+    await inspect('phone-appearance-' + theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await button('Monochrome').click()
+    await inspect('monochrome-' + theme)
     await button('API').click()
     await page.getByText('Developer access').waitFor()
     await inspect('access-' + theme)

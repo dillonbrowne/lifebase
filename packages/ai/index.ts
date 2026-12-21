@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { log, observe, linkWrite } from '../observability'
 import { valueText } from '../contracts/structured'
 import { createHash } from 'node:crypto'
 import { present } from '../permissions'
@@ -25,11 +26,15 @@ export async function disposeModel() {
 }
 async function embed(text: string, p: Profile) {
   if (p.provider !== 'local') return remoteEmbedding(p, text)
-  const extract = await (model ??= load().catch((error) => {
+  const extract = await (model ??= observe('ai.load', load).catch((error) => {
     model = undefined
     throw error
   }))
-  return Array.from((await extract(text, { pooling: 'mean', normalize: true })).data, Number)
+  return observe(
+    'ai.embedding',
+    async () => Array.from((await extract(text, { pooling: 'mean', normalize: true })).data, Number),
+    { provider: 'local' },
+  )
 }
 export function split(r: Entry) {
   const header = `${r.title} (${r.kind}) ${r.tags.join(' ')}`.slice(0, 200)
@@ -92,6 +97,7 @@ export async function indexBatch() {
     .where(and(stale(p), sql`(${records.retryAt} is null or ${records.retryAt}<=now())`))
     .limit(12)
   for (const { value: r } of queue) {
+    linkWrite(principal().tenant, r)
     const rows: (typeof chunks.$inferInsert)[] = []
     const same = and(
       eq(records.id, r.id),
@@ -123,7 +129,7 @@ export async function indexBatch() {
           retryAt: sql`now() + interval '30 seconds' * power(2,least(${records.attempts},7))`,
         })
         .where(same)
-      console.warn('Indexing deferred for record', r.id)
+      log('warn', 'indexing.deferred')
       continue
     }
     await db.transaction(async (tx) => {
@@ -139,7 +145,10 @@ export async function indexBatch() {
   }
   return queue.length
 }
-export async function find({ q, kind, semantic }: z.infer<typeof search>) {
+export function find(input: z.infer<typeof search>) {
+  return observe('search', () => searchRecords(input), { operation: input.semantic ? 'hybrid' : 'text' })
+}
+async function searchRecords({ q, kind, semantic }: z.infer<typeof search>) {
   const p = principal()
   if (kind && (!permits('search.read', kind) || !permits('records.read', kind))) return []
   const kinds = p.policy?.objects.filter(
@@ -200,11 +209,8 @@ export async function find({ q, kind, semantic }: z.infer<typeof search>) {
     .limit(50)
   const profile = semantic ? await activeProfile('embedding') : null
   const vector = profile
-    ? await embed(q, profile).catch((error) => {
-        console.warn(
-          'Semantic search unavailable, using text matches:',
-          error instanceof Error ? error.message : 'embedding failure',
-        )
+    ? await embed(q, profile).catch(() => {
+        log('warn', 'search.fallback')
         return null
       })
     : null

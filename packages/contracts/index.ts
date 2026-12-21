@@ -91,17 +91,19 @@ export const pageLayout = z.object({
   wide: z.boolean().default(false),
   sidebar: z.boolean().default(false),
 })
+export const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
 export const definition = z
   .strictObject({
     slug: key,
     label: name,
     singular: name,
     icon: z.string().max(60),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color: hexColor,
     fields: z.array(field).max(100),
     enabled: z.boolean().default(true),
     template: z.string().default(''),
     layout: z.enum(layouts).default('Table'),
+    hierarchy: z.boolean().optional(),
     enabledLayouts: z.array(z.enum(layouts)).min(1).max(layouts.length).optional(),
     module: moduleBinding.optional(),
     page: pageLayout.prefault({}),
@@ -125,6 +127,46 @@ export const definition = z
     'Choose unique properties to highlight',
   )
 export type Definition = z.infer<typeof definition>
+// An omitted preference follows the collection's original identity, even when
+// a module is bound to a differently named object. False always wins.
+const hierarchical = new Set([
+  'notes',
+  'projects',
+  'tasks',
+  'bookmarks',
+  'books',
+  'recipes',
+  'people',
+  'contacts',
+  'inventory',
+  'standards',
+  'snippets',
+  'checklist_templates',
+])
+export function hierarchyEnabled(d: Definition) {
+  return d.hierarchy ?? hierarchical.has(d.module?.source ?? d.slug)
+}
+// Virtual folders are scoped to an object, not filesystem paths or ACL parents.
+export const folderPath = z
+  .string()
+  .max(1024)
+  .refine((path) => {
+    if (!path) return true
+    const parts = path.split('/')
+    return (
+      parts.length <= 24 &&
+      parts.every(
+        (part) =>
+          part.length > 0 &&
+          part.length <= 100 &&
+          part === part.trim() &&
+          part !== '.' &&
+          part !== '..' &&
+          !part.includes('\\') &&
+          !/\p{Cc}/u.test(part),
+      )
+    )
+  }, 'Use up to 24 folder names separated by /, without empty names or surrounding spaces')
 // Missing allowlists are schema-22 definitions, which offered all layouts.
 export function enabledLayouts(d: Definition): readonly Layout[] {
   return d.enabledLayouts ?? layouts
@@ -150,6 +192,7 @@ export const create = z.strictObject({
   tags: z.array(name).default([]),
   links: z.array(edge).default([]),
   parent: id.nullable().default(null),
+  folderPath: folderPath.optional(),
   favorite: z.boolean().default(false),
   trashed: z.boolean().default(false),
   cover: z.string().default(''),
@@ -170,6 +213,7 @@ export const patch = z.strictObject({
   tags: create.shape.tags.removeDefault().optional(),
   links: create.shape.links.removeDefault().optional(),
   parent: create.shape.parent.removeDefault().optional(),
+  folderPath: folderPath.optional(),
   favorite: z.boolean().optional(),
   trashed: z.boolean().optional(),
   cover: z.string().optional(),
@@ -188,6 +232,7 @@ export const view = z.object({
   label: name,
   kind: key,
   layout: z.enum(layouts),
+  hierarchy: z.boolean().optional(),
   filters: z.array(filter),
   sort: z.string(),
   desc: z.boolean(),
@@ -212,7 +257,9 @@ export const preferences = z.object({
   name,
   theme: z.enum(['Light', 'Dark', 'System']),
   density: z.enum(['Compact', 'Comfortable', 'Spacious']).default('Comfortable'),
-  accent: z.enum(['Forest', 'Indigo', 'Clay']).default('Forest'),
+  accent: z.enum(['Forest', 'Mono', 'Indigo', 'Clay']).default('Forest'),
+  accentColor: hexColor.optional(),
+  coloredIcons: z.boolean().optional(),
   typeface: z.enum(['Sans', 'Serif']).default('Sans'),
   order: z.array(z.string()),
   widgets: z.array(z.string()),

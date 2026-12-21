@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { meter, observe } from '../observability'
 import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -238,55 +239,68 @@ export async function catalog(input: Connection) {
       .sort((a, b) => a.id.localeCompare(b.id))
   })
 }
+const tokens = meter.createCounter('lifebase.ai.tokens')
 export async function remoteEmbedding(p: Profile, input: string, key = '') {
-  return request(async () => {
-    const response = await (
-      await client(p, key)
-    ).embeddings.create({
-      model: p.model,
-      input,
-      encoding_format: 'float',
-      ...(p.dimensions ? { dimensions: p.dimensions } : {}),
-    })
-    const result = z
-      .array(z.number().min(-3.4e38).max(3.4e38))
-      .min(1)
-      .max(16000)
-      .safeParse(response.data?.[0]?.embedding)
-    if (!result.success || !result.data.some((v) => Math.fround(v) !== 0))
-      throw new Problem('Expected a nonzero embedding with 1–16,000 numeric dimensions.', 503)
-    const size = p.size ?? p.dimensions
-    if (size && result.data.length !== size)
-      throw new Problem(
-        `Expected ${size} dimensions, received ${result.data.length}. Check the model settings.`,
-        503,
-      )
-    return result.data
-  })
+  return observe(
+    'ai.embedding',
+    () =>
+      request(async () => {
+        const response = await (
+          await client(p, key)
+        ).embeddings.create({
+          model: p.model,
+          input,
+          encoding_format: 'float',
+          ...(p.dimensions ? { dimensions: p.dimensions } : {}),
+        })
+        if (response.usage) tokens.add(response.usage.total_tokens, { operation: 'embedding' })
+        const result = z
+          .array(z.number().min(-3.4e38).max(3.4e38))
+          .min(1)
+          .max(16000)
+          .safeParse(response.data?.[0]?.embedding)
+        if (!result.success || !result.data.some((v) => Math.fround(v) !== 0))
+          throw new Problem('Expected a nonzero embedding with 1–16,000 numeric dimensions.', 503)
+        const size = p.size ?? p.dimensions
+        if (size && result.data.length !== size)
+          throw new Problem(
+            `Expected ${size} dimensions, received ${result.data.length}. Check the model settings.`,
+            503,
+          )
+        return result.data
+      }),
+    { provider: p.provider },
+  )
 }
 export async function complete(
   p: Profile,
   messages: OpenAI.Chat.ChatCompletionMessageParam[],
   key = '',
 ) {
-  return request(async () => {
-    const sdk = await client(p, key)
-    const options = { model: p.model, messages }
-    const response = await sdk.chat.completions
-      .create({ ...options, response_format: { type: 'json_object' } })
-      .catch((error) => {
-        if (
-          error instanceof OpenAI.APIError &&
-          [400, 422].includes(error.status ?? 0) &&
-          /response_format|json.mode|json_object/i.test(error.message)
-        )
-          return sdk.chat.completions.create(options)
-        throw error
-      })
-    const content = response.choices?.[0]?.message.content?.trim()
-    if (!content) throw new Problem('The chat model returned no text.', 503)
-    return content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
-  })
+  return observe(
+    'ai.chat',
+    () =>
+      request(async () => {
+        const sdk = await client(p, key)
+        const options = { model: p.model, messages }
+        const response = await sdk.chat.completions
+          .create({ ...options, response_format: { type: 'json_object' } })
+          .catch((error) => {
+            if (
+              error instanceof OpenAI.APIError &&
+              [400, 422].includes(error.status ?? 0) &&
+              /response_format|json.mode|json_object/i.test(error.message)
+            )
+              return sdk.chat.completions.create(options)
+            throw error
+          })
+        if (response.usage) tokens.add(response.usage.total_tokens, { operation: 'chat' })
+        const content = response.choices?.[0]?.message.content?.trim()
+        if (!content) throw new Problem('The chat model returned no text.', 503)
+        return content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+      }),
+    { provider: p.provider },
+  )
 }
 async function probe(p: Profile, key: string) {
   if (p.provider === 'local') return p.size

@@ -1,0 +1,114 @@
+name: Promote tested images
+on:
+  workflow_call:
+    inputs:
+      release:
+        required: true
+        type: boolean
+permissions: {}
+concurrency: lifebase-registry
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: ${{ inputs.release && 'release' || 'edge' }}
+    permissions:
+      contents: write
+      packages: write
+      attestations: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/dillonbrowne/lifebase
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: {node-version: 24.24.0, package-manager-cache: false}
+      - name: Validate release and reject stale or duplicate promotions
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test -s LICENSE
+          node tools/release.ts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: image-*
+          merge-multiple: true
+          path: images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {name: quality, path: quality}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - name: Assemble exactly the tested platform manifests
+        id: index
+        run: |
+          refs=()
+          for arch in amd64 arm64; do
+            test -s "images/sbom-$arch.spdx.json"
+            docker load -i "images/$arch.tar"
+            test "$(docker image inspect "lifebase:$arch" -f '{{.Architecture}}')" = "$arch"
+            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+            stage="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
+            docker tag "lifebase:$arch" "$stage"
+            docker push "$stage"
+            refs+=("$IMAGE@$(docker buildx imagetools inspect "$stage" --format '{{.Manifest.Digest}}')")
+          done
+          docker buildx imagetools create -t "$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --metadata-file index.json "${refs[@]}"
+          digest=$(jq -er '."containerimage.descriptor".digest' index.json)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_DIGEST=$digest" >> "$GITHUB_ENV"
+      - name: Sign and verify by digest
+        run: |
+          cosign sign --yes "$IMAGE@$RELEASE_DIGEST"
+          cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$RELEASE_DIGEST"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - if: inputs.release
+        uses: ./.github/actions/setup
+      - if: inputs.release
+        name: Package immutable installation assets
+        run: |
+          node tools/distribution.mjs
+          cp quality/openapi.json images/*.spdx.json LICENSE NOTICE docs/UPGRADES.md docs/OBSERVABILITY.md dist/release/
+          tar -czf dist/release/observability.tar.gz -C deploy observability
+          cd dist/release
+          echo "$IMAGE@$RELEASE_DIGEST" > image.txt
+          sha256sum ./* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - if: inputs.release
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with: {subject-path: 'dist/release/*'}
+      - name: Promote index and verify aliases
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          read -ra tags <<< "$ALIASES"
+          for tag in "${tags[@]}"; do
+            if [[ "$tag" == "$VERSION" || "$tag" == sha-* ]]; then
+              if existing=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}' 2>lookup.log); then
+                test "$existing" = "$RELEASE_DIGEST"
+                continue
+              else
+                grep -Eiq 'manifest unknown|not found|404' lookup.log || { cat lookup.log >&2; exit 1; }
+              fi
+            fi
+            docker buildx imagetools create -t "$IMAGE:$tag" "$IMAGE@$RELEASE_DIGEST"
+            test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$RELEASE_DIGEST"
+          done
+      - if: inputs.release
+        name: Publish GitHub Release
+        run: |
+          args=()
+          if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
+          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --generate-notes --notes "Image: $IMAGE@$RELEASE_DIGEST. See UPGRADES.md before upgrading." "${args[@]}"

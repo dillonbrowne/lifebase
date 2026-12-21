@@ -19,7 +19,8 @@ export async function isolated(run, options = {}) {
   const origin = `http://localhost:${server.address().port}`
   const mail = await mailbox()
   for (const name of Object.keys(process.env))
-    if (name.startsWith('LIFEBASE_') || name.startsWith('OPENAI_')) delete process.env[name]
+    if (name !== 'LIFEBASE_SECRETS_DIR' && (name.startsWith('LIFEBASE_') || name.startsWith('OPENAI_')))
+      delete process.env[name]
   Object.assign(process.env, {
     DATABASE_URL: url.href,
     LIFEBASE_URL: origin,

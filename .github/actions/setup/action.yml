@@ -1,0 +1,14 @@
+name: Lifebase toolchain
+description: Install the pinned pnpm and Node toolchain and frozen workspace.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 24.24.0
+        cache: pnpm
+    - shell: bash
+      run: |
+        pnpm install --frozen-lockfile
+        mkdir -p test-results

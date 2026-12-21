@@ -31,7 +31,6 @@ import {
   ago,
   api,
   change,
-  covers,
   go,
   Glyph,
   last,
@@ -344,7 +343,6 @@ export function Projects() {
               <span
                 style={{
                   width: `${Number(r.data['progress'] ?? 0)}%`,
-                  backgroundColor: covers[r.cover ?? '']?.[1],
                 }}
               />
             </span>
@@ -610,10 +608,12 @@ function HomeView({ id }: { id: string }) {
     v,
   )
   return (
-    <section>
-      <h2>
-        <Action onClick={() => go('view/' + id)}>{v.label}</Action>
-      </h2>
+    <section className="panel">
+      <div className="sectionHead">
+        <h2>
+          <Action onClick={() => go('view/' + id)}>{v.label}</Action>
+        </h2>
+      </div>
       {matches.slice(0, 8).map((r) => (
         <RecordRow key={r.id} r={rows.get(r.id) ?? r} />
       ))}

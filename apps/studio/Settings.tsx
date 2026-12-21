@@ -23,6 +23,7 @@ import {
   Plus,
   Trash2,
   Settings2,
+  Palette,
   Boxes,
   Zap,
   DatabaseBackup,
@@ -35,12 +36,16 @@ import {
   HardDrive,
   Smartphone,
   ExternalLink,
+  Activity as Pulse,
+  CircleHelp,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { preferences, type Rule, type Settings as Config } from '../../packages/contracts'
+import type { Rule } from '../../packages/contracts'
+import { Appearance } from './Appearance'
 import { moduleSchema } from '@lifebase/module-sdk'
 import { ModuleLibrary } from './ModuleLibrary'
 import { Backups } from './Backups'
+import { Help, SystemHealth } from './Feedback'
 import { Sync } from './Sync'
 import {
   api,
@@ -86,33 +91,6 @@ function General() {
         Name
         <Input value={prefs.name} onChange={(e) => set({ ...prefs, name: e.target.value })} />
       </label>
-      <label>
-        Appearance
-        <Select
-          value={prefs.theme}
-          onValueChange={(choice) => set({ ...prefs, theme: choice as Config['prefs']['theme'] })}
-        >
-          <Option>Light</Option>
-          <Option>Dark</Option>
-          <Option>System</Option>
-        </Select>
-      </label>
-      <div className="row wrap">
-        {(['accent', 'density', 'typeface'] as const).map((k) => (
-          <label className="grow capitalize" key={k}>
-            {k}
-            <Select
-              aria-label={k}
-              value={prefs[k]}
-              onValueChange={(choice) => set({ ...prefs, [k]: choice })}
-            >
-              {preferences.shape[k].removeDefault().options.map((o) => (
-                <Option key={o}>{o}</Option>
-              ))}
-            </Select>
-          </label>
-        ))}
-      </div>
       <Disclosure>
         <DisclosureTitle>Keyboard shortcuts (⌘ or Ctrl + key)</DisclosureTitle>
         {(['search', 'capture', 'sidebar'] as const).map((key) => (
@@ -699,6 +677,7 @@ function Files() {
 }
 const tabs = {
   General: [Settings2, General],
+  Appearance: [Palette, Appearance],
   Members: [Users, Members],
   Permissions: [ShieldCheck, Permissions],
   'Agents & review': [Zap, Workflows],
@@ -710,6 +689,8 @@ const tabs = {
   Attachments: [HardDrive, Files],
   'Import & export': [DatabaseBackup, Portability],
   Backups: [DatabaseBackup, Backups],
+  'System health': [Pulse, SystemHealth],
+  'Help & feedback': [CircleHelp, Help],
   API: [CodeXml, Access],
   Security: [ShieldCheck, () => (api.account ? <AccountSecurity /> : <Security />)],
   Activity: [History, Activity],
@@ -718,7 +699,7 @@ export default function Settings() {
   const arg = useStudio((s) => s.arg)
   const can = useCapabilities()
   const available = (key: keyof typeof tabs) =>
-    key === 'Backups'
+    key === 'Backups' || key === 'System health'
       ? can.instanceOwner
       : key === 'Activity'
         ? can.any('records.history.read')
@@ -739,7 +720,9 @@ export default function Settings() {
                     'AI & search',
                     'Import & export',
                   ].includes(key)
-  const [selected, set] = useState<keyof typeof tabs>(arg === 'Members' ? 'Members' : 'General')
+  const [selected, set] = useState<keyof typeof tabs>(
+    arg === 'Members' || arg === 'Help & feedback' || arg === 'System health' ? arg : 'General',
+  )
   const tab = available(selected) ? selected : 'General'
   const Panel = tabs[tab][1]
   return (

@@ -125,13 +125,19 @@ export function Icon({
 }) {
   const I = icons[name] ?? Box
   return tile ? (
-    <span className="tile" style={{ color, backgroundColor: `${color}18` }}>
+    <span className="tile" style={color ? { color, backgroundColor: `${color}18` } : undefined}>
       <I size={size} />
     </span>
   ) : (
     <I size={size} color={color} />
   )
 }
+export type AppearancePrefs = Pick<
+  Settings['prefs'],
+  'accent' | 'accentColor' | 'theme' | 'coloredIcons' | 'density' | 'typeface'
+>
+export const usePreview = create<{ appearance: AppearancePrefs | null }>(() => ({ appearance: null }))
+
 export function Glyph({
   record,
   def,
@@ -143,18 +149,33 @@ export function Glyph({
   tile?: boolean
   size?: number
 }) {
-  const obj = useWorkspace().objects.find((d) => d.slug === record?.kind) ?? def
+  const { objects, prefs } = useWorkspace()
+  const colored = usePreview(({ appearance }) => {
+    const current = appearance ?? prefs
+    return current.coloredIcons && current.accent !== 'Mono'
+  })
+  const obj = objects.find((d) => d.slug === record?.kind) ?? def
   const pair = covers[record?.cover ?? '']
   return (
     <Icon
       name={pair?.[0] ?? (record?.cover || obj?.icon || 'Box')}
-      color={pair?.[1] ?? obj?.color}
+      color={colored ? (pair?.[1] ?? obj?.color) : undefined}
       size={size}
       tile={tile}
     />
   )
 }
-type Modal = 'search' | 'create' | 'settings' | 'schema' | 'capture' | 'assistant' | 'history' | 'layout'
+type Modal =
+  | 'search'
+  | 'create'
+  | 'settings'
+  | 'schema'
+  | 'capture'
+  | 'assistant'
+  | 'history'
+  | 'layout'
+  | 'bug'
+  | 'feature'
 type Studio = {
   modal: Modal | null
   arg: string
@@ -217,7 +238,15 @@ export function active(w: Workspace, kind?: string) {
   return kind ? (index.byKind.get(kind) ?? []) : index.active
 }
 export function problem(err: unknown) {
-  toast.error(err instanceof Error ? err.message : String(err))
+  toast.error(
+    err instanceof Error ? err.message : String(err),
+    err instanceof ApiError && err.status >= 500
+      ? {
+          description: err.requestId ? `Request ID: ${err.requestId}` : '',
+          action: { label: 'Report bug', onClick: () => show('bug', `${err.code} ${err.requestId}`) },
+        }
+      : undefined,
+  )
   if (err instanceof ApiError && err.status === 401) location.reload()
 }
 export function run(action: Promise<unknown>) {

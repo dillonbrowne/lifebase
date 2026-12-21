@@ -30,6 +30,8 @@ import {
   type backupResult,
 } from '../contracts/backups'
 import { Problem } from '../core/service'
+import { observe, meter } from '../observability'
+import { mark } from './backup-health'
 
 const root = process.env['LIFEBASE_BACKUPS_DIR'] || '.lifebase/backups'
 const files = process.env['LIFEBASE_FILES_DIR'] || '.lifebase/files'
@@ -80,8 +82,8 @@ async function exclusive<T>(work: () => Promise<T>) {
     return work()
   })
 }
-export function backup() {
-  return exclusive(() => createBackup(true))
+export function backup(trigger: 'cli' | 'scheduled' = 'scheduled') {
+  return exclusive(() => createBackup(trigger))
 }
 async function localNames() {
   await mkdir(root, { recursive: true, mode: 0o700 })
@@ -90,7 +92,24 @@ async function localNames() {
     .map((x) => x.name)
     .sort((a, b) => b.localeCompare(a))
 }
-async function createBackup(prune: boolean) {
+const pruned = meter.createCounter('lifebase.backup.pruned')
+function createBackup(trigger: 'scheduled' | 'manual' | 'safety' | 'cli') {
+  return observe(
+    'backup',
+    async () => {
+      try {
+        const result = await snapshot(trigger !== 'safety')
+        await mark('lastSuccess')
+        return result
+      } catch (error) {
+        await mark('lastFailure')
+        throw error
+      }
+    },
+    { trigger },
+  )
+}
+async function snapshot(prune: boolean) {
   const options = await configuration()
   await mkdir(root, { recursive: true, mode: 0o700 })
   const name = 'lifebase-' + new Date().toISOString().replace(/[:.]/g, '-')
@@ -104,13 +123,9 @@ async function createBackup(prune: boolean) {
       const [schema] = await sql`select max(version) as version from schema_migrations`
       const objects =
         await sql`select distinct on (checksum) storage,checksum from attachments where storage<>'postgres' order by checksum,storage`
-      await pg('pg_dump', source, [
-        '--snapshot',
-        z.string().parse(snapshot?.['id']),
-        '-Fc',
-        '--file',
-        dump,
-      ])
+      await observe('backup.dump', () =>
+        pg('pg_dump', source, ['--snapshot', z.string().parse(snapshot?.['id']), '-Fc', '--file', dump]),
+      )
       return { totals, objects, schema: schema?.['version'] }
     })
     const blobs: string[] = []
@@ -134,22 +149,45 @@ async function createBackup(prune: boolean) {
       blobs,
     })
     await writeFile(join(staging, 'manifest.json'), JSON.stringify(info), { mode: 0o600 })
-    await verify(staging)
-    await run('pg_restore', ['--file', '/dev/null', dump])
-    await rename(staging, join(root, name))
+    await observe('backup.integrity', async () => {
+      await verify(staging)
+      await run('pg_restore', ['--file', '/dev/null', dump])
+    })
+    await observe('backup.publish', () => rename(staging, join(root, name)), { destination: 'local' })
+    await mark('local', bytes)
     if (options.destination === 's3') {
       const remote = new RemoteSnapshots(options)
       try {
-        await remote.publish(name, join(root, name), blobs)
-        if (prune) for (const old of retention(await remote.names(), options)) await remote.remove(old)
+        await observe('backup.publish', () => remote.publish(name, join(root, name), blobs), {
+          destination: 's3',
+        })
+        await mark('s3')
+        if (prune)
+          await observe(
+            'backup.retention',
+            async () => {
+              for (const old of retention(await remote.names(), options)) {
+                await remote.remove(old)
+                pruned.add(1, { destination: 's3' })
+              }
+            },
+            { destination: 's3' },
+          )
       } finally {
         remote.close()
       }
     }
     if (prune)
-      for (const old of retention(await localNames(), options))
-        await rm(join(root, old), { recursive: true, force: true })
-    console.log('Backup complete:', name, info.records, 'records,', info.attachments, 'attachments')
+      await observe(
+        'backup.retention',
+        async () => {
+          for (const old of retention(await localNames(), options)) {
+            await rm(join(root, old), { recursive: true, force: true })
+            pruned.add(1, { destination: 'local' })
+          }
+        },
+        { destination: 'local' },
+      )
     return name
   } finally {
     await rm(staging, { recursive: true, force: true })
@@ -161,6 +199,21 @@ export function restoreBackup(name: string, destination?: string, remote = false
   return exclusive(() => recover(name, remote, destination))
 }
 async function recover(name: string, remote: boolean, destination?: string) {
+  return observe(
+    destination ? 'backup.restore' : 'backup.verify',
+    async () => {
+      try {
+        await recoverSnapshot(name, remote, destination)
+      } catch (error) {
+        if (!destination) await mark(remote ? 's3DrillFailure' : 'localDrillFailure')
+        throw error
+      }
+      if (!destination) await mark(remote ? 's3Drill' : 'localDrill')
+    },
+    { destination: remote ? 's3' : 'local' },
+  )
+}
+async function recoverSnapshot(name: string, remote: boolean, destination?: string) {
   snapshotName.parse(name)
   if (!remote) {
     if (!(await localNames()).includes(name)) throw new Problem('Snapshot unavailable', 404)
@@ -175,7 +228,7 @@ async function recover(name: string, remote: boolean, destination?: string) {
   const client = new RemoteSnapshots(settings)
   const path = await mkdtemp(join(root, '.recover-'))
   try {
-    await client.hydrate(name, path)
+    await observe('backup.download', () => client.hydrate(name, path))
     await restore(path, destination)
   } finally {
     client.close()
@@ -183,7 +236,7 @@ async function recover(name: string, remote: boolean, destination?: string) {
   }
 }
 async function restore(path: string, destination?: string) {
-  const info = await verify(path)
+  const info = await observe('backup.integrity', () => verify(path))
   const [version] = await db.$client`select max(version) as version from schema_migrations`
   if (info.schema && info.schema > Number(version?.['version']))
     throw new Problem('Upgrade Lifebase before restoring this snapshot')
@@ -196,12 +249,14 @@ async function restore(path: string, destination?: string) {
   const restored = postgres(url.href, { max: 1 })
   let success = false
   try {
-    await pg('pg_restore', url, [
-      '--exit-on-error',
-      '--no-owner',
-      '--no-privileges',
-      join(path, 'workspace.dump'),
-    ])
+    await observe('backup.pg_restore', () =>
+      pg('pg_restore', url, [
+        '--exit-on-error',
+        '--no-owner',
+        '--no-privileges',
+        join(path, 'workspace.dump'),
+      ]),
+    )
     const [row] = await restored.unsafe(counts)
     const [restoredSchema] = await restored`select max(version) as version from schema_migrations`
     if (Number(restoredSchema?.['version']) > Number(version?.['version']))
@@ -266,15 +321,6 @@ async function restore(path: string, destination?: string) {
         await restored`delete from pgboss.job where state in ('created','retry','active')`
     }
     success = true
-    console.log(
-      destination ? 'Restored to ' + database : 'Restore drill passed:',
-      info.records,
-      'records,',
-      info.revisions,
-      'revisions,',
-      info.attachments,
-      'attachments',
-    )
   } finally {
     await restored.end()
     if (!success || !destination) await admin`drop database ${admin(database)}`
@@ -368,12 +414,12 @@ export async function operate(
         message: input.action === 'save' ? 'Backup settings saved' : 'Storage connection verified',
       }
     }
-    if (input.action === 'create') return { message: `Created ${await createBackup(true)}` }
+    if (input.action === 'create') return { message: `Created ${await createBackup('manual')}` }
     if (input.action === 'verify') {
       await recover(input.name, input.source === 's3')
       return { message: 'Restore drill passed. Database and attachment checksums verified.' }
     }
-    const recoveryPoint = await createBackup(false)
+    const recoveryPoint = await createBackup('safety')
     const database = 'lifebase_recovery_' + crypto.randomUUID().replaceAll('-', '')
     await recover(input.name, input.source === 's3', database)
     await stageDatabase(database)

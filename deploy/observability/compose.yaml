@@ -1,0 +1,56 @@
+name: lifebase-monitor
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command: [run, --server.http.listen-addr=0.0.0.0:12345, /etc/alloy/config.alloy]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+    ports:
+      - '127.0.0.1:${ALLOY_GRPC_PORT:-4317}:4317'
+      - '127.0.0.1:${ALLOY_HTTP_PORT:-4318}:4318'
+    environment:
+      METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp
+      LOGS_ENDPOINT: http://loki:3100/otlp
+      TRACES_ENDPOINT: http://tempo:4318
+    restart: unless-stopped
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.14.0
+    command: [--config.file=/etc/prometheus/prometheus.yml, --web.enable-otlp-receiver, --storage.tsdb.path=/prometheus]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+    restart: unless-stopped
+  loki:
+    image: grafana/loki:3.7.11
+    command: [-config.file=/etc/loki/local-config.yaml]
+    volumes:
+      - logs:/tmp/loki
+    restart: unless-stopped
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: [-config.file=/etc/tempo.yaml]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - traces:/var/tempo
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set a Grafana administrator password}
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/etc/lifebase:ro
+    restart: unless-stopped
+volumes:
+  metrics:
+  logs:
+  traces:
+  grafana:

@@ -12,6 +12,7 @@ for (let i = 1; i <= 10000; i++) {
     ...task,
     id: crypto.randomUUID(),
     kind: i <= 1000 ? 'tasks' : 'notes',
+    folderPath: i <= 1000 ? '' : `Logs/Batch ${Math.floor(i / 1000)}`,
     title: `Field log ${i}`,
     data: i <= 1000 ? task.data : {},
   })
@@ -26,6 +27,8 @@ try {
   await p.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/v1/workspace') return route.fulfill({ json: workspace })
+    if (path === '/api/v1/release')
+      return route.fulfill({ json: { version: 'test', revision: 'dev', browser: false } })
     if (path === '/api/v1/status')
       return route.fulfill({
         json: { pending: 0, failed: 0, chat: '', protected: false, embeddingName: 'fixture' },
@@ -48,6 +51,14 @@ try {
   assert(mounted < 80)
   await p.locator('.gridScroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await p.locator('tr[data-index="999"]').getByText('Field log 1000', { exact: true }).waitFor()
+  await nav('Notes')
+  await button('Hierarchy').click()
+  const branches = p.locator('.hierarchy .branch')
+  assert.equal(await branches.count(), 100)
+  await button('Show more').click()
+  assert.equal(await branches.count(), 200)
+  await button('Collapse Logs').click()
+  assert((await branches.count()) < 10)
   await nav('Weekly review')
   await button('Insert view or page').click()
   await p.getByRole('option').first().waitFor()

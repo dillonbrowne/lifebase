@@ -36,6 +36,7 @@ import {
 } from './store'
 import { Create, Schema } from './Fields'
 import { Layout, RecordRow } from './Home'
+import { Reporter } from './Feedback'
 const Settings = lazy(() => import('./Settings'))
 function SearchPanel() {
   const can = useCapabilities()
@@ -91,6 +92,12 @@ function SearchPanel() {
     ...(can.global('ai.ask') ? [{ title: 'Ask AI', fn: () => show('assistant') }] : []),
     ...(can.design('') ? [{ title: 'New object', fn: () => show('schema') }] : []),
     { title: 'Open settings', fn: () => show('settings') },
+    { title: 'Help & feedback', fn: () => show('settings', 'Help & feedback') },
+    { title: 'Report a bug', fn: () => show('bug') },
+    { title: 'Request a feature', fn: () => show('feature') },
+    ...(can.instanceOwner
+      ? [{ title: 'System health', fn: () => show('settings', 'System health') }]
+      : []),
     ...(can.global('dashboards.manage') ? [{ title: 'Customize home', fn: () => show('layout') }] : []),
     { title: 'Open graph view', fn: () => go('graph') },
     ...w.objects
@@ -397,6 +404,8 @@ export function Overlays() {
     return null
   const d = w.objects.find((x) => x.slug === arg.split(':')[0])
   const titles = {
+    bug: 'Report a bug',
+    feature: 'Request a feature',
     create: `New ${d?.singular.toLowerCase() ?? 'page'}`,
     capture: 'Quick capture',
     search: 'Search Lifebase',
@@ -408,6 +417,8 @@ export function Overlays() {
   }
   const title = titles[modal]
   const children = {
+    bug: <Reporter kind="bug" key="bug" />,
+    feature: <Reporter kind="feature" key="feature" />,
     create: <Create kind={arg} capture={false} />,
     capture: <Create kind={arg} capture />,
     search: <SearchPanel />,

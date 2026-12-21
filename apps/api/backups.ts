@@ -4,8 +4,9 @@ import { Problem } from '../../packages/core/service'
 import { backupAction, backupResult, backupStatus } from '../../packages/contracts/backups'
 import { operate, snapshots } from '../../packages/jobs/backup'
 import { syncBackupSchedule } from '../../packages/jobs'
+import { observe } from '../../packages/observability'
 
-function owner() {
+export function owner() {
   const p = principal()
   if (p.id !== 'local' || p.tenant !== primaryTenant || p.credential || p.policy || p.role !== 'owner')
     throw new Problem('Instance owner required', 403)
@@ -39,18 +40,13 @@ app.openapi(
     owner()
     const input = c.req.valid('json')
     try {
-      const result = await operate(input)
+      const result = await observe('backup.control', () => operate(input), { operation: input.action })
       if (input.action === 'save') await syncBackupSchedule()
       return c.json(result, 200)
     } catch (error) {
       if (error instanceof Problem) throw error
       if (error instanceof Error && error.message === 'A backup or restore is already running')
         throw new Problem(error.message, 409)
-      console.error(
-        'Backup operation failed',
-        input.action,
-        error instanceof Error ? error.name : 'Unknown error',
-      )
       throw new Problem(
         input.action === 'test' || input.action === 'save'
           ? 'Could not verify storage access. Check the bucket and credentials.'

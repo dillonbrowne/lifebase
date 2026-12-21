@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import app from '../apps/api/app.ts'
+import { shutdownTelemetry } from '../packages/observability/bootstrap.ts'
+import { observe, traceHeaders } from '../packages/observability/index.ts'
+const secret = `PRIVATE_CANARY_${crypto.randomUUID()}`
+const headers = {
+  authorization: 'Bearer ' + secret,
+  cookie: 'lb=' + secret,
+  'x-request-id': secret,
+  traceparent: '00-1234567890abcdef1234567890abcdef-1234567890abcdef-01',
+  baggage: `private=${secret}`,
+}
+try {
+  const response = await app.request(`http://localhost/health?query=${secret}`, { headers })
+  assert.equal(response.status, 200)
+  assert.notEqual(response.headers.get('x-request-id'), secret)
+  await app.request(`http://localhost/${secret}`, { headers })
+  await observe(
+    'backup',
+    () =>
+      observe(
+        'backup.publish',
+        async () => {
+          const headers = traceHeaders()
+          if (process.env.OTEL_TRACES_EXPORTER === 'otlp') {
+            assert.deepEqual(Object.keys(headers), ['traceparent'])
+            assert.match(headers.traceparent, /^00-[a-f0-9]{32}-[a-f0-9]{16}-01$/)
+          } else assert.deepEqual(headers, {})
+        },
+        { destination: 'local' },
+      ),
+    {
+      trigger: 'scheduled',
+    },
+  )
+  await assert.rejects(
+    observe(
+      'backup.verify',
+      async () => {
+        throw Error(secret)
+      },
+      { destination: 's3' },
+    ),
+  )
+  if (process.env.OTEL_METRICS_EXPORTER === 'prometheus') {
+    const text = await (
+      await fetch(`http://127.0.0.1:${process.env.OTEL_EXPORTER_PROMETHEUS_PORT}/metrics`)
+    ).text()
+    assert.match(text, /lifebase_backup_verify_operations/)
+    assert(!text.includes(secret))
+  }
+} finally {
+  await shutdownTelemetry()
+}

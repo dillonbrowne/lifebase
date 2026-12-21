@@ -10,8 +10,13 @@ import { backup } from './backup'
 import { configuration } from './backup-settings'
 import { eachTenant, primaryJob } from '../permissions'
 import { collectBlobs } from '../storage'
+import { log, meter, observe, traceHeaders } from '../observability'
+import { exporters } from '../observability/bootstrap'
+import { collectHealth } from './monitor'
 
 let scheduler: PgBoss | undefined
+const retries = meter.createCounter('lifebase.jobs.retries')
+export const jobsRunning = () => !!scheduler
 export async function syncBackupSchedule() {
   const boss = scheduler
   if (!boss) return
@@ -21,7 +26,7 @@ export async function syncBackupSchedule() {
 }
 export async function startJobs() {
   const boss = new PgBoss({ connectionString: connection, max: 3 })
-  boss.on('error', (e) => console.error('Job error:', e.message))
+  boss.on('error', () => log('error', 'jobs.error'))
   await boss.start()
   async function recurring(queue: string, schedule: string, work: () => Promise<void>) {
     await boss.createQueue(queue, {
@@ -30,17 +35,9 @@ export async function startJobs() {
       retryBackoff: true,
       policy: 'singleton',
     })
-    await boss.work(queue, { pollingIntervalSeconds: 2 }, async () => {
-      try {
-        await work()
-      } catch (error) {
-        console.error(
-          'Background job failed:',
-          queue,
-          error instanceof Error ? error.message : 'Unknown error',
-        )
-        throw error
-      }
+    await boss.work(queue, { pollingIntervalSeconds: 2, includeMetadata: true }, async ([job]) => {
+      if (job?.retryCount) retries.add(1, { queue })
+      await observe('jobs', work, { queue })
     })
     await boss.schedule(queue, schedule)
     await boss.send(queue)
@@ -59,13 +56,9 @@ export async function startJobs() {
     retryDelay: 300,
     expireInSeconds: 7200,
   })
-  await boss.work('backup', async () => {
-    try {
-      if ((await configuration()).schedule) await backup()
-    } catch (error) {
-      console.error('Backup failed:', error instanceof Error ? error.message : 'Unknown error')
-      throw error
-    }
+  await boss.work('backup', { includeMetadata: true }, async ([job]) => {
+    if (job?.retryCount) retries.add(1, { queue: 'backup' })
+    if ((await configuration()).schedule) await observe('jobs', () => backup(), { queue: 'backup' })
   })
   await syncBackupSchedule()
   for (const [name, url, format] of [
@@ -88,15 +81,21 @@ export async function startJobs() {
         const body = JSON.stringify({ id: item.id, ...item.body })
         const key = process.env['LIFEBASE_WEBHOOK_SECRET']
         const signature = key ? createHmac('sha256', key).update(body).digest('hex') : ''
-        const res = await fetch(target, {
-          method: 'POST',
-          body,
-          headers: { 'Content-Type': 'application/json', 'X-Lifebase-Signature': signature },
-          signal: AbortSignal.timeout(5000),
-          redirect: 'error',
+        await observe('webhook', async () => {
+          const res = await fetch(target, {
+            method: 'POST',
+            body,
+            headers: {
+              ...traceHeaders(),
+              'Content-Type': 'application/json',
+              'X-Lifebase-Signature': signature,
+            },
+            signal: AbortSignal.timeout(5000),
+            redirect: 'error',
+          })
+          if (!res.ok) throw Error(`Webhook ${item.id} returned ${res.status}`)
+          await db.delete(outbox).where(eq(outbox.id, item.id))
         })
-        if (!res.ok) throw Error(`Webhook ${item.id} returned ${res.status}`)
-        await db.delete(outbox).where(eq(outbox.id, item.id))
       }
     })
   let timer: ReturnType<typeof setTimeout>
@@ -105,19 +104,33 @@ export async function startJobs() {
   async function worker() {
     let wait = 2500
     try {
-      inFlight = eachTenant(indexBatch).then((counts) => counts.reduce((a, b) => a + b, 0))
+      inFlight = observe('indexing', () => eachTenant(indexBatch)).then((counts) =>
+        counts.reduce((a, b) => a + b, 0),
+      )
       if (await inFlight) wait = 25
-    } catch (err) {
-      console.error('Indexing failed', err)
+    } catch {
+      log('error', 'indexing')
       wait = 30000
     }
     if (!stopping) timer = setTimeout(() => void worker(), wait)
   }
   void worker()
+  let monitor: Promise<unknown> | undefined
+  function refresh() {
+    if (monitor) return
+    monitor = collectHealth()
+      .catch(() => log('warn', 'monitor.failed'))
+      .finally(() => {
+        monitor = undefined
+      })
+  }
+  const interval = exporters.metrics !== 'none' ? setInterval(refresh, 30000) : undefined
+  if (interval) refresh()
   return async () => {
     stopping = true
     scheduler = undefined
     clearTimeout(timer)
-    await Promise.allSettled([inFlight, boss.stop({ graceful: true, timeout: 5000 })])
+    clearInterval(interval)
+    await Promise.allSettled([monitor, inFlight, boss.stop({ graceful: true, timeout: 5000 })])
   }
 }

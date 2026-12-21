@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { observe } from '../observability'
 import { createReadStream } from 'node:fs'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -29,6 +30,9 @@ async function s3() {
 }
 export const checksum = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
 export async function store(tx: Tx, file: Attachment) {
+  return observe('storage.write', () => persist(tx, file), { provider: mode })
+}
+async function persist(tx: Tx, file: Attachment) {
   const { id, name, mime, bytes } = file
   if (bytes.length > 20 * 1024 * 1024) throw new Problem('Choose a file under 20 MiB')
   const hash = checksum(bytes)
@@ -67,6 +71,11 @@ export async function store(tx: Tx, file: Attachment) {
   })
 }
 export async function streamFile(
+  file: Pick<Stored, 'storage' | 'checksum' | 'data'> & { id?: string },
+): Promise<ReadableStream<Uint8Array>> {
+  return observe('storage.read', () => openFile(file))
+}
+async function openFile(
   file: Pick<Stored, 'storage' | 'checksum' | 'data'> & { id?: string },
 ): Promise<ReadableStream<Uint8Array>> {
   if (file.storage === 'postgres') {

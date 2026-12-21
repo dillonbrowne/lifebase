@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { build } from '../../packages/observability/config'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Scalar } from '@scalar/hono-api-reference'
 import { z } from '@hono/zod-openapi'
@@ -17,6 +18,7 @@ import './collaboration'
 import './policies'
 import './workflows'
 import './backups'
+import './health'
 import './dav'
 import './productivity'
 import { claimed } from './identity'
@@ -135,7 +137,7 @@ const config = {
   openapi: '3.1.0',
   info: {
     title: 'Lifebase',
-    version: '1.0.0',
+    version: build.version,
     description:
       'Manage workspaces and share pages. Sign in to Studio or supply a workspace API key. MCP also accepts resource-bound OAuth tokens. Permissions are evaluated for every resource. Send the last known version on edits to detect conflicts.',
   },

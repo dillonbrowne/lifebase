@@ -67,6 +67,7 @@ export function project(r: Entry): Entry {
       tags: [],
       cover: '',
       parent: null,
+      folderPath: undefined,
       favorite: false,
     }
   const fields = rule(r.kind)?.readFields
@@ -79,6 +80,7 @@ export function project(r: Entry): Entry {
     tags: fields.includes('$tags') ? r.tags : [],
     links: fields.includes('$links') ? r.links : [],
     parent: fields.includes('$parent') ? r.parent : null,
+    folderPath: fields.includes('$parent') ? r.folderPath : undefined,
     cover: fields.includes('$cover') ? r.cover : '',
     data: Object.fromEntries(Object.entries(r.data).filter(([k]) => fields.includes(k))),
   }

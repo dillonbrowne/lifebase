@@ -13,8 +13,13 @@ import {
   mentions,
   definition,
   enabledLayouts,
+  folderPath,
+  hierarchyEnabled,
+  preferences,
+  record,
   layouts,
 } from '../packages/contracts'
+import { ancestors, descendants, folderPaths, outline } from '../packages/contracts/hierarchy'
 import { money, timezone } from '../packages/contracts/structured'
 import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
 import { initial } from '../packages/core/seed'
@@ -23,6 +28,52 @@ import { retention } from '../packages/contracts/backups'
 import { scaleQuantity, globMatches, checklist } from '../packages/contracts/productivity'
 import { amount, formatAmount } from '../packages/contracts/finance'
 import { nextReminder } from '../packages/core/reminders'
+import { accentPair, accents, selectedColor } from '../packages/ui/accent'
+
+it('keeps existing accent choices and validates personal colors even while monochrome', () => {
+  const prefs = initial(false).prefs
+  expect(selectedColor(prefs)).toBe(accents.Forest)
+  expect(accentPair(selectedColor({ accent: 'Indigo' }))).toEqual({ light: '#4946a6', dark: '#b9b8ff' })
+  expect(accentPair(selectedColor({ accent: 'Clay' }))).toEqual({ light: '#934627', dark: '#ffb99c' })
+  expect(selectedColor({ accent: 'Mono' })).toBe(accents.Forest)
+  expect(selectedColor(preferences.parse({ ...prefs, accent: 'Mono', accentColor: '#AB102F' }))).toBe(
+    '#ab102f',
+  )
+  for (const accentColor of ['#000', '#12345600', 'blue', '#g12345', '#fff; color:red', null])
+    expect(preferences.safeParse({ ...prefs, accent: 'Mono', accentColor }).success).toBe(false)
+})
+
+it('maintains AA text contrast on paper, hover surfaces and tinted selections across the color range', () => {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const luminance = (channels: number[]) =>
+    channels.reduce((total, byte, i) => {
+      const channel = byte / 255
+      const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      return total + linear * (i === 0 ? 0.2126 : i === 1 ? 0.7152 : 0.0722)
+    }, 0)
+  const colors: string[] = Object.values(accents)
+  for (const a of ['00', '40', '80', 'c0', 'ff'])
+    for (const b of ['00', '40', '80', 'c0', 'ff'])
+      for (const c of ['00', '40', '80', 'c0', 'ff']) colors.push('#' + a + b + c)
+  for (const color of colors) {
+    const pair = accentPair(color)
+    for (const mode of ['light', 'dark'] as const) {
+      const paper = mode === 'light' ? 255 : 20
+      const accent = rgb(pair[mode])
+      const tint = accent.map((x) => Math.round(0.09 * x + 0.91 * paper))
+      for (const surface of [
+        Array<number>(3).fill(paper),
+        rgb(mode === 'light' ? '#ededed' : '#272727'),
+        tint,
+      ]) {
+        const a = luminance(accent) + 0.05
+        const b = luminance(surface) + 0.05
+        expect(Math.max(a / b, b / a), `${mode} ${color}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  }
+})
+
 it('distinguishes local-day alarms from elapsed hours across the fall DST transition', () => {
   const doc = (trigger: string) =>
     ICAL.Component.fromString(`BEGIN:VCALENDAR
@@ -160,6 +211,85 @@ it('protects daily, weekly and monthly backups across the year boundary', () => 
   )
   expect(retention([...names, 'other-data'], { keep: 1, daily: 2, weekly: 2, monthly: 3 })).toEqual([])
   expect(retention(names, { keep: 1, daily: 1, weekly: 2, monthly: 2 })).toEqual([names[1], names[4]])
+})
+it('chooses hierarchy defaults per object and honors explicit overrides and adopted modules', () => {
+  const d = object('Library', 'Title', 'BookOpen', '#123456')
+  expect(hierarchyEnabled(d)).toBe(false)
+  expect(hierarchyEnabled({ ...d, hierarchy: true })).toBe(true)
+  for (const slug of ['books', 'people', 'contacts', 'recipes', 'notes']) {
+    expect(hierarchyEnabled({ ...d, slug })).toBe(true)
+    expect(hierarchyEnabled({ ...d, slug, hierarchy: false })).toBe(false)
+  }
+  expect(
+    hierarchyEnabled({ ...d, module: { id: 'books', source: 'books', fields: {}, version: 1 } }),
+  ).toBe(true)
+  expect(definition.parse(d)).not.toHaveProperty('hierarchy')
+})
+it('rejects ambiguous paths while accepting root, Unicode and nested names', () => {
+  for (const path of ['', 'Travel/日本/京都', 'Library/Design: 2026', Array(24).fill('x').join('/')])
+    expect(folderPath.safeParse(path).success).toBe(true)
+  for (const path of [
+    '/',
+    'A//B',
+    '../A',
+    'A/.',
+    'A/ B',
+    'A\\B',
+    'A\nB',
+    'x'.repeat(101),
+    Array(25).fill('x').join('/'),
+  ])
+    expect(folderPath.safeParse(path).success).toBe(false)
+})
+it('builds a scoped outline without losing filtered children or leaking hidden ancestors', () => {
+  const make = (title: string, parent: string | null = null, path = 'Library/Fiction') =>
+    record.parse({
+      kind: 'books',
+      title,
+      id: crypto.randomUUID(),
+      parent,
+      folderPath: path,
+      created: '',
+      updated: '',
+      version: 1,
+    })
+  const root = make('Series'),
+    child = make('Volume', root.id),
+    leaf = make('Appendix', child.id)
+  const other = make('Interview', root.id, 'Research')
+  const rows = [leaf, other, child, root]
+  expect([...folderPaths(rows)]).toEqual([
+    ['Library', 3],
+    ['Library/Fiction', 3],
+    ['Research', 1],
+  ])
+  expect(outline(rows, new Set()).map((x) => [x.title, x.depth])).toEqual([
+    ['Library', 0],
+    ['Fiction', 1],
+    ['Series', 2],
+    ['Volume', 3],
+    ['Appendix', 4],
+    ['Research', 0],
+    ['Interview', 1],
+  ])
+  expect(outline(rows, new Set([root.id, 'folder:Research'])).map((x) => x.title)).toEqual([
+    'Library',
+    'Fiction',
+    'Series',
+    'Research',
+  ])
+  expect(outline([leaf, child], new Set()).map((x) => x.title)).toEqual([
+    'Library',
+    'Fiction',
+    'Volume',
+    'Appendix',
+  ])
+  expect(ancestors(rows, leaf)).toEqual([root, child])
+  expect(ancestors([leaf], leaf)).toEqual([])
+  expect(descendants(rows, root.id)).toEqual(new Set(rows.map((x) => x.id)))
+  expect(descendants([child, { ...root, parent: child.id }], root.id)).toEqual(
+    new Set([root.id, child.id]),
+  )
 })
 it('keeps legacy layouts and rejects missing defaults or duplicate enabled views', () => {
   const d = object('People', 'Person', 'Users', '#123456')

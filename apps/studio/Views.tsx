@@ -1,5 +1,6 @@
 import { Grid } from './Grid'
 import { Codex } from './Productivity'
+import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
 import { useCapabilities } from './Capabilities'
 import { NetworkView } from './NetworkView'
@@ -13,12 +14,14 @@ import {
   Trash2,
   Settings2,
   BookmarkPlus,
+  FolderTree,
   ArrowDown,
   ArrowUp,
   X,
 } from 'lucide-react'
 import {
   enabledLayouts,
+  hierarchyEnabled,
   fieldTypes,
   type Definition,
   type Entry,
@@ -92,6 +95,16 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const [current, set] = useState(() => saved ?? defaultView(d))
   const v = enabledLayouts(d).includes(current.layout) ? current : { ...current, layout: d.layout }
   const [filter, expand] = useState(false)
+  const treeKey = hierarchyKey(d.slug)
+  const [tree, setTree] = useState(() =>
+    saved ? !!saved.hierarchy : sessionStorage.getItem(treeKey) === '1',
+  )
+  function browse(next: boolean) {
+    setTree(next)
+    if (!saved) sessionStorage.setItem(treeKey, next ? '1' : '0')
+  }
+  const hierarchical = hierarchyEnabled(d)
+  const showTree = hierarchical && tree
   const [saving, save] = useState(false)
   const rows = active(w, d.slug)
   const count = v.filters.length
@@ -101,7 +114,11 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
       ).length
     : rows.length
   function store(copy = false) {
-    const next = copy ? { ...v, id: crypto.randomUUID() } : v
+    const next = {
+      ...v,
+      id: copy ? crypto.randomUUID() : v.id,
+      hierarchy: hierarchical ? tree : v.hierarchy,
+    }
     run(
       api
         .saveView(next)
@@ -134,12 +151,20 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         <Select
           aria-label="Layout"
           value={v.layout}
-          onValueChange={(choice) => set({ ...v, layout: choice as View['layout'] })}
+          onValueChange={(choice) => {
+            browse(false)
+            set({ ...v, layout: choice as View['layout'] })
+          }}
         >
           {enabledLayouts(d).map((l) => (
             <Option key={l}>{l}</Option>
           ))}
         </Select>
+        {hierarchical && (
+          <Button variant="outline" aria-pressed={showTree} onClick={() => browse(!tree)}>
+            <FolderTree /> Hierarchy
+          </Button>
+        )}
         <Button variant="outline" onClick={() => expand(!filter)}>
           <SlidersHorizontal />
           Filter & sort{v.filters.length > 0 && ` (${v.filters.length})`}
@@ -213,7 +238,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
               ))}
             </Select>
           </div>
-          {v.layout === 'Table' && (
+          {!showTree && v.layout === 'Table' && (
             <div className="row wrap">
               Columns{' '}
               {d.fields.map((f) => (
@@ -280,11 +305,11 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           )}
         </div>
       )}
-      <DataView d={d} v={v} />
+      <DataView d={d} v={v} hierarchy={showTree} />
     </div>
   )
 }
-export function DataView({ d, v }: { d: Definition; v: View }) {
+export function DataView({ d, v, hierarchy = false }: { d: Definition; v: View; hierarchy?: boolean }) {
   const w = useWorkspace()
   if (d.slug !== v.kind || !enabledLayouts(d).includes(v.layout)) return <p>View unavailable.</p>
   const source = active(w, d.slug)
@@ -294,6 +319,7 @@ export function DataView({ d, v }: { d: Definition; v: View }) {
   )
   // Computed values are read-only. Row actions must work from the stored record.
   const rawRows = new Map(source.map((r) => [r.id, r]))
+  if (hierarchy) return <Hierarchy d={d} rows={filtered.map((row) => rawRows.get(row.id) ?? row)} />
   const rows = v.layout === 'Table' ? filtered : filtered.map((row) => rawRows.get(row.id) ?? row)
   if (!rows.length)
     return (

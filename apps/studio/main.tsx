@@ -1,6 +1,7 @@
 import { PromptHost, Action, Button, Menu, Item, IconButton, cn, usePanelWidth } from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
-import { useEffect, lazy, Suspense, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, lazy, Suspense, useMemo, useRef } from 'react'
+import { accentPair, accents, selectedColor } from '../../packages/ui/accent'
 import { Capabilities, capabilities } from './Capabilities'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { createRootRoute, createRouter, RouterProvider, useLocation } from '@tanstack/react-router'
@@ -24,6 +25,8 @@ import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Account
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { Sidebar, setCollapsed, useDesktop } from './Sidebar'
 import { Brand } from './Brand'
+import { repository } from './issues'
+import { startMeasurements } from './telemetry'
 import { ApiError } from '../../packages/sdk'
 import {
   queryKey,
@@ -32,6 +35,7 @@ import {
   show,
   client,
   useStudio,
+  usePreview,
   useWorkspace,
   active,
   Glyph,
@@ -99,7 +103,34 @@ function Session() {
   return <Studio />
 }
 import { Captures } from './Captures'
+function StudioTheme() {
+  const { prefs } = useWorkspace()
+  const appearance = usePreview((s) => s.appearance) ?? prefs
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const color = selectedColor(appearance)
+    const { light, dark } = accentPair(color)
+    root.style.setProperty('--palette', `light-dark(${light}, ${dark})`)
+    root.dataset['theme'] = appearance.theme
+    root.dataset['density'] = appearance.density
+    root.dataset['typeface'] = appearance.typeface
+    root.dataset['accent'] =
+      appearance.accent === 'Mono' ? 'Mono' : color === accents.Forest ? 'Forest' : 'Custom'
+    return () => {
+      root.style.removeProperty('--palette')
+      for (const key of ['theme', 'density', 'typeface', 'accent']) delete root.dataset[key]
+    }
+  }, [appearance])
+  return null
+}
 function Studio() {
+  const { data: release } = useQuery({
+    queryKey: ['release'],
+    queryFn: () => api.releaseInfo(),
+    staleTime: Infinity,
+    retry: false,
+  })
+  useEffect(() => (release?.browser ? startMeasurements() : undefined), [release?.browser])
   const w = useWorkspace(),
     s = useStudio(),
     path = useLocation().pathname
@@ -150,12 +181,8 @@ function Studio() {
     return () => opener?.focus()
   }, [drawer])
   useEffect(() => {
-    document.documentElement.dataset['theme'] = w.prefs.theme
-    document.documentElement.dataset['density'] = w.prefs.density
-    document.documentElement.dataset['accent'] = w.prefs.accent
-    document.documentElement.dataset['typeface'] = w.prefs.typeface
     document.title = `${title} · Lifebase`
-  }, [title, w.prefs])
+  }, [title])
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (e.key === 'Escape' && !e.defaultPrevented && !s.modal) s.sidebar(false)
@@ -182,6 +209,7 @@ function Studio() {
   const objects = sortedObjects(w).filter((x) => x.enabled)
   return (
     <Capabilities value={permissions}>
+      <StudioTheme />
       <div className={cn('app', compact && 'collapsed', drawer && 'mobile')}>
         {drawer && (
           <Action aria-label="Dismiss sidebar" className="scrim" onClick={() => s.sidebar(false)} />
@@ -230,7 +258,7 @@ function Studio() {
               <>
                 <ShareButton id={r.id} />
                 <IconButton title="Toggle favorite" onClick={() => change(r, { favorite: !r.favorite })}>
-                  <Star fill={r.favorite ? '#e5ab3e' : 'none'} />
+                  <Star fill={r.favorite ? 'var(--accent)' : 'none'} />
                 </IconButton>
                 <Menu
                   trigger={
@@ -374,7 +402,24 @@ function Studio() {
     </Capabilities>
   )
 }
-const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root })
+function Recovery() {
+  return (
+    <main className="login stack">
+      <Brand compact />
+      <h2>Studio couldn’t display this page.</h2>
+      <Button onClick={() => location.assign('/')}>Return home</Button>
+      <Button
+        variant="outline"
+        onClick={() =>
+          window.open(repository + '/issues/new?template=bug.yml', '_blank', 'noopener,noreferrer')
+        }
+      >
+        Report a bug
+      </Button>
+    </main>
+  )
+}
+const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root, errorComponent: Recovery })
 const router = createRouter({ routeTree: rootRoute, history, defaultNotFoundComponent: Root })
 const root = document.getElementById('root')
 if (root)

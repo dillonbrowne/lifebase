@@ -1,4 +1,5 @@
 import postgres from 'postgres'
+import { observe, rememberWrite } from '../observability'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { tenancy, runtimeRole, accessIndexes, retrieval } from '../permissions/schema'
 import { programmable, workflows, boundaries } from '../permissions/migration'
@@ -54,18 +55,19 @@ export const db = new Proxy(rootDB, {
   },
 })
 export function scoped<T>(identity: Principal, work: () => Promise<T>, snapshot = false) {
-  return rootDB.transaction(
-    async (tx) => {
-      await tx.execute(sql`set local role lifebase_runtime`)
-      await tx.execute(sql`select set_config('lb.tenant',${identity.tenant},true),set_config('lb.principal',${identity.id},true),
+  return observe('db.transaction', () =>
+    rootDB.transaction(
+      async (tx) => {
+        await tx.execute(sql`set local role lifebase_runtime`)
+        await tx.execute(sql`select set_config('lb.tenant',${identity.tenant},true),set_config('lb.principal',${identity.id},true),
     set_config('lb.job',${identity.job ? 'yes' : 'no'},true),set_config('lb.space',${identity.space ?? ''},true),
     set_config('lb.kinds',${identity.kinds?.join(',') ?? ''},true)`)
-      const policy = identity.policy
-      const limits = identity.recordScopes ?? []
-      const permissions = policy
-        ? JSON.stringify(Object.fromEntries(policy.objects.map((x) => [x.kind, x.allow])))
-        : '*'
-      await tx.execute(sql`select set_config('lb.policy',${permissions},true),
+        const policy = identity.policy
+        const limits = identity.recordScopes ?? []
+        const permissions = policy
+          ? JSON.stringify(Object.fromEntries(policy.objects.map((x) => [x.kind, x.allow])))
+          : '*'
+        await tx.execute(sql`select set_config('lb.policy',${permissions},true),
         set_config('lb.partial',${
           policy?.objects
             .filter((x) => x.readFields)
@@ -78,9 +80,10 @@ export function scoped<T>(identity: Principal, work: () => Promise<T>, snapshot 
         set_config('lb.shared',${limits.includes('shared') ? 'yes' : 'no'},true),
         set_config('lb.created',${limits.includes('created') ? 'yes' : 'no'},true),
         set_config('lb.assigned',${limits.includes('assigned') ? 'yes' : 'no'},true)`)
-      return context.run({ tx, identity }, work)
-    },
-    snapshot ? { isolationLevel: 'repeatable read' } : undefined,
+        return context.run({ tx, identity }, work)
+      },
+      snapshot ? { isolationLevel: 'repeatable read' } : undefined,
+    ),
   )
 }
 const tenant = () =>
@@ -444,6 +447,7 @@ export async function persist(tx: Tx, r: Entry, actor: string, event: string) {
     sql`delete from file_refs where record=${r.id} and not(file=any(${'{' + refs.join(',') + '}'}::uuid[]))`,
   )
   await tx.insert(revisions).values({ id: r.id, snapshot: row.value, actor, event })
+  rememberWrite(principal().tenant, r)
   if (
     process.env['LIFEBASE_WEBHOOK_URL'] &&
     actor !== 'Lifebase' &&

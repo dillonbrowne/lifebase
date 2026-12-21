@@ -1,0 +1,15 @@
+name: Bug report
+description: Report a reproducible problem in Lifebase.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: "Issues are public. Remove personal information and secrets. Use [private reporting](https://github.com/dillonbrowne/lifebase/security/advisories/new) for security concerns."
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug report
+      description: Include the expected result, what happened, steps to reproduce and your Lifebase version.
+      placeholder: Describe the problem using synthetic data.
+    validations:
+      required: true

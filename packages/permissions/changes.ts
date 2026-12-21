@@ -2,7 +2,7 @@ import { isDeepStrictEqual as same } from 'node:util'
 import type { Definition, Entry, Patch } from '../contracts'
 import { principal } from '../db'
 import { Problem } from '../core/service'
-import { fieldAllowed, globalPermission, permits, requireAction, rule } from './policy'
+import { canReadAllFields, fieldAllowed, globalPermission, permits, requireAction, rule } from './policy'
 import { conversionChecks } from './conversion'
 
 export function checkDefinition(next: Definition, old?: Definition, creating = new Set<string>()) {
@@ -37,6 +37,7 @@ export function checkDefinition(next: Definition, old?: Definition, creating = n
   if (old.enabled !== next.enabled) requireAction('schema.objects.disable', kind)
   if (
     next.layout !== old.layout ||
+    next.hierarchy !== old.hierarchy ||
     !same(old.enabledLayouts, next.enabledLayouts) ||
     !same(old.page, next.page)
   )
@@ -79,6 +80,13 @@ export function checkDefinition(next: Definition, old?: Definition, creating = n
     requireAction('schema.fields.update', kind)
 }
 
+export function movesRecord(input: Patch, old: Entry) {
+  return (
+    (input.parent !== undefined && old.parent !== input.parent) ||
+    (input.folderPath !== undefined && (old.folderPath ?? '') !== input.folderPath)
+  )
+}
+
 export function checkMutation(input: Patch, old?: Entry, canonical?: Entry): Patch {
   const p = principal()
   if (!p.policy) return input
@@ -95,8 +103,10 @@ export function checkMutation(input: Patch, old?: Entry, canonical?: Entry): Pat
   }
   if (input.trashed !== undefined && (old || input.trashed))
     requireAction(input.trashed ? 'records.archive' : 'records.restore', kind)
-  if (old && input.parent !== undefined && old.parent !== input.parent)
+  if (old && movesRecord(input, old)) {
     requireAction('records.move', kind)
+    if (!canReadAllFields(kind)) throw new Problem('Moving records requires full field visibility', 403)
+  }
   if (
     old &&
     (Object.keys(input).some((k) => !['version', 'favorite', 'trashed'].includes(k)) ||
@@ -104,10 +114,11 @@ export function checkMutation(input: Patch, old?: Entry, canonical?: Entry): Pat
   )
     requireAction('records.update', kind)
   const patch = { ...input }
-  for (const k of ['title', 'body', 'doc', 'links', 'tags', 'parent', 'cover'] as const) {
+  for (const k of ['title', 'body', 'doc', 'links', 'tags', 'parent', 'folderPath', 'cover'] as const) {
     const v = input[k]
     const changed = old ? !same(v, old[k]) : !!(Array.isArray(v) ? v.length : v)
-    if (v === undefined || fieldAllowed(kind, k === 'doc' ? '$body' : '$' + k, true)) continue
+    const key = k === 'doc' ? '$body' : k === 'folderPath' ? '$parent' : '$' + k
+    if (v === undefined || fieldAllowed(kind, key, true)) continue
     if (changed) throw new Problem('Cannot write this property', 403)
     delete patch[k]
   }

@@ -1,12 +1,12 @@
 :root {
-  --primary: #17674e;
-  --primary-hover: #12553f;
-  --focus-ring: color-mix(in srgb, var(--accent) 75%, var(--paper));
+  --primary: var(--accent);
+  --primary-hover: color-mix(in srgb, var(--accent) 84%, light-dark(black, white));
+  --focus-ring: color-mix(in srgb, var(--accent) 85%, var(--paper));
   --border-strong: color-mix(in srgb, var(--ink) 23%, var(--paper));
   --danger: light-dark(#ac302a, #ffaaa3);
   --control-height: 36px;
   --radius: 7px;
-  --popover-shadow: 0 12px 36px #122d211a, 0 3px 6px #122d210c;
+  --popover-shadow: 0 12px 36px #0000001a, 0 3px 6px #0000000c;
   --motion: 150ms;
 }
 :root[data-density='Compact'] {
@@ -15,17 +15,9 @@
 :root[data-density='Spacious'] {
   --control-height: 42px;
 }
-:root[data-accent='Indigo'] {
-  --primary: #4946a6;
-  --primary-hover: #37348d;
-  --accent: light-dark(#4946a6, #b9b8ff);
-  --tint: color-mix(in srgb, var(--accent) 12%, var(--paper));
-}
-:root[data-accent='Clay'] {
-  --primary: #934627;
-  --primary-hover: #73361c;
-  --accent: light-dark(#934627, #ffb99c);
-  --tint: color-mix(in srgb, var(--accent) 12%, var(--paper));
+:root[data-accent='Mono'] {
+  --accent: var(--ink);
+  --primary-hover: light-dark(#323232, #ddd);
 }
 :root[data-typeface='Serif'] .tiptap {
   font-family: var(--serif);
@@ -33,8 +25,8 @@
 }
 .btn.primary {
   background: var(--primary);
-  border-color: var(--primary-hover);
-  color: white;
+  border-color: var(--primary);
+  color: var(--paper);
 }
 .btn.primary:hover {
   background: var(--primary-hover);
@@ -219,7 +211,7 @@ summary:focus-visible {
 }
 .dateMenu .rdp-selected .rdp-day_button {
   background: var(--primary);
-  color: white;
+  color: var(--paper);
 }
 .dateMenu .rdp-caption_label {
   font-size: 14px;
@@ -255,7 +247,7 @@ input.checkbox {
   width: 5px;
   height: 9px;
   transform: translateY(-1px) rotate(45deg);
-  border: solid white;
+  border: solid var(--paper);
   border-width: 0 2px 2px 0;
 }
 .disclosure > summary {

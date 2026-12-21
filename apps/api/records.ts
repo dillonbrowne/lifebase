@@ -18,6 +18,7 @@ import {
 } from '@lifebase/core/service'
 import {
   definition,
+  hierarchyEnabled,
   id,
   create,
   patch,
@@ -232,6 +233,10 @@ app.openapi(
   async (c) => {
     const r = await get(c.req.valid('param').id)
     requireAction('records.duplicate', r.kind)
+    if (r.folderPath) {
+      const d = (await metadata(db, true)).objects.find((x) => x.slug === r.kind)
+      if (!d || !hierarchyEnabled(d)) delete r.folderPath
+    }
     return c.json(
       await save(
         {
@@ -274,6 +279,8 @@ app.openapi(
       favorite: _favorite,
       ...data
     } = await one(revision.snapshot)
+    // Missing paths in pre-hierarchy snapshots mean the record was at the root.
+    if (current.folderPath && data.folderPath === undefined) data.folderPath = ''
     return c.json(await save({ ...data, version: c.req.valid('json').version }, c.var.actor, id), 200)
   },
 )

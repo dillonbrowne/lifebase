@@ -1,0 +1,37 @@
+# Release runbook
+
+The root package version is shared by the API, MCP, Studio and image metadata. Use Semantic Versioning and `v`-prefixed Git tags. `0.1.0-rc.1` is a candidate; the first stable target is `0.1.0`. Keep `.github/release-please-manifest.json` synchronized. Use `alpha.N`, `beta.N` or `rc.N` suffixes for candidates.
+
+## Before public distribution
+
+1. Obtain the owner's license and visibility decisions. Add the approved `LICENSE`, update the README, NOTICE, contribution policy and package metadata, review third-party license texts, fonts and model redistribution terms. Review history for secrets and private data before changing visibility.
+2. Enable GitHub private vulnerability reporting, Issues and dependency graph. Check form links from a non-maintainer account. Configure Actions to allow pinned actions, GHCR writes, attestations and OIDC for the promotion job. Verify GHCR package visibility separately.
+3. Require the `gate` check on `main`, prevent force pushes/deletion and protect release tags. Configure `edge` and `release` environments for `main` only; require review for `release`. Set `RELEASE_PLEASE_TOKEN` to a narrowly scoped token able to create branches, PRs and labels and trigger PR checks. The default bot token requires permission to create PRs and its events may not trigger checks.
+4. The private repository can rehearse CI. CodeQL and dependency review run on public repositories. Edge publishing, version promotion and Release Please are disabled while private. No Actions run is proof of a release until signing, attestations and user installation have been verified.
+
+## Rehearse
+
+Install the frozen workspace, Docker with current BuildKit and Compose, Google Chrome and Playwright Firefox/WebKit. Build a previous local image or pull the prior release by digest. For the first baseline:
+
+```sh
+git archive 98624b1ab0717b8f97220754c17bea6d695f53e3 | docker build -t lifebase:previous -
+pnpm exec playwright install firefox webkit
+PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
+pnpm audit --prod --audit-level high
+actionlint
+gitleaks git --redact
+```
+
+The rehearsal uses generated databases, directories, sandbox sockets, S3 storage and Compose projects. It checks strict types, formatting, lint, generated SDK, units, builds, Storybook, accessibility, browser flows, accounts, DAV, modules, permissions, observability, backup and recovery, scale and performance. It verifies both a clean installation and upgrade with all modules, history, attachment reads, membership fingerprints, native embeddings and rollback from the pre-upgrade snapshot. Review `test-results/` locally; do not upload real instance data.
+
+Run **Lifebase → Run workflow** on `main` with **publish unchecked** for the hosted rehearsal. Nightly and manual jobs include backups, three browser engines, scale, performance and previous-version upgrade tests; push and manual runs test both native Linux architectures. Review Trivy output, SPDX inventories, test evidence, quality/coverage and OpenAPI assets. If a required job fails, fix and restart from the reviewed commit.
+
+## Promote
+
+Release Please prepares a version/changelog PR from conventional commits. Review the version, package manifest, migrations, recovery and compatibility notes. Merge it after CI. To publish a candidate or stable version explicitly dispatch **Lifebase** from current `main` with **publish checked** and approve the protected environment. This performs the full rehearsal again. No separate tag push is required.
+
+The promotion job loads the tested image archives, checks platform and OCI labels, pushes staging manifests and assembles an index by digest. It signs and verifies the index with keyless cosign and creates provenance with GitHub attestations. Regular pushes use `sha-<commit>` and `edge`; prereleases use the exact version and `beta`; stable releases use exact, minor, major and `latest`. The GitHub Release carries the digest-pinned Compose file, environment template, OpenAPI, SPDX inventories, monitoring bundle, documentation, license, notice and attested checksums.
+
+Verify the downloaded files, image, signatures and readiness on a clean host using [UPGRADES.md](UPGRADES.md). Confirm the release tag points to the checked SHA and inspect both platforms with `docker buildx imagetools inspect`. Test a backup, restore drill and collector delivery before announcing.
+
+If promotion fails after a registry write, inspect the staged index and existing tags before retrying. Do not overwrite a version or reuse a tag with different bytes. Repair missing assets from the original attested build or issue a newer patch. For a bad release, mark the affected version in release notes, direct operators to the previous verified digest and pre-upgrade recovery point, and publish a fix.

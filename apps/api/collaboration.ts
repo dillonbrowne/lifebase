@@ -119,8 +119,8 @@ async function list() {
   const placements = await db.execute(
     sql`select record,space from placements union select id,space from records where space is not null`,
   )
-  const ids = await db.execute<{ id: string; mine: boolean; editable: boolean }>(
-    sql`select id,owner_id=lb_user() mine,case when ${writer()} and lb_permit(kind,'records.update') then owner_id=lb_user() or lb_level(id)>=3 else false end editable from records`,
+  const ids = await db.execute<{ id: string; kind: string; mine: boolean; level: number }>(
+    sql`select id,kind,owner_id=lb_user() mine,case when ${writer()} and lb_permit(kind,'records.update') then case when owner_id=lb_user() then 5 else lb_level(id) end else 0 end as level from records`,
   )
   const assigned = await db.execute<{ record: string }>(
     sql`select distinct record from discussions where assigned=lb_user()`,
@@ -163,8 +163,13 @@ async function list() {
     notices,
     placements,
     shared: ids.filter((x) => !x.mine).map((x) => x.id),
-    editableShared: ids.filter((x) => !x.mine && x.editable).map((x) => x.id),
-    editableOwned: ids.filter((x) => x.mine && x.editable).map((x) => x.id),
+    editableShared: ids.filter((x) => !x.mine && x.level >= 3).map((x) => x.id),
+    manageableShared: ids
+      .filter(
+        (x) => !x.mine && x.level >= 4 && permits('records.move', x.kind) && canReadAllFields(x.kind),
+      )
+      .map((x) => x.id),
+    editableOwned: ids.filter((x) => x.mine && x.level >= 3).map((x) => x.id),
     owned: ids.filter((x) => x.mine).map((x) => x.id),
     assigned: assigned.map((x) => x.record),
     connections,

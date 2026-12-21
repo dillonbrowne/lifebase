@@ -54,7 +54,15 @@ export function capabilities(account: boolean, d?: Directory) {
         : d.policy.global.includes('schema.objects.create')
   const owned = new Set(d?.editableOwned ?? (d?.policy ? [] : d?.owned))
   const writable = new Set(d?.editableShared)
+  const managed = new Set(d?.manageableShared)
   const edit = (id: string) => writer && (!account || owned.has(id) || writable.has(id))
+  const move = (kind: string, id: string) =>
+    edit(id) &&
+    (!account || owned.has(id) || managed.has(id)) &&
+    allow(kind, 'records.move') &&
+    allow(kind, 'records.update') &&
+    fullRead(kind) &&
+    field(kind, '$parent')
   const instanceOwner = !account || d?.instanceOwner === true
   const manageMember = (member: Directory['members'][number]) =>
     admin && member.id !== d?.id && member.role !== 'owner' && (owner || member.role !== 'admin')
@@ -70,6 +78,7 @@ export function capabilities(account: boolean, d?: Directory) {
     design,
     field,
     edit,
+    move,
     modify,
     allow,
     any,

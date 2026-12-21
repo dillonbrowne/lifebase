@@ -6,3 +6,6 @@ ignoredOptionalDependencies:
 onlyBuiltDependencies:
   - esbuild
   - sharp
+overrides:
+  '@huggingface/transformers>sharp': 0.35.6
+  'onnxruntime-node>tar': 8.1.12

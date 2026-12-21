@@ -46,7 +46,7 @@ export async function exportArchive() {
       for (const f of files)
         body = body.replaceAll(`/api/v1/files/${f.id}`, `../${encodeURI(attachment(f))}`)
       const path = `${folder}/${safe(r.title)}`
-      const markdown = `---\n${stringify({ id: r.id, type: r.kind, title: r.title, tags: r.tags, data: r.data, links: r.links, parent: r.parent })}---\n\n${body}`
+      const markdown = `---\n${stringify({ id: r.id, type: r.kind, title: r.title, tags: r.tags, data: r.data, links: r.links, parent: r.parent, folderPath: r.folderPath })}---\n\n${body}`
       zip[zip[path + '.md'] ? `${path}-${r.id}.md` : path + '.md'] = strToU8(markdown)
     }
   }

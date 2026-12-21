@@ -1984,6 +1984,14 @@ textarea.source {
   display: block;
   overflow-wrap: anywhere;
 }
+.recordHeading {
+  flex: 1;
+  min-width: 0;
+}
+.recordHeading > .growText {
+  display: block;
+  width: 100%;
+}
 .recordMeta {
   display: flex;
   flex-wrap: wrap;

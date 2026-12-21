@@ -72,12 +72,14 @@ export function Grid({
               />
             )}
             {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
-            <Action className="growText" aria-label={r.title} onClick={() => openRecord(r.id)}>
-              <span>{r.title}</span>
+            <div className="recordHeading">
+              <Action className="growText" onClick={() => openRecord(r.id)}>
+                {r.title}
+              </Action>
               <span className="compactSummary">
                 <RecordSummary d={d} r={r} />
               </span>
-            </Action>
+            </div>
             <Actions r={r} />
           </div>
         )

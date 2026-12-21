@@ -140,10 +140,12 @@ export function RecordRow({
   return (
     <div className="row listRow">
       {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
-      <Action className="growText" aria-label={r.title} onClick={() => openRecord(r.id)}>
-        {r.title}
+      <div className="recordHeading">
+        <Action className="growText" onClick={() => openRecord(r.id)}>
+          {r.title}
+        </Action>
         {definition && <RecordSummary r={r} d={definition} />}
-      </Action>
+      </div>
       {r.trashed ? (
         <Button
           disabled={!can.modify(r.id) || !can.allow(r.kind, 'records.restore')}

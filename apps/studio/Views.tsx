@@ -1,4 +1,6 @@
 import { Grid } from './Grid'
+import { RecordSummary } from './records/RecordSummary'
+import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
@@ -305,6 +307,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   )
 }
 export function DataView({ d, v, hierarchy = false }: { d: Definition; v: View; hierarchy?: boolean }) {
+  const can = useCapabilities()
   const w = useWorkspace()
   if (d.slug !== v.kind || !enabledLayouts(d).includes(v.layout)) return <p>View unavailable.</p>
   const source = active(w, d.slug)
@@ -317,10 +320,12 @@ export function DataView({ d, v, hierarchy = false }: { d: Definition; v: View; 
     return (
       <div className="empty">
         No matching records.
-        <Button size="sm" variant="outline" onClick={() => show('create', d.slug)}>
-          <Plus />
-          Add {d.singular.toLowerCase()}
-        </Button>
+        {can.createKind(d.slug) && (
+          <Button size="sm" variant="outline" onClick={() => show('create', d.slug)}>
+            <Plus />
+            Add {d.singular.toLowerCase()}
+          </Button>
+        )}
       </div>
     )
   const Renderer = viewRegistry[v.layout]
@@ -335,7 +340,7 @@ type ViewProps = {
 }
 const viewRegistry = {
   Table: Grid,
-  List: ({ rows }: ViewProps) => <RecordList rows={rows} />,
+  List: ({ rows, d }: ViewProps) => <RecordList rows={rows} definition={d} />,
   Graph: ({ rows }: ViewProps) => <NetworkView rows={rows} />,
   Canvas: ({ rows }: ViewProps) => <NetworkView rows={rows} canvas />,
   Calendar: DatedView,
@@ -409,6 +414,7 @@ function Board({ d, v, rawRows, filtered }: ViewProps) {
                   {r.title}
                 </Action>
               </div>
+              <RecordSummary d={d} r={r} />
               {choice && can.edit(r.id) && can.field(r.kind, choice.key) && (
                 <Select
                   aria-label={'Move ' + r.title}
@@ -445,13 +451,8 @@ function Gallery({ rows, d }: ViewProps) {
             <Glyph record={r} tile size={22} />
           )}
           <strong>{r.title}</strong>
-          <small>
-            {r.body.slice(0, 140) ||
-              Object.values(r.data)
-                .filter((x) => !Array.isArray(x) && x !== thumbnail(r))
-                .map(valueText)
-                .join(' · ')}
-          </small>
+          {r.body && <small className="excerpt">{excerpt(r.body)}</small>}
+          <RecordSummary d={d} r={r} />
         </Action>
       ))}
     </div>

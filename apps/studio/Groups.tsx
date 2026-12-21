@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button, Checkbox, DatePicker, IconButton, Input, Textarea } from '../../packages/ui'
+import { Ellipsis, Plus } from 'lucide-react'
+import { Button, Checkbox, DatePicker, IconButton, Input, Textarea, Menu, Item } from '../../packages/ui'
+import { rowText } from './records/summary'
 import { isGroup, rowSchemas, type Row, type RowType } from '../../packages/contracts/structured'
 import type { Value } from '../../packages/contracts'
 
@@ -71,61 +72,35 @@ export function Rows({
           {type === 'steps' && <strong>{i + 1}.</strong>}
           <span className="grow">
             {row['section'] && <small>{row['section']} · </small>}
-            {Object.keys(schema.shape)
-              .filter((k) => !['section', 'optional', 'done'].includes(k) && row[k] !== undefined)
-              .map(
-                (k) =>
-                  `${k === 'condition' ? 'If ' : ''}${String(row[k])}${k === 'minutes' ? ' min' : ''}`,
-              )
-              .join(' · ')}
+            {rowText(type, row)}
             {row['optional'] && <small> · Optional</small>}
           </span>
           {set && !draft && (
-            <div className="row">
-              {rows.length > 1 && (
-                <>
-                  <IconButton
-                    type="button"
-                    title={`Move ${noun} ${i + 1} up`}
-                    disabled={!i}
-                    onClick={() => move(i, -1, row)}
-                  >
-                    <ArrowUp />
-                  </IconButton>
-                  <IconButton
-                    type="button"
-                    title={`Move ${noun} ${i + 1} down`}
-                    disabled={i === rows.length - 1}
-                    onClick={() => move(i, 1, row)}
-                  >
-                    <ArrowDown />
-                  </IconButton>
-                </>
-              )}
-              <IconButton
-                type="button"
-                title={`Edit ${noun} ${i + 1}`}
-                onClick={() => edit({ index: i, row })}
-              >
-                <Pencil />
-              </IconButton>
-              <IconButton
-                type="button"
-                title={`Remove ${noun} ${i + 1}`}
-                onClick={() => update(rows.filter((_, j) => i !== j))}
-              >
-                <Trash2 />
-              </IconButton>
-            </div>
+            <Menu
+              trigger={
+                <IconButton type="button" title={`Actions for ${noun} ${i + 1}`}>
+                  <Ellipsis />
+                </IconButton>
+              }
+            >
+              <Item onClick={() => edit({ index: i, row })}>Edit {noun}</Item>
+              {i > 0 && <Item onClick={() => move(i, -1, row)}>Move up</Item>}
+              {i < rows.length - 1 && <Item onClick={() => move(i, 1, row)}>Move down</Item>}
+              <Item onClick={() => update(rows.filter((_, j) => i !== j))}>Remove {noun}</Item>
+            </Menu>
           )}
         </div>
       ))}
       {set &&
         (draft ? (
           <div
-            className="stack panel"
+            className="rowDraft panel"
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) {
+              if (
+                e.key === 'Enter' &&
+                e.target instanceof HTMLInputElement &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault()
                 apply()
               }
@@ -154,7 +129,14 @@ export function Rows({
                   </label>
                 )
               return (
-                <label key={k}>
+                <label
+                  key={k}
+                  className={
+                    ['ingredient', 'instruction', 'item', 'street', 'section'].includes(k)
+                      ? 'wideField'
+                      : ''
+                  }
+                >
                   {title}
                   {k === 'instruction' ? (
                     <Textarea value={text} onChange={(e) => change(e.target.value)} />

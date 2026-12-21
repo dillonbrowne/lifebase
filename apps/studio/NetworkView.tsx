@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
+import { excerpt } from './records/summary'
 import type { Entry } from '../../packages/contracts'
 import { useRef, useMemo } from 'react'
 import {
@@ -237,7 +238,7 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
               </text>
               {canvas && (
                 <text y="20" textAnchor="middle" fill="currentColor" aria-hidden="true">
-                  {(r.body || d?.label || '').slice(0, 20)}
+                  {excerpt(r.body, 20) || d?.label}
                 </text>
               )}
             </g>

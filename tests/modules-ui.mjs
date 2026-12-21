@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
+import sharp from 'sharp'
 const url = process.env.LIFEBASE_TEST_URL
 if (!url) throw Error('Set LIFEBASE_TEST_URL to a disposable seeded instance')
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -259,11 +260,30 @@ try {
     before.records.filter((r) => r.kind === 'people'),
   )
   await page.keyboard.press('Escape')
+  await page.goto('/#/object/projects')
+  await page.locator('.gallery strong').first().waitFor()
+  assert.doesNotMatch(await page.locator('.gallery').innerText(), /##|\[\[|\{\{view:/)
+  await inspect('project-cards')
   await page.goto('/#/object/recipes')
   await button('Hierarchy').waitFor()
   await button('New recipe').click()
   await label('Title').fill('Sourdough ' + suffix)
+  const photo = {
+    name: 'bread.png',
+    mimeType: 'image/png',
+    buffer: await sharp({ create: { width: 64, height: 48, channels: 3, background: '#ab6d33' } })
+      .png()
+      .toBuffer(),
+  }
+  await label('Upload Photo').setInputFiles(photo)
+  await button('Replace').waitFor()
+  await button('Remove').click()
+  assert.equal(await page.locator('.mediaPicker img').count(), 0)
+  await label('Upload Photo').setInputFiles(photo)
   await label('Servings').fill('4')
+  await button('Replace').waitFor()
+  await label('Upload Photo').setInputFiles({ ...photo, name: 'replacement.png' })
+  await button('Replace').waitFor()
   await button('Add ingredient to Ingredients').click()
   await label('Ingredient').fill('Flour')
   await label('Quantity').fill('1 1/2')
@@ -274,6 +294,9 @@ try {
   await label('Minutes').fill('5')
   await button('Save step').click()
   await inspect('recipe-create')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await inspect('recipe-mobile')
+  assert(await page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Create/ })
@@ -282,6 +305,10 @@ try {
   const recipe = (await request('workspace')).records.find((r) => r.title === 'Sourdough ' + suffix)
   assert.equal(recipe.data.ingredients.rows[0].quantity, '1 1/2')
   assert.equal(recipe.data.steps.rows[0].minutes, 5)
+  assert.match(recipe.data.photo, /^\/api\/v1\/files\//)
+  assert.equal(recipe.data.servings, 4)
+  await page.locator('.mediaPicker img').waitFor()
+  assert.equal(await page.locator('article img[alt=Photo]').count(), 1)
   console.log('Mapped Contacts onto People and saved a structured recipe through Studio')
   assert.deepEqual(errors, [])
 } catch (e) {

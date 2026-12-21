@@ -11,6 +11,8 @@ import {
   Textarea,
   Form,
   FilePicker,
+  MediaPicker,
+  Rating,
   Checkbox,
   DatePicker,
   Menu,
@@ -23,6 +25,23 @@ import {
 import { PermissionMatrix, blankPolicy } from './PermissionMatrix'
 import { definition } from '../contracts'
 export default { title: 'Lifebase/Controls' }
+export function RecipeFields() {
+  const [value, set] = useState('')
+  const [rating, rate] = useState<number | ''>(4)
+  return (
+    <div className="stack">
+      <MediaPicker
+        label="Photo"
+        shape="landscape"
+        attached={!!value}
+        src={value}
+        set={set}
+        upload={async (file) => URL.createObjectURL(file)}
+      />
+      <Rating label="Rating" value={rating === '' ? undefined : rating} set={rate} />
+    </div>
+  )
+}
 export function ObjectPermissions() {
   const [value, change] = useState(blankPolicy)
   return (

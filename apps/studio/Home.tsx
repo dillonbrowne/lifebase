@@ -22,7 +22,8 @@ import {
   CalendarDays,
   SlidersHorizontal,
 } from 'lucide-react'
-import { day, shift, type Entry } from '../../packages/contracts'
+import { day, shift, type Entry, type Definition } from '../../packages/contracts'
+import { RecordSummary } from './records/RecordSummary'
 import { valueText } from '../../packages/contracts/structured'
 import { isGroup } from '../../packages/contracts/structured'
 import { mapped } from '../../packages/contracts/productivity'
@@ -126,13 +127,22 @@ export function TaskCheck({ r }: { r: Entry }) {
     </Action>
   )
 }
-export function RecordRow({ r, split = false }: { r: Entry; split?: boolean }) {
+export function RecordRow({
+  r,
+  split = false,
+  definition,
+}: {
+  r: Entry
+  split?: boolean
+  definition?: Definition | undefined
+}) {
   const can = useCapabilities()
   return (
     <div className="row listRow">
       {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
-      <Action className="growText" onClick={() => openRecord(r.id)}>
+      <Action className="growText" aria-label={r.title} onClick={() => openRecord(r.id)}>
         {r.title}
+        {definition && <RecordSummary r={r} d={definition} />}
       </Action>
       {r.trashed ? (
         <Button
@@ -159,10 +169,12 @@ export function RecordRow({ r, split = false }: { r: Entry; split?: boolean }) {
 }
 export function RecordList({
   rows,
+  definition,
   inbox = false,
   split = false,
 }: {
   rows: Entry[]
+  definition?: Definition
   inbox?: boolean
   split?: boolean
 }) {
@@ -182,7 +194,7 @@ export function RecordList({
             <RecordRow r={r} />
           </div>
         ) : (
-          <RecordRow key={r.id} r={r} split={split} />
+          <RecordRow key={r.id} r={r} split={split} definition={definition} />
         ),
       )}
       {rows.length > limit && (

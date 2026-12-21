@@ -4,6 +4,7 @@ import {
   Disclosure,
   DisclosureTitle,
   Input,
+  Textarea,
   TextLink,
   Form,
   SearchPicker,
@@ -193,7 +194,12 @@ function Highlights({ r, d }: { r: Entry; d: Definition }) {
   const w = useWorkspace()
   const data = compute(r, d, w.records).data
   const chosen = (d.page.highlights ?? []).flatMap((k) =>
-    d.fields.filter((f) => f.key === k && data[k] !== undefined),
+    d.fields.filter(
+      (f) =>
+        f.key === k &&
+        data[k] !== undefined &&
+        (f.type !== 'photo' || d.page.hidden.includes('Properties')),
+    ),
   )
   if (!chosen.length) return null
   return (
@@ -681,12 +687,19 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
           </div>
         </div>
       )}
-      <Input
+      <Textarea
+        rows={1}
         aria-label="Page title"
         readOnly={!can.field(r.kind, '$title')}
         className="pageTitle"
         value={entry.title}
-        onChange={(e) => edit({ title: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+        }}
+        onChange={(e) => edit({ title: e.target.value.replace(/[\r\n]+/g, ' ') })}
         placeholder="Untitled"
       />
       <Highlights r={entry} d={d} />

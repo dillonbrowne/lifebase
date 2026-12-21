@@ -5,7 +5,8 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button, Checkbox, DataTable, Action, confirmAction } from '../../packages/ui'
 import { fieldTypes, type Definition, type View } from '../../packages/contracts'
 import { api, run, refresh, change, openRecord, Glyph, show } from './store'
-import { FieldInput, FieldValue, assign } from './Fields'
+import { FieldInput, FieldValue, assign, photoShape } from './Fields'
+import { RecordSummary } from './records/RecordSummary'
 import { TaskCheck, Actions } from './Home'
 import { useCapabilities } from './Capabilities'
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table'
@@ -71,8 +72,11 @@ export function Grid({
               />
             )}
             {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
-            <Action className="growText" onClick={() => openRecord(r.id)}>
+            <Action className="growText" aria-label={r.title} onClick={() => openRecord(r.id)}>
               {r.title}
+              <span className="compactSummary">
+                <RecordSummary d={d} r={r} />
+              </span>
             </Action>
             <Actions r={r} />
           </div>
@@ -101,10 +105,18 @@ export function Grid({
           !can.field(r.kind, f.key) ||
           (fieldTypes[f.type].editor === 'file' && !can.allow(r.kind, 'files.upload'))
         )
-          return <FieldValue download={can.download(r.kind)} f={f} value={r.data[f.key]} />
+          return (
+            <FieldValue
+              shape={photoShape(d)}
+              download={can.download(r.kind)}
+              f={f}
+              value={r.data[f.key]}
+            />
+          )
         return (
           raw && (
             <FieldInput
+              shape={photoShape(d)}
               download={can.download(r.kind)}
               key={r.version}
               f={f}
@@ -252,10 +264,12 @@ export function Grid({
         </DataTable>
       </div>
       <div className="row between mt-2">
-        <Button variant="ghost" onClick={() => show('create', d.slug)}>
-          + Add {d.singular.toLowerCase()}
-        </Button>
-        <small>Alt + arrows to move between cells</small>
+        {can.createKind(d.slug) && (
+          <Button variant="ghost" onClick={() => show('create', d.slug)}>
+            + Add {d.singular.toLowerCase()}
+          </Button>
+        )}
+        <small className="gridHint">Alt + arrows to move between cells</small>
       </div>
     </>
   )

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { excerpt, rowText, summary } from '../apps/studio/records/summary'
 import { appleProfile } from '../apps/studio/device-profile'
 import { reconcile } from '../apps/studio/offline-vault'
 import { connectionInput, pushCommand, suggestedTasks } from '../packages/contracts/sync'
@@ -26,6 +27,32 @@ import { ancestors, descendants, folderPaths, outline } from '../packages/contra
 import { money, timezone } from '../packages/contracts/structured'
 import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
 
+it('previews prose without Markdown, attachment paths, embed commands or broken words', () => {
+  expect(
+    excerpt(
+      '## **Roadmap**\n\n- [ ] Visit [[Japan trip]]\n- [Read](https://example.org)\n\n![Photo](/api/v1/files/key)\n{{view:tasks}}',
+    ),
+  ).toBe('Roadmap Visit Japan trip Read')
+  expect(excerpt('hello **world** 👋', 13)).toBe('hello world 👋')
+  expect(excerpt('hello **world** 👋', 12)).toBe('hello world…')
+  expect(rowText('ingredients', { quantity: '1 1/2', unit: 'cups', ingredient: 'flour' })).toBe(
+    '1½ cups flour',
+  )
+  const d = object('Media', 'Photo', 'Image', '#336688', [
+    property('File', 'file'),
+    property('Steps', 'steps'),
+  ])
+  const r = record.parse({
+    id: crypto.randomUUID(),
+    kind: d.slug,
+    title: 'x',
+    created: 'today',
+    updated: 'today',
+    version: 1,
+    data: { file: '/api/v1/files/private', steps: { rows: [{ instruction: 'long content' }] } },
+  })
+  expect(summary(d, r).map((x) => x.label)).toEqual(['Steps: 1'])
+})
 it('rebases offline title changes without replacing newer text or rich documents', () => {
   const row = record.parse({
     id: crypto.randomUUID(),

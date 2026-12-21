@@ -7,6 +7,9 @@ import {
   Action,
   TextLink,
   FilePicker,
+  MediaPicker,
+  Rating,
+  type MediaShape,
   Textarea,
   Input,
   Form,
@@ -17,7 +20,9 @@ import {
   Item,
   IconButton,
 } from '../../packages/ui'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { displayValue } from './records/summary'
+import { mapped } from '../../packages/contracts/productivity'
 import { Rows } from './Groups'
 import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
@@ -59,6 +64,13 @@ import {
 } from './store'
 
 type Data = Entry['data']
+export function photoShape(d: Definition): MediaShape {
+  if (d.module?.id === 'contacts' || d.slug === 'people') return 'avatar'
+  return d.module?.id === 'kitchen' ? 'landscape' : 'product'
+}
+function fileUrl(value: Value | undefined) {
+  return typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value) ? value : undefined
+}
 export function assign(data: Data, f: Field, value: Value) {
   const next = { ...data }
   if (value === '' || (Array.isArray(value) && !value.length)) delete next[f.key]
@@ -70,12 +82,16 @@ export function FieldInput({
   value,
   set,
   inline = false,
+  shape = 'product',
+  pending,
   download = true,
 }: {
   f: Field
   value: Value | undefined
   set: (v: Value) => void
   inline?: boolean
+  shape?: MediaShape
+  pending?: ((busy: boolean) => void) | undefined
   download?: boolean
 }) {
   const w = useWorkspace()
@@ -185,18 +201,19 @@ export function FieldInput({
   }
   if (editor === 'file')
     return (
-      <div>
-        <FieldValue f={f} value={value} download={download} />
-        <FilePicker
-          aria-label={`Upload ${f.label}`}
-          {...(f.type === 'photo' ? { accept: 'image/jpeg,image/png,image/webp' } : {})}
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) run(api.upload(file).then(set))
-          }}
-        />
-      </div>
+      <MediaPicker
+        shape={f.type === 'photo' ? shape : 'file'}
+        label={f.label}
+        src={download ? fileUrl(value) : undefined}
+        attached={!!fileUrl(value)}
+        inline={inline}
+        upload={(file) => api.upload(file)}
+        set={set}
+        pending={pending}
+      />
     )
+  if (f.type === 'rating' && !inline)
+    return <Rating label={f.label} value={typeof value === 'number' ? value : undefined} set={set} />
   if (editor === 'long' && !inline)
     return <Textarea aria-label={f.label} value={text} onChange={(e) => set(e.target.value)} />
   const type = numeric ? 'number' : ['url', 'email'].includes(f.type) ? f.type : 'text'
@@ -207,8 +224,20 @@ export function FieldInput({
     <Input
       aria-label={f.label}
       type={type}
-      step="any"
-      placeholder={f.type === 'money' ? 'USD 19.95' : f.type === 'timezone' ? 'Europe/London' : 'Empty'}
+      step={f.type === 'rating' ? 1 : 'any'}
+      placeholder={
+        f.type === 'money'
+          ? 'USD 19.95'
+          : f.type === 'timezone'
+            ? 'Europe/London'
+            : f.type === 'duration'
+              ? 'Minutes'
+              : f.type === 'url'
+                ? 'https://…'
+                : inline
+                  ? '—'
+                  : `Add ${f.label.toLowerCase()}`
+      }
       {...(inline
         ? {
             defaultValue: text,
@@ -227,10 +256,12 @@ export function FieldValue({
   f,
   value,
   download = true,
+  shape = 'product',
 }: {
   f: Field
   value: Value | undefined
   download?: boolean
+  shape?: MediaShape
 }) {
   const w = useWorkspace()
   const spec = fieldTypes[f.type]
@@ -238,7 +269,7 @@ export function FieldValue({
     return <Rows label={f.label} type={spec.type} value={value} />
   if (f.type === 'photo' && typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value))
     return download ? (
-      <img alt={f.label} src={value} className="size-16 rounded-full object-cover" />
+      <img alt={f.label} src={value} className={`photoValue ${shape}`} />
     ) : (
       <span>Photo</span>
     )
@@ -261,6 +292,9 @@ export function FieldValue({
   }
   if (f.type === 'file' && typeof value === 'string' && value.startsWith('/api/v1/files/'))
     return download ? <TextLink href={value}>Download</TextLink> : <span>Attachment</span>
+  if (f.type === 'rating' && typeof value === 'number') return <Rating label={f.label} value={value} />
+  if (['duration', 'percentage', 'progress', 'date'].includes(f.type))
+    return <span>{displayValue(f, value)}</span>
   return (
     <span>
       {Array.isArray(value)
@@ -273,16 +307,45 @@ export function FieldValue({
     </span>
   )
 }
-export function Properties({ d, data, set }: { d: Definition; data: Data; set?: (data: Data) => void }) {
+export function Properties({
+  d,
+  data,
+  set,
+  pending,
+}: {
+  d: Definition
+  data: Data
+  set?: (data: Data) => void
+  pending?: (busy: boolean) => void
+}) {
   const can = useCapabilities()
+  const recipe = d.module?.id === 'kitchen' && d.module.source === 'recipes'
+  const order = recipe
+    ? [
+        'photo',
+        'servings',
+        'prep_minutes',
+        'cook_minutes',
+        'rating',
+        'ingredients',
+        'steps',
+        'source',
+      ].map((k) => mapped(d, k))
+    : []
+  const rank = (f: Field) => (order.includes(f.key) ? order.indexOf(f.key) : order.length)
   return (
-    <div className="properties">
+    <div className={recipe ? 'properties recipeFields' : 'properties'}>
       {d.fields
         .filter((f) => set || data[f.key] !== undefined)
+        .sort((a, b) => rank(a) - rank(b))
         .map((f) => (
           <div
             key={f.key}
-            className={fieldTypes[f.type].editor === 'group' ? 'property structured' : 'property'}
+            className={
+              'property' +
+              (fieldTypes[f.type].editor === 'group' || f.type === 'photo' ? ' structured' : '') +
+              (recipe && [1, 2, 3].includes(rank(f)) ? ' brief' : '')
+            }
           >
             <span>
               {f.label}
@@ -292,13 +355,20 @@ export function Properties({ d, data, set }: { d: Definition; data: Data; set?: 
             can.field(d.slug, f.key) &&
             (fieldTypes[f.type].editor !== 'file' || can.allow(d.slug, 'files.upload')) ? (
               <FieldInput
+                shape={photoShape(d)}
+                pending={pending}
                 download={can.download(d.slug)}
                 f={f}
                 value={data[f.key]}
                 set={(v) => set(assign(data, f, v))}
               />
             ) : (
-              <FieldValue download={can.download(d.slug)} f={f} value={data[f.key]} />
+              <FieldValue
+                shape={photoShape(d)}
+                download={can.download(d.slug)}
+                f={f}
+                value={data[f.key]}
+              />
             )}
           </div>
         ))}
@@ -447,7 +517,10 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const [body, write] = useState(d?.template ?? '')
   const [details, expand] = useState(false)
   const [media, setMedia] = useState(false)
-  const [busy, load] = useState(false)
+  const [uploads, count] = useState(0)
+  const pending = useCallback((active: boolean) => count((n) => n + (active ? 1 : -1)), [])
+  const [saving, load] = useState(false)
+  const busy = saving || uploads > 0
   if (!d) return null
   const selected = d
   const location = !capture && hierarchyEnabled(d) && can.field(d.slug, '$parent')
@@ -470,7 +543,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   }
   return (
     <Form
-      className="stack"
+      className="stack recordForm"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -478,7 +551,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
     >
       <Select
         aria-label="Object type"
-        disabled={media}
+        disabled={media || busy}
         value={d.slug}
         onValueChange={(choice) => {
           const next = w.objects.find((x) => x.slug === choice)
@@ -519,7 +592,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         </Button>
       )}
       {(!capture || details || d.fields.some((x) => x.required)) && (
-        <Properties d={d} data={data} set={set} />
+        <Properties key={d.slug} d={d} data={data} set={set} pending={pending} />
       )}
       <Textarea
         rows={4}
@@ -538,7 +611,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
             attach={(link) => write((text) => [text, link].filter(Boolean).join('\n'))}
           />
         )}
-      <div className="row wrap end">
+      <div className="row wrap end formFooter">
         {capture && can.captureLocally(d) && (
           <Button
             type="button"

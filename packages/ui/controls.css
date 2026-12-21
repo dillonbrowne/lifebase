@@ -1,3 +1,76 @@
+.recordProgress {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.recordProgress .track {
+  flex: 1;
+  margin: 0;
+}
+.rating.row {
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.rating .action {
+  font-size: 22px;
+  color: var(--accent);
+  width: 30px;
+  min-height: 34px;
+}
+.rating input[type='number'] {
+  width: 58px;
+  margin-left: 4px;
+}
+.mediaPicker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.mediaPicker:not(.file, .compactMedia) {
+  background: var(--soft);
+  border: 1px dashed var(--border-strong);
+  padding: 14px;
+  border-radius: 10px;
+}
+.mediaPicker.file {
+  align-items: flex-start;
+}
+.mediaPicker img,
+.photoValue {
+  width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  max-height: 245px;
+}
+.mediaPicker.landscape img,
+.photoValue.landscape {
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.mediaPicker.avatar img,
+.photoValue.avatar {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mediaPicker.compactMedia img,
+td .photoValue {
+  width: 48px;
+  height: 48px;
+}
+.mediaPicker.compactMedia .row {
+  gap: 4px;
+}
+.mediaPicker .cameraAction {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mediaPicker .cameraAction {
+    display: inline-flex;
+  }
+}
 :root {
   --primary: var(--accent);
   --primary-hover: color-mix(in srgb, var(--accent) 84%, light-dark(black, white));

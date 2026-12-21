@@ -35,7 +35,7 @@ services:
       - traces:/var/tempo
     restart: unless-stopped
   grafana:
-    image: grafana/grafana:12.3.1
+    image: grafana/grafana:13.4.0
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set a Grafana administrator password}
       GF_ANALYTICS_REPORTING_ENABLED: 'false'

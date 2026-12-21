@@ -125,6 +125,8 @@ try {
     await probe(name, {
       OTEL_EXPORTER_OTLP_ENDPOINT: protocol === 'grpc' ? `http://127.0.0.1:${port('4317')}` : http,
       OTEL_EXPORTER_OTLP_PROTOCOL: protocol,
+      OTEL_EXPORTER_OTLP_TIMEOUT: '3000',
+      LIFEBASE_INSTANCE_ID: `replica-${name}`,
     })
     let text = ''
     for (let n = 0; n < 60; n++) {
@@ -141,6 +143,9 @@ try {
       'resourceLogs',
       'resourceMetrics',
       'resourceSpans',
+      'service.instance.id',
+      `replica-${name}`,
+      'lifebase.role',
       'lifebase.backup.publish.operations',
       'lifebase.backup.verify.operations',
       'lifebase.sync.auth_failures',

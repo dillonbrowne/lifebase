@@ -17,12 +17,16 @@ export async function definitions(client: Tx | typeof db = db) {
 }
 export async function byIds(ids: string[], client: Tx | typeof db = db) {
   if (!ids.length) return []
-  return (
-    await client
-      .select({ value: records.value })
-      .from(records)
-      .where(inArray(records.id, [...new Set(ids)]))
-  ).map((r) => r.value)
+  const keys = [...new Set(ids)]
+  // A filtered rollup may reference more rows than PostgreSQL's bind parameter
+  // limit. Keep it a single RLS-scoped lookup even for very wide graphs.
+  const membership =
+    keys.length < 4096
+      ? inArray(records.id, keys)
+      : sql`${records.id}=any(array(select jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb)::uuid))`
+  return (await client.select({ value: records.value }).from(records).where(membership)).map(
+    (r) => r.value,
+  )
 }
 export async function dependencies(tx: Tx, r: Entry, d: Definition) {
   const ids = related(r, d)

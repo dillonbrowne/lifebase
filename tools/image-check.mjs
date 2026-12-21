@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID, randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
 import manifest from '../package.json' with { type: 'json' }
@@ -14,6 +17,7 @@ const env = {
   HOME: process.env.HOME,
   POSTGRES_PASSWORD: randomBytes(20).toString('hex'),
   LIFEBASE_PASSWORD: randomBytes(20).toString('hex'),
+  BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
   LIFEBASE_SAMPLE: 'true',
   LIFEBASE_SANDBOX: '/run/lifebase/code.sock',
   LIFEBASE_PORT: String(20000 + (process.pid % 20000)),
@@ -71,6 +75,91 @@ async function call(path, body, method = body ? 'POST' : 'GET') {
   return res.json()
 }
 const api = (path, ...args) => call('v1/' + path, ...args)
+async function clusterCheck(id, checkDevice, cursor) {
+  // Reuse only this rehearsal's database and mount its old attachments for
+  // conversion. The serving containers then get no persistent volume at all.
+  const dir = mkdtempSync(join(tmpdir(), 'lb-cluster-'))
+  const settings = join(dir, 'roles.env')
+  const overlay = join(dir, 'network.yaml')
+  writeFileSync(
+    settings,
+    [
+      `DATABASE_URL=postgres://postgres:${env.POSTGRES_PASSWORD}@postgres/lifebase`,
+      `LIFEBASE_URL=${origin}`,
+      `BETTER_AUTH_SECRET=${env.BETTER_AUTH_SECRET}`,
+      `LIFEBASE_PASSWORD=${env.LIFEBASE_PASSWORD}`,
+      `LIFEBASE_WRAPPING_KEY=${randomBytes(32).toString('hex')}`,
+      'LIFEBASE_STORAGE=postgres',
+      'LIFEBASE_CACHE_MODE=off',
+    ].join('\n'),
+    { mode: 0o600 },
+  )
+  writeFileSync(overlay, `networks:\n  default: { external: true, name: ${project}_default }\n`)
+  const cluster = (...args) =>
+    execFileSync(
+      'docker',
+      [
+        'compose',
+        '--env-file',
+        '/dev/null',
+        '-p',
+        project + '-cluster',
+        '-f',
+        'deploy/cluster.compose.yaml',
+        '-f',
+        overlay,
+        ...args,
+      ],
+      { env: { ...env, LIFEBASE_CLUSTER_ENV: settings }, encoding: 'utf8', timeout: 180000 },
+    )
+  try {
+    compose('stop', 'lifebase', 'sandbox')
+    cluster('run', '--rm', '--no-deps', 'migrate')
+    cluster(
+      'run',
+      '--rm',
+      '--no-deps',
+      '-e',
+      'LIFEBASE_ROLE=maintenance',
+      '-e',
+      'LIFEBASE_MAINTENANCE=attachments',
+      '-v',
+      `${project}_attachments:/app/.lifebase/files:ro`,
+      'migrate',
+    )
+    cluster('up', '-d', '--wait', '--wait-timeout', '120')
+    for (let i = 0; i < 60; i++) {
+      if (
+        await fetch(origin + '/ready').then(
+          (r) => r.ok,
+          () => false,
+        )
+      )
+        break
+      await delay(500)
+    }
+    const health = await api('system-health')
+    assert.deepEqual(health.replicas, { apis: 2, workers: 1 })
+    assert.equal(health.cache.status, 'disabled')
+    assert.equal(await checkDevice(), cursor)
+    assert.equal(
+      await (
+        await fetch(`${origin}/api/v1/files/${id}`, { headers: { cookie, connection: 'close' } })
+      ).text(),
+      'upgrade fixture',
+    )
+    assert.equal(sql("select count(*) from attachments where storage<>'postgres'"), '0')
+    console.log(
+      'Read-only Compose replicas, gateway, retained session, device cursor and converted attachments passed',
+    )
+  } finally {
+    try {
+      cluster('down', '--remove-orphans')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+}
 async function start() {
   compose('up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '120')
   for (const path of ['/health', '/ready', '/'])
@@ -185,7 +274,8 @@ try {
   } else assert.equal((await api('system-health')).cache.status, 'disabled')
   await api('records', { kind: 'notes', title: 'Only on candidate' })
   console.log('Candidate startup, persistence, permissions, integrity, sandbox, model and write passed')
-  if (previous) {
+  if (!previous) await clusterCheck(id, checkDevice, cursor)
+  else {
     compose('stop', 'lifebase', 'sandbox')
     env.LIFEBASE_IMAGE = previous
     compose(

@@ -32,6 +32,15 @@ try {
   console.log(plan.map((x) => x['QUERY PLAN']).join('\n'))
   for (let i = 0; i < 10; i++) await indexBatch()
   const ids = await sql`select id from records order by id limit 60`
+  const { byIds } = await import('../packages/db/repository.ts')
+  const wide = Array.from({ length: 66000 }, () => crypto.randomUUID())
+  const lookup = performance.now()
+  const found = await scoped(principal(), () => byIds([...wide, ...ids.map((x) => x.id), ids[0].id]))
+  assert.equal(found.length, ids.length)
+  console.log(
+    '66,061 reference lookup, 60 visible matches, ms:',
+    (performance.now() - lookup).toFixed(1),
+  )
   console.log('100,000 notes; local pgvector; 120 embedded notes;', platform(), arch(), cpus()[0].model)
   const run = async (label, action) => {
     const times = []

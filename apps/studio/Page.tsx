@@ -33,6 +33,7 @@ import { compute } from '../../packages/core/query'
 import {
   api,
   active,
+  activeById,
   useWorkspace,
   refresh,
   problem,
@@ -305,18 +306,20 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
   }, [r, queue])
   const all = useMemo(() => active(w).filter((x) => x.id !== entry.id), [w, entry.id])
   const blocked = useMemo(() => descendants(all, entry.id), [all, entry.id])
-  const { backlinks, unlinked } = useMemo(() => {
+  const { backlinks, unlinked, children } = useMemo(() => {
     const backlinks: Entry[] = [],
+      children: Entry[] = [],
       unlinked: Entry[] = []
     const title = entry.title.toLowerCase()
     const types = new Map(w.objects.map((d) => [d.slug, d]))
     for (const x of all) {
+      if (x.parent === entry.id) children.push(x)
       const def = types.get(x.kind)
       if (mentions(x.body).includes(title) || (def && related(x, def).includes(entry.id)))
         backlinks.push(x)
       else if (title && x.body.toLowerCase().includes(title)) unlinked.push(x)
     }
-    return { backlinks, unlinked }
+    return { backlinks, unlinked, children }
   }, [all, entry.id, entry.title, w.objects])
   const d = w.objects.find((x) => x.slug === entry.kind)
   if (!d) return null
@@ -325,7 +328,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
     set((prev) => ({ ...prev, ...p }) as Entry)
     queue.schedule(p)
   }
-  const parent = all.find((x) => x.id === entry.parent)
+  const parent = entry.parent && activeById(w, entry.parent)
   const hierarchy = hierarchyEnabled(d)
   const move = manage && can.move(r.kind, r.id) && d.hierarchy !== false
   const sections = {
@@ -373,7 +376,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
                 items={all.filter((x) => !blocked.has(x.id) && can.edit(x.id))}
                 selected={[entry.parent ?? '']}
                 onSelect={(id) => {
-                  const target = all.find((x) => x.id === id)
+                  const target = activeById(w, id)
                   edit({
                     parent: id || null,
                     ...(hierarchy && target?.kind === entry.kind
@@ -474,7 +477,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
           <div key={i} className="row listRow">
             <span>{l.label}</span>
             <Action onClick={() => openRecord(l.to)}>
-              {all.find((x) => x.id === l.to)?.title ?? 'Trashed page'}
+              {activeById(w, l.to)?.title ?? 'Trashed page'}
             </Action>
             <small>
               {l.fromDate} {l.toDate && `– ${l.toDate}`}
@@ -509,7 +512,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
             Child page
           </Button>
         )}
-        <RecordList rows={all.filter((x) => x.parent === entry.id)} split />
+        <RecordList rows={children} split />
       </>
     ),
     Backlinks: (
@@ -704,13 +707,13 @@ function Related({ r }: { r: Entry }) {
   const w = useWorkspace()
   const [open, set] = useState(false)
   const { data, isFetching } = useQuery({
-    queryKey: ['related', r.id, r.version],
+    queryKey: ['related', api.namespace, r.id, r.version],
     enabled: open,
     queryFn: () => api.search((r.title + ' ' + r.body).slice(0, 300)),
   })
   const rows = (data ?? [])
     .filter((x) => x.id !== r.id)
-    .flatMap((item) => active(w).filter((x) => x.id === item.id))
+    .flatMap((item) => activeById(w, item.id) ?? [])
     .slice(0, 6)
   return (
     <Disclosure onToggle={(e) => set(e.currentTarget.open)}>

@@ -221,21 +221,33 @@ export function useStatus() {
     refetchInterval: 15000,
   }).data
 }
-const indexes = new WeakMap<Entry[], { active: Entry[]; byKind: Map<string, Entry[]> }>()
-export function active(w: Workspace, kind?: string) {
+const indexes = new WeakMap<
+  Entry[],
+  { active: Entry[]; byKind: Map<string, Entry[]>; byId: Map<string, Entry> }
+>()
+function visibleRows(w: Workspace) {
   let index = indexes.get(w.records)
   if (!index) {
     const rows = w.records.filter((x) => !x.trashed)
     const byKind = new Map<string, Entry[]>()
+    const byId = new Map<string, Entry>()
     for (const row of rows) {
+      byId.set(row.id, row)
       const group = byKind.get(row.kind)
       if (group) group.push(row)
       else byKind.set(row.kind, [row])
     }
-    index = { active: rows, byKind }
+    index = { active: rows, byKind, byId }
     indexes.set(w.records, index)
   }
+  return index
+}
+export function active(w: Workspace, kind?: string) {
+  const index = visibleRows(w)
   return kind ? (index.byKind.get(kind) ?? []) : index.active
+}
+export function activeById(w: Workspace, id: string) {
+  return visibleRows(w).byId.get(id)
 }
 export function problem(err: unknown) {
   toast.error(

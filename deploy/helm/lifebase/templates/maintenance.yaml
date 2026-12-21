@@ -1,0 +1,23 @@
+{{- with .Values.maintenance }}
+{{- if .action }}
+{{- if $.Release.IsUpgrade }}
+{{- fail "Render maintenance jobs with helm template; do not set maintenance.action on a release" }}
+{{- end }}
+{{- $env := list (dict "name" "LIFEBASE_MAINTENANCE" "value" .action) }}
+{{- if has .action (list "activate" "rollback") }}
+{{- $env = append $env (dict "name" "LIFEBASE_TARGET_DATABASE" "value" (required "maintenance.targetDatabase is required" .targetDatabase)) }}
+{{- end }}
+{{- $job := dict "root" $ "component" "maintenance" "role" "maintenance" "env" $env "volumes" .extraVolumes "mounts" .extraVolumeMounts }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: {{ include "lifebase.fullname" $ }}-maintenance-
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "lifebase.labels" $job | nindent 4 }}
+spec:
+  backoffLimit: 0
+  template:
+    {{- include "lifebase.pod" $job | nindent 4 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,35 @@
+{{- $api := dict "root" . "component" "api" "role" "api" "server" .Values.api }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "lifebase.fullname" . }}
+  labels:
+    {{- include "lifebase.labels" $api | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "lifebase.selector" $api | nindent 4 }}
+  ports:
+    - { name: http, port: {{ .Values.service.port }}, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "lifebase.fullname" . }}-api
+  labels:
+    {{- include "lifebase.labels" $api | nindent 4 }}
+spec:
+  {{- if or (not .Values.api.autoscaling.enabled) (eq (int .Values.api.replicas) 0) }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      {{- include "lifebase.selector" $api | nindent 6 }}
+  template:
+    {{- include "lifebase.pod" $api | nindent 4 }}

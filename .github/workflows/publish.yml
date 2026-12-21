@@ -19,6 +19,7 @@ jobs:
       id-token: write
     env:
       IMAGE: ghcr.io/dillonbrowne/lifebase
+      CHART: ghcr.io/dillonbrowne/charts/lifebase
       GH_TOKEN: ${{ github.token }}
       RELEASE: ${{ inputs.release }}
     steps:
@@ -87,7 +88,7 @@ jobs:
           cp docs/images/recovery.webp dist/release/
           sed -i 's|images/recovery.webp|recovery.webp|' dist/release/OBSERVABILITY.md
           tar -czf dist/release/observability.tar.gz -C deploy observability
-          tar -czf dist/release/cluster.tar.gz -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf kubernetes -C ../docs CLUSTER.md
+          tar -czf dist/release/cluster.tar.gz -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf -C ../docs CLUSTER.md
           cd dist/release
           echo "$IMAGE@$RELEASE_DIGEST" > image.txt
           sha256sum ./* > SHA256SUMS
@@ -112,8 +113,27 @@ jobs:
             test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$RELEASE_DIGEST"
           done
       - if: inputs.release
+        name: Publish and sign the Helm chart
+        run: |
+          helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          mkdir published
+          pull() { helm pull "oci://$CHART" --version "$VERSION" -d published > chart.log 2>&1; }
+          if ! pull; then
+            # The first release has no package yet. A login that may push may also
+            # pull, so denied means missing here, or the push below fails too.
+            grep -Eiq 'not found|manifest unknown|name unknown|404|denied|403' chart.log || { cat chart.log >&2; exit 1; }
+            helm push "dist/release/lifebase-$VERSION.tgz" "oci://${CHART%/*}"
+            pull
+          fi
+          # Packaging is not byte-reproducible. On a retry accept only the same image.
+          tar -xzOf "published/lifebase-$VERSION.tgz" lifebase/values.yaml | grep -Fqx "  digest: $RELEASE_DIGEST"
+          digest=$(sed -n 's/^Digest: //p' chart.log)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign sign --yes "$CHART@$digest"
+          cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$CHART@$digest"
+      - if: inputs.release
         name: Publish GitHub Release
         run: |
           args=()
           if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
-          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --generate-notes --notes "Image: $IMAGE@$RELEASE_DIGEST. See UPGRADES.md before upgrading." "${args[@]}"
+          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --generate-notes --notes "Image: $IMAGE@$RELEASE_DIGEST. Helm chart: oci://$CHART, version $VERSION. See UPGRADES.md before upgrading." "${args[@]}"

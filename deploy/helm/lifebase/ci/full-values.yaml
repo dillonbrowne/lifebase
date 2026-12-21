@@ -1,0 +1,38 @@
+url: https://life.example.org
+existingSecret: lifebase
+database: { existingSecret: lifebase-db, key: uri }
+storage: s3
+config:
+  LIFEBASE_S3_BUCKET: lifebase
+  AWS_REGION: us-east-1
+extraEnv:
+  - name: LIFEBASE_CACHE_KEY
+    valueFrom: { secretKeyRef: { name: cache, key: key } }
+image:
+  digest: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+imagePullSecrets: [{ name: registry }]
+api:
+  autoscaling: { enabled: true }
+  podDisruptionBudget: { enabled: true }
+worker: { replicas: 2 }
+ingress:
+  enabled: true
+  className: nginx
+  annotations: { nginx.ingress.kubernetes.io/proxy-body-size: 100m }
+  tlsSecretName: lifebase-tls
+httpRoute:
+  enabled: true
+  parentRefs: [{ name: gateway, namespace: infra }]
+  timeouts: { request: 600s }
+metrics:
+  enabled: true
+  podMonitor: { enabled: true, labels: { release: prometheus } }
+tmp: { sizeLimit: 20Gi }
+serviceAccountName: lifebase
+podAnnotations: { example.org/test: 'true' }
+podLabels: { team: home }
+nodeSelector: { kubernetes.io/os: linux }
+tolerations: [{ key: dedicated, operator: Exists }]
+priorityClassName: high
+extraVolumes: [{ name: ca, configMap: { name: ca } }]
+extraVolumeMounts: [{ name: ca, mountPath: /etc/ca, readOnly: true }]

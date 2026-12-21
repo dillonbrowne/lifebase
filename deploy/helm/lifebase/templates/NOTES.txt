@@ -1,0 +1,13 @@
+Lifebase {{ .Chart.AppVersion }} is configured for {{ .Values.url }}
+
+Check the rollout:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "lifebase.fullname" . }}-api
+  helm -n {{ .Release.Namespace }} test {{ .Release.Name }}
+{{ if not (or .Values.ingress.enabled .Values.httpRoute.enabled) }}
+No route is enabled. Send {{ .Values.url }} to Service {{ include "lifebase.fullname" . }}:{{ .Values.service.port }}.
+{{ end }}
+Then open {{ .Values.url }}, sign in with LIFEBASE_PASSWORD, claim the owner account and
+configure encrypted S3 backups in Settings > Backups.
+
+Keep an offline copy of Secret {{ .Values.existingSecret }}. The URL, LIFEBASE_PASSWORD,
+BETTER_AUTH_SECRET and LIFEBASE_WRAPPING_KEY are now bound together and must not change.

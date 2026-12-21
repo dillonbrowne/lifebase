@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import manifest from '../package.json' with { type: 'json' }
 import releases from '../.github/release-please-manifest.json' with { type: 'json' }
@@ -30,10 +30,21 @@ export function promotion(version: string, sha: string, publish: boolean, tags: 
   return stage ? [version, 'beta'] : [version, `${major}.${minor}`, major!, 'latest']
 }
 
+// Runs before dependencies are installed, so read the two scalar lines directly.
+export function checkChart(chart: string, version: string) {
+  for (const key of ['version', 'appVersion'])
+    assert.equal(
+      new RegExp(`^${key}: (\\S+)`, 'm').exec(chart)?.[1],
+      version,
+      `Helm chart ${key} is out of sync`,
+    )
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_ENV, GITHUB_SHA, RELEASE } = process.env
   assert(GITHUB_ENV && GITHUB_SHA && (RELEASE === 'true' || RELEASE === 'false'))
   assert.equal(manifest.version, releases['.'], 'Release Please manifest is out of sync')
+  checkChart(readFileSync('deploy/helm/lifebase/Chart.yaml', 'utf8'), manifest.version)
   const tags = execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n')
   const aliases = promotion(manifest.version, GITHUB_SHA, RELEASE === 'true', tags)
   appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nALIASES=${aliases.join(' ')}\n`)

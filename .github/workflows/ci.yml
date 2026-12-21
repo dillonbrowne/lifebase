@@ -42,6 +42,14 @@ jobs:
         env:
           LIFEBASE_PASSWORD: temporary
           POSTGRES_PASSWORD: temporary
+      - name: Lint, render and validate the Helm chart
+        shell: bash
+        run: |
+          chart=deploy/helm/lifebase
+          for values in default full; do helm lint --strict "$chart" -f "$chart/ci/$values-values.yaml"; done
+          for values in "$chart"/ci/*.yaml; do
+            helm template lifebase "$chart" -f "$values" | docker run --rm -i ghcr.io/yannh/kubeconform@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e -strict -summary -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/6e41066928e40c53fca051e347546547ec96bb43/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: quality
@@ -176,6 +184,17 @@ jobs:
           docker pull pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
           docker buildx build --load --provenance=false --build-arg REVISION="$GITHUB_SHA" --build-arg VERSION="$(node -p "require('./package.json').version")" -t "lifebase:$ARCH" .
           node --import tsx tools/image-check.mjs "lifebase:$ARCH"
+      - if: matrix.arch == 'amd64'
+        name: Install and upgrade the Helm chart in a disposable cluster
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  $RUNNER_TEMP/kind" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/kind"
+          "$RUNNER_TEMP/kind" create cluster --name chart --wait 120s --image kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+          "$RUNNER_TEMP/kind" load docker-image lifebase:amd64 --name chart
+          node tools/chart-check.mjs --context kind-chart --image lifebase:amd64
+          "$RUNNER_TEMP/kind" delete cluster --name chart
+          docker image ls -q kindest/node | xargs -r docker image rm -f
       - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         name: Upgrade and roll back from previous stable or pre-release baseline
         env:

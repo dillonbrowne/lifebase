@@ -7,7 +7,8 @@ import { signals } from '../packages/observability/config'
 import { batch } from '../packages/contracts/health'
 import { diagnostics, issue } from '../apps/studio/issues'
 import { Lifebase } from '../packages/sdk'
-import { promotion } from '../tools/release'
+import manifest from '../package.json' with { type: 'json' }
+import { checkChart, promotion } from '../tools/release'
 
 describe('registry promotion', () => {
   const sha = 'f'.repeat(40)
@@ -20,6 +21,16 @@ describe('registry promotion', () => {
     for (const version of ['0.1.0', '0.0.9', '0.1.0-beta.1', '1.0.0-rc.01', '01.0.0', '1.0.0\nlatest']) {
       expect(() => promotion(version, sha, true, ['v0.1.0'])).toThrow()
     }
+  })
+  it('requires the Helm chart to match the application version', async () => {
+    const chart = await readFile('deploy/helm/lifebase/Chart.yaml', 'utf8')
+    expect(() => checkChart(chart, manifest.version)).not.toThrow()
+    expect(() =>
+      checkChart(chart.replace(/^version: \S+/m, 'version: 9.9.9'), manifest.version),
+    ).toThrow()
+    expect(() =>
+      checkChart(chart.replace(/^appVersion: \S+/m, 'appVersion: 9.9.9'), manifest.version),
+    ).toThrow()
   })
 })
 

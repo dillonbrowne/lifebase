@@ -100,6 +100,13 @@ try {
   page.on('request', (req) => {
     if (/^https?:/.test(req.url()) && !req.url().startsWith(host + '/')) errors.add(req.url())
   })
+  async function audit(label) {
+    const result = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    for (const v of result.violations)
+      errors.add(`${label} ${v.id}: ${String(v.nodes[0].target)} ${v.nodes[0].failureSummary}`)
+  }
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
     for (const route of routes.keys()) {
@@ -114,15 +121,7 @@ try {
       await page.evaluate(() => document.fonts.ready)
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.add(`${width}px overflow: ${route}`)
-      if (width === 1440 || width === 390) {
-        const result = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze()
-        for (const v of result.violations)
-          errors.add(
-            `${width} ${route} ${v.id}: ${String(v.nodes[0].target)} ${v.nodes[0].failureSummary}`,
-          )
-      }
+      if (width === 1440 || width === 390) await audit(`${width} ${route}`)
       if (['', 'docs/install/', 'features/', 'compare/'].includes(slug))
         await page.screenshot({ path: `${out}/${width}-${slug.replaceAll('/', '-') || 'home'}.png` })
       if (!slug) {
@@ -158,6 +157,11 @@ try {
   await page.goto(host + base + 'features/')
   await page.locator('#module-kitchen summary').click()
   await page.locator('[data-collection="recipes"]').waitFor()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.goto(host + base + '#ownership')
+  await page.locator('.mo-cr.is-on').first().waitFor()
+  await audit('Animated product tour')
   assert.deepEqual([...errors], [])
   console.log(
     `${routes.size} pages, ${links.length} internal links, responsive layouts, axe, tour, navigation and search passed at ${base}`,

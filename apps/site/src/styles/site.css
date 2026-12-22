@@ -554,16 +554,6 @@ body .nav__actions .nav__link,
     padding-inline: 20px;
   }
 }
-.section-head .soon {
-  width: fit-content;
-  margin-top: 18px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: var(--p-surface);
-  color: var(--action);
-  font-size: 15px;
-  font-weight: 500;
-}
 .stash > div {
   display: grid;
   grid-template-rows: subgrid;

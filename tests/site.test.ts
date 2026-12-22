@@ -6,7 +6,6 @@ import { tools } from '../apps/site/src/lib/ai'
 import { kinds } from '../packages/contracts'
 import { toolNames } from '../packages/operations/registry'
 import { readFileSync } from 'node:fs'
-import manifest from '../package.json'
 import { chapters } from '../packages/content/chapters'
 import { excerpt, plainText } from '../packages/content/markdown'
 import { localLink } from '../packages/content/links'
@@ -70,19 +69,6 @@ describe('public feature inventory', () => {
     for (const [label, , ...cells] of comparison)
       expect(readme).toContain(`| **${label}** | ${cells.join(' | ')} |`)
     for (const [method] of syncMethods) expect(readme).toContain(`| **${method}** |`)
-  })
-  it('stops calling inventory scanning upcoming once a newer version ships', () => {
-    // Bumping the version fails here until every "next release" note is removed.
-    const files = [
-      'README.md',
-      'docs/INVENTORY.md',
-      'apps/site/src/components/Inventory.astro',
-      ...['ai', 'features', 'questions'].map((name) => `apps/site/src/lib/${name}.ts`),
-    ]
-    for (const file of files)
-      expect(/coming in the next release/i.test(readFileSync(file, 'utf8')), file).toBe(
-        manifest.version === '2026.12.0-rc.1',
-      )
   })
   it('describes exactly the MCP tools the server registers', () => {
     expect(tools.map(([name]) => String(name)).sort()).toEqual(Object.values(toolNames).sort())

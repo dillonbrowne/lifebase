@@ -26,7 +26,7 @@ export const features = [
       ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
       [
         'Photo to inventory',
-        'Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. Coming in the next release.',
+        'Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos.',
       ],
       [
         'Your choice of model',
@@ -193,7 +193,7 @@ export const features = [
       ['Photos and voice memos', 'Capture from your camera or record up to three minutes of audio.'],
       [
         'Barcode scanning',
-        'Add belongings with a phone camera or USB reader, then print QR labels for your boxes. Coming in the next release.',
+        'Add belongings with a phone camera or USB reader, then print QR labels for your boxes.',
       ],
       ['Email to Inbox', 'Turn forwarded messages into notes with a mail forwarder.'],
       ['Daily journal', "Open or create today's entry in one step."],
@@ -474,7 +474,7 @@ export const comparison = [
   [
     'Barcode scanning',
     doc('inventory'),
-    'Coming in the next release',
+    'Built in, by camera or USB reader',
     'Third-party tools',
     'Community plugin, from images',
     'Not built in',

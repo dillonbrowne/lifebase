@@ -18,7 +18,7 @@ export const questions = [
   ],
   [
     'Can Lifebase track what is in my storage boxes?',
-    'Yes, with the Home inventory module. List what is in each box and nest boxes inside rooms or shelves. Coming in the next release: barcode scanning, lists made from a photo and printable QR labels.',
+    'Yes, with the Home inventory module. Scan barcodes, turn a photo of an open box into a list and print QR labels. You can nest boxes inside rooms or shelves.',
   ],
   [
     'Can Lifebase sync with Android?',

@@ -96,7 +96,7 @@ export const photos = [
   ],
 ] as const
 export const photosNote =
-  'Coming in the next release. You need a model that accepts images; none is bundled. It can miss or misname things.'
+  'You need a model that accepts images; none is bundled. It can miss or misname things.'
 export const limits = [
   'Written answers need a chat model. Without one, Ask AI returns matching excerpts.',
   'An agent limited to certain fields gets text matching instead of search by meaning, so hidden fields cannot influence its results.',

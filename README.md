@@ -33,7 +33,7 @@ Find anything by what it means, on your own server.
 | **One database** | Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service. |
 | **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
 | **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
-| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. Coming in the next release. |
+| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. |
 | **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search, chat and photos. |
 | **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
 
@@ -128,7 +128,7 @@ Write first and organize later.
 | --- | --- |
 | **Quick capture** | Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut. |
 | **Photos and voice memos** | Capture from your camera or record up to three minutes of audio. |
-| **Barcode scanning** | Add belongings with a phone camera or USB reader, then print QR labels for your boxes. Coming in the next release. |
+| **Barcode scanning** | Add belongings with a phone camera or USB reader, then print QR labels for your boxes. |
 | **Email to Inbox** | Turn forwarded messages into notes with a mail forwarder. |
 | **Daily journal** | Open or create today's entry in one step. |
 | **Rich documents** | Slash commands, Markdown source, attachments, covers, nested pages and embedded views. |
@@ -267,7 +267,7 @@ Start on one machine and grow when you need to.
 | **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | An indexed file or page | A short memory extracted from text |
 | **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Not its purpose | Not its purpose |
 | **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Not its purpose | Not its purpose |
-| **Barcode scanning** | Coming in the next release | Third-party tools | Community plugin, from images | Not built in | Not its purpose | Not its purpose |
+| **Barcode scanning** | Built in, by camera or USB reader | Third-party tools | Community plugin, from images | Not built in | Not its purpose | Not its purpose |
 | **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | No | No |
 | **Exchange ActiveSync server** | Built in | No | No | No | No | No |
 | **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | Built in, runs locally by default | Self-hosted. Uses OpenAI by default |

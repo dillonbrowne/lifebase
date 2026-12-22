@@ -79,7 +79,7 @@ Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new**
 
 ### Interchangeable application replicas
 
-For 1–5 API replicas and separately scaled workers, use the [cluster deployment guide](docs/CLUSTER.md). With PostgreSQL attachment storage, all durable application data is in PostgreSQL. Application containers can start with read-only filesystems and disposable scratch space. No sticky sessions or cache service are required. Keep deployment keys and disaster recovery copies independently.
+For 1–5 API replicas and separately scaled workers, use the [cluster deployment guide](docs/CLUSTER.md) or, on Kubernetes, the [Helm chart](deploy/helm/lifebase/README.md) with your own PostgreSQL server. With PostgreSQL attachment storage, all durable application data is in PostgreSQL. Application containers can start with read-only filesystems and disposable scratch space. No sticky sessions or cache service are required. Keep deployment keys and disaster recovery copies independently.
 
 ### Optional cache
 

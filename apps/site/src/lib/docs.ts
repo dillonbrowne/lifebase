@@ -10,6 +10,7 @@ const sources = import.meta.glob<string>(
   [
     '../../../../docs/**/*.md',
     '../../../../packages/sdk/README.md',
+    '../../../../deploy/helm/lifebase/README.md',
     '../../../../{README,CONTRIBUTING,SECURITY,SUPPORT,CHANGELOG}.md',
     '../../../../LICENSE',
   ],

@@ -22,6 +22,7 @@ export const menu = {
     ['upgrades', 'Upgrades and recovery', 'docs/UPGRADES.md'],
     ['scaling', 'Replicas and caching', '#interchangeable-application-replicas'],
     ['cluster', 'Run a cluster', 'docs/CLUSTER.md'],
+    ['helm', 'Kubernetes with Helm', 'deploy/helm/lifebase/README.md'],
     ['monitor', 'Monitoring', 'docs/OBSERVABILITY.md'],
   ],
   'Build and extend': [

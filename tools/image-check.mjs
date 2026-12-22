@@ -256,6 +256,19 @@ try {
     compose('pull', '--quiet', 'valkey')
   }
   await start(true)
+  compose(
+    'exec',
+    '-T',
+    'lifebase',
+    'sh',
+    '-ec',
+    `test "$(id -u)" = 1000
+     grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
+     grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status
+     for tool in apk apt dpkg npm pnpm yarn; do
+       if command -v "$tool"; then exit 1; fi
+     done`,
+  )
   const release = await api('release')
   assert.equal(release.version, manifest.version)
   if (process.env.GITHUB_SHA) assert.equal(release.revision, process.env.GITHUB_SHA.slice(0, 12))

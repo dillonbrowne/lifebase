@@ -10,9 +10,34 @@ import { diagnostics, issue } from '../apps/studio/issues'
 import { Lifebase } from '../packages/sdk'
 import { checkChart, pinChart, pinCompose, promotion, releaseNotes } from '../tools/release'
 import { draftEntry, nextVersion } from '../tools/next-version'
+import { includeClient } from '../tools/runtime-sbom'
 import manifest from '../package.json'
 
 describe('registry promotion', () => {
+  it('attributes compiled clients to the pinned source and rejects mixed binaries or missing inventories', async () => {
+    const file = await readFile('Dockerfile', 'utf8')
+    const input = {
+      spdxVersion: 'SPDX-2.3',
+      packages: [
+        { name: 'lifebase', SPDXID: 'image', primaryPackagePurpose: 'CONTAINER' },
+        { name: 'node', SPDXID: 'node', versionInfo: '26.15.1' },
+      ],
+      relationships: [],
+    }
+    const version = (tool: string) => `${tool} (PostgreSQL) 17.12\n`
+    const sbom = includeClient(input, file, version)
+    expect(sbom.packages[1]).toEqual(input.packages[1])
+    expect(sbom.packages[2]).toMatchObject({ name: 'postgresql-client', versionInfo: '17.12' })
+    expect(sbom.relationships[0]?.relatedSpdxElement).toBe(sbom.packages[2]?.SPDXID)
+    expect(() => includeClient(sbom, file, version)).toThrow(/Duplicate/)
+    expect(() => includeClient(input, file.replace('--checksum=', ''), version)).toThrow(/checksum/)
+    expect(() => includeClient({ ...input, packages: [] }, file, version)).toThrow()
+    expect(() =>
+      includeClient(input, file, (tool) =>
+        tool === 'pg_restore' ? 'pg_restore (PostgreSQL) 17.10' : version(tool),
+      ),
+    ).toThrow()
+  })
   it('pins both runtime references, failing closed on an unexpected template or digest', () => {
     const digest = 'sha256:' + 'f'.repeat(64)
     const line = '    image: ${LIFEBASE_IMAGE:-ghcr.io/dillonbrowne/lifebase:' + manifest.version + '}\n'

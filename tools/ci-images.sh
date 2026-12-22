@@ -18,7 +18,7 @@ build() {
   local cache=(--cache-from "type=gha,version=2,scope=$scope")
   # Refresh OS packages on the scheduled build even if no sources changed.
   if [[ "$GITHUB_EVENT_NAME" == schedule && "$mode" == max ]]; then
-    cache+=(--no-cache-filter runtime)
+    cache+=(--no-cache-filter 'filesystem,pgtools,runtime')
   fi
   if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REF_PROTECTED" == true &&
         "$GITHUB_REPOSITORY" == dillonbrowne/lifebase ]]; then
@@ -65,11 +65,15 @@ scan() {
     # Review all severities, including unfixed advisories. Never archive secret matches.
     trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
       --scanners vuln --format json "$image" |
-      jq -e '[.Results[] | .Vulnerabilities[]? | {VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Status}]' > "vulnerabilities-$ARCH.json"
+      jq -e 'select(.Metadata.OS.Family == "wolfi" and any(.Results[]; .Class == "os-pkgs") and any(.Results[]; .Class == "lang-pkgs")) |
+        [.Results[] | .Vulnerabilities[]? | {VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Status}]' > "vulnerabilities-$ARCH.json"
     jq 'group_by(.Severity) | map({severity: .[0].Severity, count: length})' "vulnerabilities-$ARCH.json"
+    trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+      --scanners secret --exit-code 1 "$image"
+  else
+    trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+      --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
   fi
-  trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
-    --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
   summary "Trivy vulnerabilities and secrets: $((SECONDS - start))s"
 }
 

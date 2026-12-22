@@ -61,6 +61,7 @@ jobs:
           cd images
           for arch in amd64 arm64; do
             sha256sum -c "$arch.sha256"
+            jq -e '. == []' "vulnerabilities-$arch.json"
             jq -e '.spdxVersion and (.packages | length > 0)' "sbom-$arch.spdx.json"
             docker load -i "$arch.tar"
             test "$(docker image inspect "lifebase:$arch" -f '{{.Architecture}}')" = "$arch"

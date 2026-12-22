@@ -37,6 +37,7 @@ This first release candidate is for self-hosters testing installation, upgrades 
 
 ### Security
 
+- The runtime uses Wolfi packages and includes `pg_dump`, `pg_restore` and `pg_isready` from PostgreSQL 17.12. The application still runs as `node` (UID 1000). Use the database container or a separate client for interactive `psql` sessions.
 - Bound processing of malformed wiki links, slugs and empty task markers. Empty tasks no longer consume the next line.
 - Derive bootstrap session keys and new deployment bindings with PBKDF2. Existing sessions and cluster configuration remain readable. Provider cache lookups now use isolated credential namespaces.
 

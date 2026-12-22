@@ -14,6 +14,8 @@ The canonical repository is public. Build from a reviewed commit of protected `m
 2. Run the non-publishing rehearsal below. Review the generated source archive and licenses, checksums, dependency and secret scans and CodeQL results. CI checks Git, Helm, Docker and archive paths with synthetic files. From a clean build run `node tools/check-distribution.ts --docker` after `bash tools/release-assets.sh` to repeat the distribution checks.
 3. Run `bash tools/github-controls.sh --verify-public` and confirm the dependency review step on a public PR. A branch in this repository is sufficient. GitHub asks for workflow approval if an external contributor submits a fork PR. Check the private report form and GHCR package visibility for the image and `charts/lifebase` before announcing downloads. New packages start private.
 
+The production filesystem uses signed Wolfi packages with their installed package database, the pinned Node binary and three source-built PostgreSQL utilities with libpq. Check [PostgreSQL security updates](https://www.postgresql.org/support/security/) separately: the OS scanner cannot track a source build. Update the upstream archive, checksum and expected version together. CI checks the running tools against that source and includes them in both SPDX inventories. Promotion rejects a missing or nonempty vulnerability inventory for either architecture.
+
 ## Review policy
 
 The required gate includes the [website and documentation checks](SITE.md). The website deploys automatically when `main` passes that gate. Registry publication needs its own dispatch and owner approval.

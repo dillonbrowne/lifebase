@@ -4,8 +4,6 @@ Barcode scanning, photo entry and QR labels require `2026.12.0-rc.2` or later. I
 
 Use Home inventory to record what is inside each box, track equipment, or both. Scan barcodes with an iPhone, an Android phone, a USB reader or a photo. Let AI list what it sees in a box, then review the list before saving.
 
-Barcode scanning, photo reading and labels need Lifebase `2026.12.0-rc.2` or later.
-
 ## Set it up
 
 An administrator installs **Home inventory** in **Settings → Modules**. If it is already installed, open the same page and update it. The update adds optional properties and keeps your items, names and views.

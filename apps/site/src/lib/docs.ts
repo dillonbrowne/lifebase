@@ -87,6 +87,10 @@ function render([slug, title, path]: Guide) {
     return `<img src="${image.src}" width="${image.width}" height="${image.height}" alt="${escape(text)}">`
   }
   renderer.html = ({ text }) => escape(text)
+  // Wide tables scroll sideways, so keyboard users need to be able to focus them.
+  renderer.table = function (token) {
+    return Renderer.prototype.table.call(this, token).replace('<table>', '<table tabindex="0">')
+  }
   const html =
     file === 'LICENSE'
       ? `<pre class="license">${escape(raw)}</pre>`

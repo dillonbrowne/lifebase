@@ -446,3 +446,38 @@ body .nav__actions .nav__link,
     padding-block: 44px 30px;
   }
 }
+
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.highlights a {
+  display: block;
+  height: 100%;
+  padding-block: 24px;
+  border-top: 1px solid var(--rule);
+}
+.highlights h3 {
+  font-size: 22px;
+  font-weight: 500;
+}
+.highlights a:hover h3 {
+  color: var(--p-accent);
+}
+.highlights p {
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+@media (max-width: 800px) {
+  .highlights {
+    grid-template-columns: 1fr;
+  }
+  .highlights a {
+    padding-block: 18px;
+  }
+}

@@ -31,7 +31,7 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
   home
   schema={[about(summary), answers(questions)]}
   title="Lifebase · AI-native second brain, self-hosted"
-  description="An open source second brain for your life and your AI agents. Search by meaning with pgvector, connect agents over MCP and sync your iPhone, all on your own server."
+  description="An open source second brain for your life and your AI agents. Search by meaning with pgvector, connect agents over MCP and sync your phone, all on your own server."
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap">
@@ -154,14 +154,18 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
     <div class="wrap">
       <div class="grid phone-sync">
         <div class="section-head span-5">
-          <h2 id="iphone-h">One account syncs your iPhone</h2>
+          <h2 id="iphone-h">One account syncs your phone</h2>
           <p>
             Lifebase includes its own Exchange ActiveSync server. Add it in iPhone Settings and your
             notes, reminders, events and contacts sync both ways with the apps already on it.
           </p>
-          <p>You need no extra app, Microsoft account or mail server.</p>
+          <p>
+            On Android, use the same account in an app that supports Exchange, or connect with CalDAV and
+            CardDAV. Exchange on Android is a preview, and what syncs depends on the app.
+          </p>
+          <p>You need no Microsoft account or mail server.</p>
           <a class="link" href={url('features/#activesync')}>
-            See how iPhone sync works <ArrowRight size={17} />
+            See how phone sync works <ArrowRight size={17} />
           </a>
         </div>
         <ul class="phone-apps span-6 start-7">

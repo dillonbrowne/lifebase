@@ -26,7 +26,7 @@ export const features = [
       ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
       [
         'Photo to inventory',
-        'Photograph an open box and review a list of what is inside before saving. Needs a chat model that accepts images.',
+        'Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos.',
       ],
       [
         'Your choice of model',

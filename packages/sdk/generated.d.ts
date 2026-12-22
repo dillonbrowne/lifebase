@@ -791,7 +791,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Browse provider models for chat or embedding
+         * Browse provider models for embedding, chat or photos
          * @description Minimum access: owner.
          */
         post: operations["aiModels"];
@@ -8864,7 +8864,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -8877,7 +8877,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -8987,7 +9000,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -9011,7 +9024,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -9024,7 +9037,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -9134,7 +9160,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -9255,7 +9281,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -9369,7 +9395,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                purpose: "embedding" | "chat";
+                purpose: "embedding" | "chat" | "vision";
             };
             cookie?: never;
         };
@@ -9384,7 +9410,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -9397,7 +9423,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -16981,6 +17020,7 @@ export interface operations {
                         pending: number;
                         failed: number;
                         chat: string;
+                        vision: string;
                         protected: boolean;
                         embeddingName: string;
                         productLookup: boolean;

@@ -19,10 +19,18 @@ import { seal, unseal } from './credentials'
 export type Profile = Omit<typeof aiSettings.$inferSelect, 'tenant'>
 const serverDefaults = (): NodeJS.ProcessEnv => (principal().tenant === primaryTenant ? process.env : {})
 const clean = (url: string) => url.trim().replace(/\/+$/, '')
+const prefixes = { embedding: 'LIFEBASE_EMBED_', chat: 'LIFEBASE_CHAT_', vision: 'LIFEBASE_VISION_' }
 function defaults(purpose: Purpose): Profile {
   const env = serverDefaults()
+  // A photo model on its own uses the chat provider and its key.
+  if (purpose === 'vision' && env['LIFEBASE_VISION_MODEL'] && !env['LIFEBASE_VISION_URL']) {
+    const chat = defaults('chat')
+    const provider = env['LIFEBASE_VISION_PROVIDER']
+    if (chat.provider !== 'local' && (!provider || provider === chat.provider))
+      return { ...chat, purpose, model: env['LIFEBASE_VISION_MODEL'] }
+  }
   const embedding = purpose === 'embedding'
-  const prefix = embedding ? 'LIFEBASE_EMBED_' : 'LIFEBASE_CHAT_'
+  const prefix = prefixes[purpose]
   const url = clean(env[prefix + 'URL'] || '')
   const provider = aiProvider.parse(
     env[prefix + 'PROVIDER'] ||
@@ -69,6 +77,11 @@ export async function activeProfile(purpose: Purpose) {
   const [row] = await db.select().from(aiSettings).where(eq(aiSettings.purpose, purpose))
   return row ?? defaults(purpose)
 }
+/** The model that reads photos: its own when one is set, otherwise the chat model. */
+export async function photoProfile() {
+  const own = await activeProfile('vision')
+  return own.provider === 'local' ? activeProfile('chat') : own
+}
 export function identity(p: Profile) {
   return p.provider === 'local'
     ? localModel
@@ -86,8 +99,14 @@ function serverKey(p: Profile) {
   if (p.provider === 'local') return ''
   const configured = defaults(p.purpose)
   if (configured.url === p.url && configured.provider === p.provider) {
-    const key = env[p.purpose === 'chat' ? 'LIFEBASE_CHAT_KEY' : 'LIFEBASE_EMBED_KEY']
+    const key = env[prefixes[p.purpose] + 'KEY']
     if (key) return key
+  }
+  if (p.purpose === 'vision') {
+    // Share the chat key only with the endpoint it belongs to.
+    const chat = defaults('chat')
+    if (chat.url === p.url && chat.provider === p.provider && env['LIFEBASE_CHAT_KEY'])
+      return env['LIFEBASE_CHAT_KEY']
   }
   if (p.provider === 'openrouter') return env['OPENROUTER_API_KEY'] || ''
   if (p.provider === 'openai') return env['OPENAI_API_KEY'] || ''
@@ -119,6 +138,7 @@ export async function profiles(): Promise<Profiles> {
   return {
     embedding: describe('embedding'),
     chat: describe('chat'),
+    vision: describe('vision'),
     openRouterKey: !!env['OPENROUTER_API_KEY'],
     openAIKey: !!env['OPENAI_API_KEY'],
   }
@@ -157,7 +177,7 @@ async function prepare(input: Connection, catalog = false) {
   if (provider === 'custom' || provider === 'ollama')
     p.url = checkedURL(input.url || endpoints[provider])
   if (!catalog && !p.model) throw new Problem('Select a model or enter its ID.')
-  if (purpose === 'chat' && p.dimensions) throw new Problem('Dimensions are for embeddings only.')
+  if (purpose !== 'embedding' && p.dimensions) throw new Problem('Dimensions are for embeddings only.')
   const current = await activeProfile(purpose)
   if (binding(current) === binding(p)) p.secret = current.secret
   let key = input.apiKey || ''
@@ -181,7 +201,8 @@ async function client(p: Profile, key = '') {
     project: null,
     organization: null,
     logLevel: 'off',
-    timeout: p.purpose === 'embedding' ? 30000 : 60000,
+    // Reading a full box with a stronger model takes longer than a chat answer.
+    timeout: { embedding: 30000, chat: 60000, vision: 120000 }[p.purpose],
     maxRetries: 0,
     fetchOptions: { redirect: 'error' },
     defaultHeaders: p.provider === 'openrouter' ? { 'X-OpenRouter-Title': 'Lifebase' } : {},
@@ -234,7 +255,12 @@ export async function catalog(input: Connection) {
               z.object({
                 id: z.string().min(1),
                 name: z.string().optional(),
-                architecture: z.object({ output_modalities: z.array(z.string()).optional() }).nullish(),
+                architecture: z
+                  .object({
+                    input_modalities: z.array(z.string()).optional(),
+                    output_modalities: z.array(z.string()).optional(),
+                  })
+                  .nullish(),
               }),
             ),
           })
@@ -243,6 +269,8 @@ export async function catalog(input: Connection) {
           .filter((m) => {
             if (p.provider === 'openai')
               return p.purpose === 'embedding' ? m.id.includes('embedding') : !m.id.includes('embedding')
+            const input = m.architecture?.input_modalities
+            if (p.purpose === 'vision' && input && !input.includes('image')) return false
             const output = m.architecture?.output_modalities
             return !router || p.purpose === 'embedding' || !output || output.includes('text')
           })
@@ -306,18 +334,55 @@ export async function complete(
               return sdk.chat.completions.create(options)
             throw error
           })
-        if (response.usage) tokens.add(response.usage.total_tokens, { operation: 'chat' })
+        if (response.usage) tokens.add(response.usage.total_tokens, { operation: p.purpose })
         const content = response.choices?.[0]?.message.content?.trim()
-        if (!content) throw new Problem('The chat model returned no text.', 503)
+        if (!content) throw new Problem('The AI model returned no text.', 503)
         return content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
       }),
     { provider: p.provider },
   )
 }
+/** Send one image. Say so plainly when the model cannot take it. */
+export async function completeImage(p: Profile, instructions: string, url: string, key = '') {
+  return complete(
+    p,
+    [
+      { role: 'system', content: instructions },
+      { role: 'user', content: [{ type: 'image_url', image_url: { url } }] },
+    ],
+    key,
+  ).catch((error: unknown) => {
+    // Providers reject an unsupported image with one of these request errors.
+    if (error instanceof Problem && /\((400|404|415|422)\)/.test(error.message))
+      throw new Problem(
+        `${p.model} could not read this photo. Choose a model that accepts images in Settings → AI & search.`,
+        503,
+      )
+    throw error
+  })
+}
+// A plain yellow square.
+const testImage =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAA1BMVEX//wCKxvRFAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAG0lEQVRYhe3BgQAAAADDoPlT3+AEVQEAAAB0DRBAAAGx1LfoAAAAAElFTkSuQmCC'
 async function probe(p: Profile, key: string) {
   if (p.provider === 'local') return p.size
   if (p.purpose === 'embedding')
     return (await remoteEmbedding(p, 'Lifebase connection test', key)).length
+  if (p.purpose === 'vision') {
+    const text = await completeImage(
+      p,
+      'Name the color that fills the image in one English word. Respond with JSON only: {"color":string}.',
+      testImage,
+      key,
+    )
+    // Some servers drop the image and let a text-only model guess.
+    if (!/yellow/i.test(text))
+      throw new Problem(
+        `${p.model} did not see the test image. Choose a model that accepts images.`,
+        503,
+      )
+    return null
+  }
   const text = await complete(
     p,
     [{ role: 'user', content: 'Respond with only this JSON object: {"text":"OK"}' }],

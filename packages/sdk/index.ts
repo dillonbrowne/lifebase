@@ -454,6 +454,7 @@ export class Lifebase {
         pending: z.number(),
         failed: z.number(),
         chat: z.string(),
+        vision: z.string().default(''),
         protected: z.boolean(),
         embeddingName: z.string(),
         productLookup: z.boolean().default(false),

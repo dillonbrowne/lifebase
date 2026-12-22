@@ -33,7 +33,7 @@ Find anything by what it means, on your own server.
 | **One database** | Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service. |
 | **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
 | **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
-| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Needs a chat model that accepts images. |
+| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. |
 | **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
 | **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
 

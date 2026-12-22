@@ -17,7 +17,7 @@ let reply = { status: 200, content: '{"items":[]}' }
 const provider = createServer(async (req, res) => {
   let body = ''
   for await (const chunk of req) body += chunk
-  calls.push(JSON.parse(body))
+  calls.push({ ...JSON.parse(body), key: req.headers.authorization })
   res.statusCode = reply.status
   res.setHeader('content-type', 'application/json')
   res.end(
@@ -73,11 +73,11 @@ try {
         body: JSON.stringify({ password: 'initial-secret' }),
       })
       headers.cookie = login.headers.get('set-cookie').split(';')[0]
-      async function api(path, body, status = 200, extra = {}) {
+      async function api(path, body, status = 200, extra = {}, method = body ? 'POST' : 'GET') {
         const form = body instanceof FormData
         const { 'content-type': type, ...rest } = headers
         const res = await network(origin + '/api/v1/' + path, {
-          method: body ? 'POST' : 'GET',
+          method,
           headers: { ...(form ? rest : { ...rest, 'content-type': type }), ...extra },
           body: form ? body : JSON.stringify(body),
         })
@@ -195,6 +195,49 @@ try {
       assert.equal(calls.length, sent)
       reply.status = 200
 
+      // Photos can use their own model. It is saved only after it proves it can see.
+      const settings = (body, status = 200, extra = {}, method = 'PUT', path = '') =>
+        api('ai/providers' + path, body, status, extra, method)
+      const url = `http://127.0.0.1:${provider.address().port}/v1`
+      const better = { purpose: 'vision', provider: 'custom', url, model: 'better-vision' }
+      const model = async () => (await api('status')).vision
+      assert.equal(await model(), 'vision-test')
+      reply.content = '{"color":"blue"}'
+      assert.match((await settings(better, 503)).error.message, /did not see the test image/)
+      reply.status = 400
+      assert.match((await settings(better, 503)).error.message, /accepts images/)
+      reply.status = 200
+      assert.equal(await model(), 'vision-test')
+      reply.content = '{"color":"Yellow"}'
+      const saved = await settings({ ...better, apiKey: 'photo-key' })
+      assert.equal(saved.vision.model, 'better-vision')
+      assert.equal(saved.chat.model, 'vision-test')
+      assert(!JSON.stringify(saved).includes('photo-key'))
+      assert.match(calls.at(-1).messages[1].content[0].image_url.url, /^data:image\/png;base64,/)
+      reply.content = '{"items":[{"title":"Lamp"}]}'
+      assert.equal((await upload()).items[0].title, 'Lamp')
+      assert.equal(calls.at(-1).model, 'better-vision')
+      assert.equal(calls.at(-1).key, 'Bearer photo-key')
+      assert.equal(await model(), 'better-vision')
+      await settings({ purpose: 'vision', provider: 'local' })
+      await upload()
+      assert.equal(calls.at(-1).model, 'vision-test')
+      assert.equal(calls.at(-1).key, 'Bearer chat-key')
+      await settings(undefined, 200, {}, 'DELETE', '/vision')
+
+      // On the server, a model name alone keeps the chat provider and key.
+      process.env.LIFEBASE_VISION_MODEL = 'server-vision'
+      await upload()
+      assert.equal(calls.at(-1).model, 'server-vision')
+      assert.equal(calls.at(-1).key, 'Bearer chat-key')
+      // A different endpoint never receives the chat key.
+      process.env.LIFEBASE_VISION_URL = url.replace('127.0.0.1', 'localhost')
+      await upload()
+      assert.equal(calls.at(-1).model, 'server-vision')
+      assert.doesNotMatch(calls.at(-1).key ?? '', /chat-key/)
+      delete process.env.LIFEBASE_VISION_URL
+      delete process.env.LIFEBASE_VISION_MODEL
+
       const browser = await chromium.launch({
         channel: 'chrome',
         args: [
@@ -254,6 +297,35 @@ try {
         }
       }
       try {
+        // An administrator can pick a separate photo model, on a computer or a phone.
+        for (const width of [1440, 320]) {
+          const admin = await studio({ viewport: { width, height: 800 } })
+          await admin.page.goto('/#/home')
+          if (width < 700) await admin.button('Open sidebar').click()
+          await admin.button('Settings').click()
+          await admin.page
+            .locator('.settingsWorkspace nav')
+            .getByRole('button', { name: 'AI & search', exact: true })
+            .click()
+          const form = admin.page.getByRole('form', { name: 'Photo settings' })
+          await form.getByText('vision-test (chat model)').waitFor()
+          await form.getByRole('combobox', { name: 'Photo provider' }).click()
+          await admin.page.getByRole('option', { name: 'OpenAI-compatible' }).click()
+          await admin.label('Base URL').last().fill(url)
+          await admin.label('Photo model ID').fill('better-vision')
+          await form.scrollIntoViewIfNeeded()
+          await admin.inspect(`${width}-photo-model`)
+          reply.content = '{"color":"yellow"}'
+          await form.getByRole('button', { name: 'Test connection' }).click()
+          await form.getByText('Connected · The model can read photos').waitFor()
+          await form.getByRole('button', { name: 'Save photo model' }).click()
+          await form.getByText('better-vision', { exact: true }).waitFor()
+          await form.getByRole('button', { name: 'Use server defaults' }).click()
+          await admin.button('Reset').click()
+          await form.getByText('vision-test (chat model)').waitFor()
+          await admin.context.close()
+        }
+
         // A USB reader types and presses Enter. The field is ready without a click.
         product = { status: 200, body: { items: [{ title: 'Cocoa tin', brand: 'Van' }] } }
         const desk = await studio({ viewport: { width: 1440, height: 900 } })
@@ -488,6 +560,7 @@ try {
       LIFEBASE_CHAT_PROVIDER: 'custom',
       LIFEBASE_CHAT_URL: `http://127.0.0.1:${provider.address().port}/v1`,
       LIFEBASE_CHAT_MODEL: 'vision-test',
+      LIFEBASE_CHAT_KEY: 'chat-key',
     },
   )
 } finally {

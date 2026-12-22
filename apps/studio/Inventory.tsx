@@ -305,12 +305,8 @@ function ReadButton({
   const can = useCapabilities()
   const status = useStatus()
   if (!can.global('ai.ask') || !status) return null
-  if (!status.chat)
-    return (
-      <small>
-        To fill this in with AI, choose a model that accepts images in Settings → AI & search.
-      </small>
-    )
+  if (!status.vision)
+    return <small>To fill this in with AI, choose a photo model in Settings → AI & search.</small>
   if (!photo) return null
   return (
     <div className="stack readPhoto">
@@ -318,7 +314,7 @@ function ReadButton({
         <Sparkles />
         {busy ? 'Reading photo…' : children}
       </Button>
-      <small>Sends this photo to {status.chat}. Review the result before saving.</small>
+      <small>Sends this photo to {status.vision}. Review the result before saving.</small>
     </div>
   )
 }

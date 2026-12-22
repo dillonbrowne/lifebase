@@ -58,6 +58,7 @@ app.openapi(
         pending: z.number(),
         failed: z.number(),
         chat: z.string(),
+        vision: z.string(),
         protected: z.boolean(),
         embeddingName: z.string(),
         productLookup: z.boolean(),

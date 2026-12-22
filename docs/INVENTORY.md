@@ -32,14 +32,14 @@ Live camera scanning needs an HTTPS address and camera permission. Without eithe
 
 ## Fill in from a photo
 
-Connect a chat model that accepts images in **Settings → AI & search**. See [choosing models](AI.md#choose-models).
+An administrator chooses the model in **Settings → AI & search**. Photos use the chat model if it accepts images, or [a separate photo model](AI.md#use-a-separate-model-for-photos) for better results.
 
 - **Add from photo** lists the things in an open box. Edit names and quantities, clear anything that is wrong, then add them together. You can create the box at the same time.
 - **Fill in from photo** on an item suggests its brand, model and serial number. Saved values are never replaced by a suggestion.
 
 AI can miss or misname things, so check the list. Nothing is saved until you confirm.
 
-Your browser shrinks the photo and removes its location and camera details. Lifebase sends it to your chat provider only when you choose **Find items** or **Fill in details**. Provider charges may apply.
+Your browser shrinks the photo and removes its location and camera details. Lifebase sends it to your photo or chat provider only when you choose **Find items** or **Fill in details**. Provider charges may apply.
 
 ## Print labels
 

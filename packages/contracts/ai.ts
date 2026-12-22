@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const aiPurpose = z.enum(['embedding', 'chat'])
+export const aiPurpose = z.enum(['embedding', 'chat', 'vision'])
 export const aiProvider = z.enum(['local', 'openrouter', 'openai', 'ollama', 'custom'])
 export type Purpose = z.infer<typeof aiPurpose>
 export type Provider = z.infer<typeof aiProvider>
@@ -41,6 +41,8 @@ export const aiProfile = selection.extend({
 export const aiProfiles = z.object({
   embedding: aiProfile,
   chat: aiProfile,
+  /** Reads photos. `local` means the chat model does it. */
+  vision: aiProfile,
   openRouterKey: z.boolean(),
   openAIKey: z.boolean(),
 })

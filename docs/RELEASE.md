@@ -88,6 +88,10 @@ Verify the downloaded files, image, signatures and readiness on a clean host usi
 
 If promotion fails after a registry write, inspect the staged index and existing tags before retrying. Do not overwrite a version or reuse a tag with different bytes. Repair missing assets from the original attested build or issue a newer release. For a bad release, mark the affected version in release notes, direct operators to the previous verified digest and pre-upgrade recovery point, and publish a fix.
 
+If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
+
+**Interrupted RC1 only:** run `51130624354` signed the image and attested all 27 assets before the Helm tag failed. To complete that run, dispatch **Promote tested images** on protected `main` with `recover_rc1=2026.12.0-rc.1` and approve the new `release` deployment. This path requires the original gate, both approvals, the original artifacts and the exact attested checksum file. The prerelease targets `3ffdc7dd43a1afcee5e18076022deee85ec61c23`, not the recovery workflow commit. If the originals are unavailable or verification fails, stop and issue a new candidate.
+
 ## Qualify a candidate for stable
 
 Before announcing, make the Helm package public and pull the exact version with an empty Helm registry configuration. Compare the chart archive to the attested download. Verify the chart by digest with the same cosign identity and issuer as the image. Install Compose and Helm from public downloads on clean hosts and exercise the extracted client against the API. Record the release tag, commit, image and chart digests and verification results.

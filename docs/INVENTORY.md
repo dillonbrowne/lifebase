@@ -1,5 +1,7 @@
 # Scan and find your belongings
 
+Barcode scanning, photo entry and QR labels were added after `2026.12.0-rc.1`. That candidate supports manual inventory entry. These instructions apply to the newer source build.
+
 Use Home inventory to record what is inside each box, track equipment, or both. Scan barcodes with an iPhone, an Android phone, a USB reader or a photo. Let AI list what it sees in a box, then review the list before saving.
 
 ## Set it up

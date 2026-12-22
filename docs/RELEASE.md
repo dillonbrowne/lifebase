@@ -90,6 +90,21 @@ If promotion fails after a registry write, inspect the staged index and existing
 
 If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
 
+## RC2 verification record
+
+[v2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2) was published on December 22, 2026 as an immutable prerelease. [Install or upgrade](UPGRADES.md) and [report an independent result](https://github.com/dillonbrowne/lifebase/issues/48).
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `425f81ec4cdb33f42df5a1e9b4a545843be4ffbc` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/85462570) | `sha256:468c5912d5d013b9cba71675f10d0aca421e99a27d59da0636d6893bf2e7ac65` |
+| OCI chart manifest | `sha256:001cb781dc8eaf79dd29582f9cc220a46ff78fb1d37e9bee20de64583ddf7e60` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/85462636) | `sha256:209b2b1a9be0dbe0ab78b2aa48bf15d859299a5ca03836bfb38f0838b1016dc4` |
+
+The [publication run](https://github.com/dillonbrowne/lifebase/actions/runs/51182831635) verified upgrades and rollback from the public RC1 image on both architectures. Both RC2 inventories contain `domutils` 4.1.0 and both vulnerability scans returned zero findings at publication.
+
+All 27 public downloads matched their attestations. The signed OCI chart matched the downloaded archive. A clean Compose install retained records, attachments, sessions, passkeys and sync cursors through split Compose, Helm with one and five APIs, and a return to combined Compose. The standalone client, backup, restore and access revocation checks passed.
+
 ## RC1 verification record
 
 [v2026.12.0-rc.1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1) was published on December 22, 2026 as an immutable prerelease.
@@ -105,7 +120,7 @@ The [original run](https://github.com/dillonbrowne/lifebase/actions/runs/5113062
 
 GitHub release verification, anonymous downloads, both signatures and the chart archive comparison passed. The downloaded client type-checked and read a custom collection. A fresh Compose installation retained records, revisions, access and attachments through split Compose, Helm with one and five APIs, and a return to combined Compose. These were controlled tests on one host. Independent installations and the observation period are separate requirements.
 
-**Dependency update:** Both RC1 inventories contain `domutils` 3.2.2. Five denial-of-service advisories cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [element lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) and [node comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp). The Exchange parser uses streaming callbacks, and review of the IMAP Notes conversion path found no calls to the affected helpers. The source build pins 4.1.0. Verify both new image inventories and test upgrades from RC1 before promoting a new version.
+**Dependency update:** Both RC1 inventories contain `domutils` 3.2.2. Five denial-of-service advisories cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [element lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) and [node comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp). The Exchange parser uses streaming callbacks, and review of the IMAP Notes conversion path found no calls to the affected helpers. [Upgrade to RC2](UPGRADES.md#upgrade-an-installation) for the fixed dependency.
 
 ## Qualify a candidate for stable
 

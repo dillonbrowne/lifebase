@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import { isolated } from './isolated.mjs'
 
 await isolated(
@@ -22,9 +22,7 @@ await isolated(
       return result.json()
     }
     const inspect = async (name) => {
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
+      const { violations } = await auditPage(page)
       assert.deepEqual(
         violations.map((x) => x.id),
         [],

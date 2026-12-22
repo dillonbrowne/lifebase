@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { moduleFor } from '../packages/module-sdk/library.ts'
+import { library, objects as expectedObjects } from '../packages/core/catalog.ts'
 import manifest from '../package.json' with { type: 'json' }
 import './distribution.mjs'
 
@@ -216,10 +217,7 @@ try {
   await api('records/' + note.id, { title: 'Updated release fixture', version: note.version }, 'PATCH')
   for (const kit of library) {
     const { objects } = await api('workspace')
-    await api('modules', {
-      ...kit.manifest,
-      package: { ...kit.manifest.package, bindings: suggestedBindings(kit, objects) },
-    })
+    await api('modules', moduleFor(kit, objects))
   }
   const credential = await api('sync', {
     kind: 'meetings',
@@ -257,6 +255,15 @@ try {
   }
   await start()
   assert.equal((await api('release')).version, manifest.version)
+  // Existing installations keep their own schema (verified by fingerprint).
+  // Only a clean install must match every field advertised in the catalog.
+  if (!previous) {
+    const installed = (await api('workspace')).objects.filter((object) => object.enabled)
+    assert.deepEqual(new Set(installed.map((object) => object.slug)), new Set(expectedObjects.keys()))
+    const properties = (definition) => definition.fields.map((field) => [field.key, field.type])
+    for (const object of installed)
+      assert.deepEqual(properties(object), properties(expectedObjects.get(object.slug)), object.slug)
+  }
   assert.equal(await checkDevice(), cursor)
   assert((await api('sync')).some((row) => row.id === credential.id && row.device))
   console.log('Existing device password and sync cursor survived upgrade')

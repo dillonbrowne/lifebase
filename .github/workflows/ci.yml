@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
-      - run: pnpm audit --prod --audit-level high
+      - run: pnpm audit --audit-level moderate
       - run: shellcheck tools/github-controls.sh tools/release-assets.sh
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact
@@ -241,14 +241,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          base=$(git tag -l 'v*' --sort=-version:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-          if [[ -z "$base" ]]; then
-            base=$(git rev-list --first-parent --max-parents=0 HEAD)
-            if git cat-file -e '98624b1ab0717b8f97220754c17bea6d695f53e3^{commit}' 2>/dev/null; then
-              base=98624b1ab0717b8f97220754c17bea6d695f53e3
-            fi
-          fi
-          test -n "$base"
+          base=$(node tools/release.ts --baseline)
           git archive "$base" | docker buildx build --load --provenance=false -t lifebase:previous -
           node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
           docker image rm lifebase:previous

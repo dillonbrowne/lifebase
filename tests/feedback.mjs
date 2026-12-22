@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium, firefox, webkit } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 const url = process.env.LIFEBASE_TEST_URL
 assert(url && new URL(url).hostname === '127.0.0.1')
 const cross = process.argv.includes('--cross')
@@ -43,9 +43,7 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
     )
     const scan = async (name) => {
       if (cross) return
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
+      const { violations } = await auditPage(page)
       assert.deepEqual(
         violations.map((v) => v.id),
         [],

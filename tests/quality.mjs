@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 const url = process.env.LIFEBASE_TEST_URL
@@ -48,7 +48,7 @@ async function inspect(name) {
     )
   if (clipped.length) errors.push(name + ': overflow in ' + clipped.join(', '))
   await page.screenshot({ path: `test-results/${name}.png`, animations: 'disabled' })
-  const report = await new AxeBuilder({ page }).analyze()
+  const report = await auditPage(page, 'all')
   findings[name] = report.violations.map((v) => ({
     id: v.id,
     impact: v.impact,

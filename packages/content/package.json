@@ -1,0 +1,16 @@
+{
+  "name": "@lifebase/content",
+  "private": true,
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    "./chapters": "./chapters.ts",
+    "./links": "./links.ts",
+    "./markdown": "./markdown.ts",
+    "./project": "./project.ts"
+  },
+  "dependencies": {
+    "github-slugger": "2.0.0",
+    "marked": "17.0.6"
+  }
+}

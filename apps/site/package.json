@@ -8,16 +8,17 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node tests/site.mjs"
+    "test": "node --import tsx tests/site.mjs"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@astrojs/react": "7.1.11",
     "@fontsource-variable/funnel-display": "5.3.1",
     "@fontsource-variable/funnel-sans": "5.3.1",
+    "@lifebase/content": "workspace:*",
+    "@lifebase/core": "workspace:*",
     "@lifebase/ui": "workspace:*",
     "astro": "7.5.3",
-    "github-slugger": "2.0.0",
     "lucide-react": "^1.94.0",
     "marked": "17.0.6",
     "react": "^19.3.1",

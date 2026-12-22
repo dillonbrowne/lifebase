@@ -36,6 +36,9 @@ describe('registry promotion', () => {
       '# Changelog\n\n## [1.0.0](https://example.org/diff) (2026-12-21)\n\n### Changes\n\n* New feature\n\n## 0.9.0\n\n- Older\n'
     expect(releaseNotes('1.0.0', log)).toBe('### Changes\n\n* New feature\n')
     expect(releaseNotes('0.9.0', '## 0.9.0\r\n- Older\r\n')).toBe('- Older\n')
+    expect(releaseNotes('1.0.0', '## 1.0.0\n- [Upgrade](docs/UPGRADES.md#install)')).toBe(
+      '- [Upgrade](https://github.com/dillonbrowne/lifebase/blob/v1.0.0/docs/UPGRADES.md#install)\n',
+    )
     for (const invalid of [
       log + log,
       log.replace('New feature', 'TBD'),

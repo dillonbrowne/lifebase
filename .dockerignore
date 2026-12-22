@@ -1,11 +1,11 @@
 node_modules
+**/node_modules
 .git
 .claude
 .worktrees
 apps/site/.astro
 apps/site/.taste-skill
 apps/site/dist
-apps/site/node_modules
 apps/site/shots
 *.log
 *.pem

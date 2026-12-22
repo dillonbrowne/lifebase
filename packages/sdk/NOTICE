@@ -1,0 +1,9 @@
+Lifebase client kit
+https://github.com/dillonbrowne/lifebase
+
+Copyright 2026 Dillon Browne and respective contributors
+
+The client SDK, module SDK, shared contracts, standalone CLI and generated
+OpenAPI document are licensed under the Apache License, Version 2.0.
+Dependencies retain their own licenses. The Lifebase application is a
+separate distribution under the Lifebase Self-Hosting License 1.0.

@@ -4,6 +4,7 @@
   "license": "SEE LICENSE IN ../../LICENSE",
   "type": "module",
   "exports": {
+    "./catalog": "./catalog.ts",
     "./service": "./service.ts",
     "./query": "./query.ts",
     "./integrations": "./integrations.ts"

@@ -12,6 +12,8 @@
 - Stateless API and worker roles, PostgreSQL attachment storage, shared database controls and recovery fencing, Compose and Kubernetes examples for one to five API replicas.
 - Optional bounded memory and Valkey caching. Caching defaults to off; application data and access controls remain in PostgreSQL.
 - One-account iPhone Exchange preview for Notes, Reminders, Calendar and Contacts. Separate DAV passwords, QR pairing, Apple profiles and the IMAP Notes preview remain available. Native iPhone behavior still needs device validation.
+- Searchable documentation and a product tour built from the repository guides and built-in collection definitions.
+- Standalone Apache-2.0 client archive with the TypeScript SDK, module SDK, contracts, CLI and OpenAPI specification.
 
 ### Changed
 

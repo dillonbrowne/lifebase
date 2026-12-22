@@ -8,7 +8,7 @@ Download all assets for one tag into a new directory. Set `TAG` below to the exa
 
 ```sh
 repo=dillonbrowne/lifebase
-TAG=v2026.12.0-rc.1
+TAG=v2026.12.0-rc.2
 gh release verify "$TAG" --repo "$repo"
 gh release download "$TAG" --repo "$repo"
 gh attestation verify SHA256SUMS --repo "$repo"

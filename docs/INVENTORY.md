@@ -1,6 +1,6 @@
 # Scan and find your belongings
 
-Barcode scanning, photo entry and QR labels were added after `2026.12.0-rc.1`. That candidate supports manual inventory entry. These instructions apply to the newer source build.
+Barcode scanning, photo entry and QR labels require `2026.12.0-rc.2` or later. If you use RC1, [upgrade Lifebase](UPGRADES.md#upgrade-an-installation) first.
 
 Use Home inventory to record what is inside each box, track equipment, or both. Scan barcodes with an iPhone, an Android phone, a USB reader or a photo. Let AI list what it sees in a box, then review the list before saving.
 

@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
+import { connect, createServer as createProxy } from 'node:net'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -358,6 +359,46 @@ try {
     await Promise.all(burst.active)
     assert.equal((await api(b, path)).body, 'updated')
     console.log('Bounded admission, readiness under load and recovery passed')
+    // A failover drops every replica before the new primary accepts connections.
+    const sockets = new Set()
+    const proxy = createProxy((socket) => {
+      const upstream = connect(Number(url.port || 5432), url.hostname)
+      for (const side of [socket, upstream]) {
+        sockets.add(side)
+        side
+          .on('error', () => {})
+          .once('close', () => {
+            sockets.delete(side)
+            socket.destroy()
+            upstream.destroy()
+          })
+      }
+      socket.pipe(upstream).pipe(socket)
+    }).listen(0, '127.0.0.1')
+    await once(proxy, 'listening')
+    const { port } = proxy.address()
+    const failover = new URL(url)
+    failover.port = String(port)
+    const lost = await start('api', { DATABASE_URL: failover.href })
+    const exited = once(lost.child, 'exit')
+    proxy.close()
+    for (const socket of sockets) socket.destroy()
+    assert.equal((await exited)[0], 1)
+    const stopped = launch('api', { DATABASE_URL: failover.href })
+    const resumed = start('api', { DATABASE_URL: failover.href })
+    await delay(6000)
+    await stop(stopped)
+    proxy.listen(port, '127.0.0.1')
+    const returned = await resumed
+    assert.equal((await api(returned, path)).body, 'updated')
+    await stop(returned.child)
+    proxy.close()
+    failover.password = 'incorrect'
+    failover.port = url.port
+    const begin = performance.now()
+    await onceOnly('api', { DATABASE_URL: failover.href }, 1)
+    assert(performance.now() - begin < 20000)
+    console.log('Database loss, delayed return and rejected credentials passed')
     await onceOnly('maintenance', { LIFEBASE_MAINTENANCE: 'attachments' }, 1)
     hold = true
     const w1 = await start('worker')

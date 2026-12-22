@@ -59,6 +59,8 @@ Default cluster pool ceilings: `LIFEBASE_DB_POOL=6`, `LIFEBASE_AUTH_POOL=2`, `LI
 
 pg-boss coordinates recurring singleton jobs and retries. Workers claim stale indexing rows with transaction-scoped advisory locks. A dead worker releases claims on disconnect; writes check record versions and model generation. External calls may repeat after a crash. Deduplicate webhook deliveries by `Idempotency-Key`. Owner health shows recent worker heartbeats; allow up to 45 seconds for an abruptly killed pod to disappear.
 
+When PostgreSQL restarts or fails over, every replica exits, so that none keeps working against the old server. The orchestrator restarts them, and each waits up to 35 seconds for a writable server before it exits again. Requests fail until the new primary accepts connections and the replicas are ready.
+
 ## Convert an installation
 
 1. Verify a backup and record the **active** database name in Settings → Backups. Stop the old application and sandbox. Never run a legacy server concurrently with a cluster. Keep the old volumes, image and environment for rollback.

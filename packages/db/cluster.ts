@@ -1,3 +1,5 @@
+import { writeSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { deploymentBinding } from './bindings'
 import postgres from 'postgres'
 import { z } from 'zod'
@@ -42,21 +44,66 @@ export async function refreshSelection() {
   current = pointer().parse(JSON.parse(z.string().parse(raw)))
   return current
 }
+const unreachable = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EAI_AGAIN',
+  'CONNECT_TIMEOUT',
+  'CONNECTION_CLOSED',
+  '57P01', // admin_shutdown
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+])
+// A database failover ends every replica at once, usually before the new
+// primary accepts connections. Wait for it here: exiting again would add the
+// orchestrator's restart backoff to the outage. Other errors still fail at once.
+// Nothing serves /health yet, so stop before a liveness probe would.
+async function connect(url: string) {
+  const deadline = performance.now() + 35000
+  // Node ignores these by default when it is a container's first process.
+  const quit = () => process.exit(0)
+  process.once('SIGTERM', quit).once('SIGINT', quit)
+  let waiting = false
+  try {
+    for (;;) {
+      const sql = postgres(url, {
+        max: 1,
+        connect_timeout: 5,
+        idle_timeout: 0,
+        max_lifetime: null,
+        onnotice: () => {},
+        // Losing the lease must stop execution against the old database.
+        onclose: () => {
+          if (fence) process.exit(1)
+        },
+      })
+      try {
+        // The address can still lead to a standby until promotion finishes.
+        const [server] = await sql`select pg_is_in_recovery() as standby`
+        if (!server?.['standby']) return sql
+        if (performance.now() > deadline) throw Error('The database is a read-only standby')
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code ?? ''
+        if (!unreachable.has(code) || performance.now() > deadline) throw error
+      }
+      await sql.end({ timeout: 0 })
+      // Telemetry starts later. Loading it here would register metrics too early.
+      if (!waiting) writeSync(1, '{"severity":"WARN","event":"database.waiting"}\n')
+      waiting = true
+      await delay(500)
+    }
+  } finally {
+    process.off('SIGTERM', quit).off('SIGINT', quit)
+  }
+}
 export async function openControl() {
   if (!runtime.cluster) return
   const env = process.env
-  client = postgres(z.string().parse(env['DATABASE_URL']), {
-    max: 1,
-    connect_timeout: 5,
-    idle_timeout: 0,
-    max_lifetime: null,
-    onnotice: () => {},
-    // Losing the lease must stop execution against the old database.
-    onclose: () => {
-      if (fence) process.exit(1)
-    },
-  })
-  const sql = client
+  const sql = (client = await connect(z.string().parse(env['DATABASE_URL'])))
   const [lock] =
     runtime.role === 'maintenance'
       ? await sql`select pg_try_advisory_lock(27414851) as ok`

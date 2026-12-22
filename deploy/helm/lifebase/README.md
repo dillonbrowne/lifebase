@@ -83,7 +83,7 @@ helm install lifebase deploy/helm/lifebase -n lifebase -f "$HOME/.config/lifebas
 
 Then run `helm -n lifebase test lifebase`, open the URL, sign in with `LIFEBASE_PASSWORD`, claim the owner account and set up encrypted S3 backups in **Settings → Backups**. Snapshots written inside a pod are lost with it.
 
-If installation fails, read the migration log: `kubectl -n lifebase logs job/lifebase-migrate`. Failures there are usually a database connection, a missing extension or a changed bound value.
+The migration waits a few minutes for PostgreSQL to accept connections, so the chart can be installed while a database operator is still creating the server. If installation fails, read the migration log: `kubectl -n lifebase logs job/lifebase-migrate --all-containers`. Failures there are usually a database connection, a missing extension or a changed bound value.
 
 ## Settings
 

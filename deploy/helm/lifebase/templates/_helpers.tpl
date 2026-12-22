@@ -61,7 +61,7 @@ DATABASE_URL LIFEBASE_URL LIFEBASE_STORAGE LIFEBASE_ROLE LIFEBASE_CLUSTER LIFEBA
 {{/*
 The one pod definition for every role: all of them must share the same settings
 or the application refuses to start. Takes root, component, role, and optional
-server (component values), env, volumes and mounts.
+server (component values), waitForDatabase, env, volumes and mounts.
 */}}
 {{- define "lifebase.pod" -}}
 {{- $values := .root.Values }}
@@ -90,9 +90,38 @@ spec:
   priorityClassName: {{ . }}
   {{- end }}
   {{- if .server }}
-  terminationGracePeriodSeconds: 45
+  # Covers the API's preStop delay, then 45 seconds to drain.
+  terminationGracePeriodSeconds: 50
   {{- else }}
   restartPolicy: Never
+  {{- end }}
+  {{- if .waitForDatabase }}
+  initContainers:
+    # The application exits at once without a server, and a database operator
+    # may still be creating one. Other failures still stop the release quickly.
+    - name: wait-for-database
+      image: {{ include "lifebase.image" .root }}
+      imagePullPolicy: {{ $values.image.pullPolicy }}
+      command: [sh, -c]
+      args:
+        - |
+          # Both tries of the Job fit in Helm's default five minute timeout.
+          deadline=$(($(date +%s) + 120))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            pg_isready -q -t 3 -d "$DATABASE_URL" && exit 0
+            echo 'Waiting for PostgreSQL'
+            sleep 2
+          done
+          echo 'PostgreSQL is not accepting connections. Check DATABASE_URL and network policies.' >&2
+          exit 1
+      env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ $values.database.existingSecret | default $values.existingSecret }}
+              key: {{ ternary $values.database.key "DATABASE_URL" (ne $values.database.existingSecret "") }}
+      securityContext:
+        {{- include "lifebase.securityContext" . | nindent 8 }}
   {{- end }}
   containers:
     - name: {{ .component }}
@@ -131,6 +160,12 @@ spec:
         {{- with $values.extraEnv }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- if and .server (eq .component "api") }}
+      # The API refuses requests as soon as it is told to stop. Let the Service
+      # and any proxy stop sending them first.
+      lifecycle:
+        preStop: { exec: { command: [sleep, '5'] } }
+      {{- end }}
       {{- with .server }}
       ports:
         - { name: http, containerPort: 4310 }

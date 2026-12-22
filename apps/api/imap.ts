@@ -132,7 +132,7 @@ async function session(socket: TLSSocket) {
           token,
           user,
           verb,
-          async (_, grant) => {
+          async (definition, grant) => {
             const box = value(a[0]).toUpperCase()
             const out: string[] = []
             if (['LIST', 'LSUB'].includes(cmd)) {
@@ -144,7 +144,7 @@ async function session(socket: TLSSocket) {
               return out
             }
             if (cmd === 'SUBSCRIBE' && box === 'NOTES') return out
-            const { messages, next } = await mailbox(grant)
+            const { messages, next } = await mailbox(grant, definition.projection)
             const validity = Number.parseInt(user.slice(0, 7), 16) + 1
             if (['SELECT', 'EXAMINE', 'STATUS'].includes(cmd)) {
               if (!['NOTES', 'INBOX'].includes(box)) throw Error()

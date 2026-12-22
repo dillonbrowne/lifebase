@@ -2054,6 +2054,21 @@ textarea.source {
   display: block;
   overflow-wrap: anywhere;
 }
+.syncMap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.syncMap .row {
+  flex-wrap: wrap;
+}
+.syncMap .filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+}
+.syncMap .selectTrigger {
+  max-width: 100%;
+  min-width: 0;
+}
 .recordHeading {
   flex: 1;
   min-width: 0;

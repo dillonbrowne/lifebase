@@ -47,6 +47,8 @@ To disable, remove the bundled container with `docker compose -f compose.yaml -f
 
 ## Upgrade an installation
 
+The custom sync migration adds mapping and client state without rewriting existing passwords or collection IDs. Run the migration once and finish rolling out the matching API and worker version before configuring custom connections. Existing Exchange selections convert on first save. A client may request a new folder listing. For a downgrade use the matching pre-upgrade database and application together; older binaries cannot read the new schema. A backup restore follows the usual credential revocation rules.
+
 1. Read migration and breaking-change notes for every intervening release. Keep the old Compose file, project name (`docker compose ls`), image digest, database selection, `.env`, secrets, attachment storage and encryption keys. A different project name can make existing volumes look empty. Never use `down -v` for upgrades.
 2. Pause edits and external writes. Create a snapshot in Settings → Backups. Run **Verify restore** for the local snapshot and the encrypted S3 copy if enabled. Save the snapshot name, copy the completed folder off-host and record counts for records, revisions and attachments. A successful upload alone does not prove recovery.
 3. Verify the new assets in a separate directory. Replace the installation's Compose file, retain the project name and merge new environment options without replacing secrets. Remove stale image overrides. Keep the PostgreSQL major version fixed. For a source deployment rebuild with `docker compose up -d --build --wait` instead of pulling the application image.

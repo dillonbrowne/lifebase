@@ -41,8 +41,21 @@ import { exportData } from '../../packages/core/dav'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import type { SyncDefinition } from '../../packages/core/tasks-dav'
 import { vapid } from '../../packages/jobs/push'
+import {
+  connectionColumns as list,
+  exchangeFolders,
+  mappingGrant,
+  replaceMappings,
+  resolveMappings,
+  storeMappings,
+  transportDefinition,
+  progress,
+  checkWriters,
+} from './mappings'
+import { writable } from '../../packages/contracts/sync-mappings'
+import { members } from '../../packages/core/sync/projection'
+import type { Collection } from '../../packages/core/exchange/records'
 
-const list = sql`id,label,protocol,kind,write,expires::text,used::text,device,suspended,last_success::text as "lastSuccess",failure,mapping,folder,trash,services`
 const path = base + '/sync'
 const notesEnabled = !!process.env['LIFEBASE_IMAP_PORT']
 const unavailable = () => new Problem('Connection unavailable', 401)
@@ -154,6 +167,18 @@ app.openapi(
   async (c) => {
     const input = c.req.valid('json')
     const success = { ok: true as const }
+    if (input.action === 'preview' || input.action === 'mappings') {
+      fresh(c.var.verifiedAt)
+      if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
+      if (input.action === 'preview') {
+        const [p] = await resolveMappings([{ ...input.mapping, paused: false }])
+        if (!p) throw unavailable()
+        const { versions, skipped, titles } = await members(p, true)
+        return c.json({ ...success, preview: { count: versions.size, skipped, titles } }, 200)
+      }
+      await replaceMappings(input.id, input.revision, input.mappings)
+      return c.json(success, 200)
+    }
     if (input.action === 'pair' || input.action === 'redeem') {
       fresh(c.var.verifiedAt)
       if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
@@ -198,7 +223,7 @@ app.openapi(
               : input.action === 'pause'
                 ? sql`update sync_connections set suspended=${input.suspended},pairing=null where id=${id} returning id`
                 : input.action === 'readOnly'
-                  ? sql`update sync_connections set write=false where id=${id} returning id`
+                  ? sql`update sync_connections set write=false,mapping_revision=mapping_revision+1 where id=${id} returning id`
                   : sql`update sync_connections set pairing=null,digest=${digest(token)},used=null,last_success=null,failure=null where id=${id} and (expires is null or expires>now()) returning ${list}`,
       )
       if (!row) throw new Problem('Device or connection unavailable', 404)
@@ -235,12 +260,21 @@ export async function exchangeCollections(services: ExchangeService[]) {
     return { ...grant, d }
   })
 }
-async function validateConnection(item: z.infer<typeof connectionInfo>) {
+type Validated = SyncDefinition & { folders?: Collection[] }
+async function validateConnection(item: z.infer<typeof connectionInfo>): Promise<Validated> {
+  if (item.mappings) {
+    const projections = await resolveMappings(item.mappings, item.protocol)
+    const first = projections[0]
+    if (!first) throw unavailable()
+    if (item.protocol === 'exchange') return { ...first.d, folders: exchangeFolders(projections) }
+    return transportDefinition(first)
+  }
   if (item.protocol !== 'exchange')
     return collection(item.kind, item.protocol, item.mapping, item.folder)
-  const first = (await exchangeCollections(item.services ?? []))[0]
+  const folders = await exchangeCollections(item.services ?? [])
+  const first = folders[0]
   if (!first) throw unavailable()
-  return first.d
+  return { ...first.d, folders }
 }
 async function collection(
   kind: string,
@@ -323,7 +357,7 @@ app.openapi(
     c.json(
       z
         .array(connectionInfo)
-        .parse(await db.execute(sql`select ${list} from sync_connections order by label`)),
+        .parse(await db.execute(sql`select ${list},${progress} from sync_connections order by label`)),
       200,
     ),
 )
@@ -339,15 +373,17 @@ app.openapi(
     fresh(c.var.verifiedAt)
     if (!(await enabled())) throw new Problem('Device synchronization disabled', 403)
     const input = c.req.valid('json')
+    const mapped = input.mappings ? await mappingGrant(input.mappings, method) : undefined
     const exchange = input.services ? await exchangeCollections(input.services) : undefined
-    const d: SyncDefinition =
-      exchange?.[0]?.d ?? (await collection(kind, method, input.mapping, input.folder))
+    const d: SyncDefinition | undefined = mapped
+      ? undefined
+      : (exchange?.[0]?.d ?? (await collection(kind, method, input.mapping, input.folder)))
     if (
       (input.mapping && method !== 'reminders') ||
-      (input.folder != null && !d.todo && !isMail(method))
+      (input.folder != null && !d?.todo && !isMail(method))
     )
       throw new Problem('Invalid mapping')
-    const mapping = d.todo?.fields ?? null
+    const mapping = d?.todo?.fields ?? null
     const trash =
       write && method !== 'personal' && (input.trash ?? (method !== 'reminders' && !isMail(method)))
     if (expires && Date.parse(expires) <= Date.now()) throw new Problem('Choose a future expiration')
@@ -383,12 +419,14 @@ app.openapi(
       }
       return { kind: service.kind, allow }
     })
-    const restrictions = await freeze(
-      credentialOptions.parse({
-        policy: { global: ['records.export'], objects: grants ?? [{ kind, allow: allowed }] },
-        rate: 600,
-      }),
-    )
+    const restrictions =
+      mapped ??
+      (await freeze(
+        credentialOptions.parse({
+          policy: { global: ['records.export'], objects: grants ?? [{ kind, allow: allowed }] },
+          rate: 600,
+        }),
+      ))
     const token = randomBytes(32).toString('base64url')
     let device = c.req.valid('json').device
     if (method === 'subscription') device = undefined
@@ -407,9 +445,25 @@ app.openapi(
       )
       device = z.uuid().parse(created?.['id'])
     }
+    if (method === 'exchange' && device)
+      await checkWriters(
+        device,
+        input.mappings?.filter(writable).map((m) => m.kind) ??
+          input.services?.filter((s) => s.write).map((s) => s.kind) ??
+          [],
+      )
+    // The sentinel prevents an older DAV/IMAP replica from serving an
+    // unprojected collection during an upgrade.
+    const storedKind = mapped && method !== 'exchange' ? '@' + kind : kind
     const [row] =
       await db.execute(sql`insert into sync_connections(label,protocol,kind,write,digest,restrictions,expires,device,mapping,folder,trash,services)
-    values(${label},${method},${kind},${exchange?.some((x) => x.write) ?? write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null},${device ?? null},${mapping ? JSON.stringify(mapping) : null}::jsonb,${input.folder ?? null},${trash},${input.services ? JSON.stringify(input.services) : null}::jsonb) returning ${list}`)
+    values(${label},${method},${storedKind},${input.mappings?.some(writable) ?? exchange?.some((x) => x.write) ?? write},${digest(token)},${JSON.stringify(restrictions)}::jsonb,${expires ?? null},${device ?? null},${mapping ? JSON.stringify(mapping) : null}::jsonb,${input.folder ?? null},${trash},${input.services ? JSON.stringify(input.services) : null}::jsonb) returning ${list}`)
+    if (input.mappings) {
+      const id = z.uuid().parse(row?.['id'])
+      await storeMappings(id, input.mappings)
+      const [saved] = await db.execute(sql`select ${list} from sync_connections where id=${id}`)
+      return c.json(issued(saved, token), 200)
+    }
     return c.json(issued(row, token), 200)
   },
 )
@@ -453,7 +507,7 @@ export async function connected<T>(
   token: string,
   user: string | undefined,
   operation: string,
-  work: (d: SyncDefinition, connection: z.infer<typeof connectionInfo>) => Promise<T>,
+  work: (d: Validated, connection: z.infer<typeof connectionInfo>) => Promise<T>,
   channel: 'dav' | 'imap' | 'exchange' = 'dav',
 ) {
   if (!/^[\w-]{43}$/.test(token)) throw unavailable()
@@ -518,7 +572,7 @@ export async function connected<T>(
           await rootDB.execute(
             sql`update sync_connections set used=now(),failure=${status >= 400 ? status : null},
             last_success=case when ${status}::int<400 then now() else last_success end
-            where id=${device.id} and digest=${hash} and write=${device.write} and ${active} returning id`,
+            where id=${device.id} and digest=${hash} and write=${device.write} and mapping_revision=${device.revision} and ${active} returning id`,
           )
         ).length
       )

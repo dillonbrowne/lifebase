@@ -19,8 +19,10 @@ export function capabilities(account: boolean, d?: Directory) {
   const any = (action: Action) =>
     !d?.policy || d.policy.objects.some((row) => row.allow.includes(action))
   const fullRead = (kind: string) => !rule(kind)?.readFields
-  const deviceWrite = (kind: string) =>
-    writer && allow(kind, 'records.update') && !rule(kind)?.writeFields
+  const deviceWrite = (
+    kind: string,
+    action: 'records.update' | 'records.create' | 'records.archive' = 'records.update',
+  ) => writer && allow(kind, action) && !rule(kind)?.writeFields
   const subscribe = (kind: string) => writer && allow(kind, 'sharing.links')
   const download = (kind: string) => fullRead(kind) && allow(kind, 'files.read')
   const modules = admin || (!!d?.policy && global('modules.install') && global('schema.objects.create'))

@@ -23,6 +23,7 @@ import {
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
 import { appleProfile, serviceNames } from './device-profile'
 import { ExchangeSetup, serviceLabel } from './Exchange'
+import { MappingSetup } from './Mappings'
 import { api, run, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
 import { toast } from 'sonner'
@@ -315,12 +316,16 @@ export function Sync() {
           {serviceNames[x.protocol]} · {x.label}
         </strong>
         <small>
-          {x.services
-            ?.map(
-              (grant) =>
-                `${serviceLabel(grant.service)} (${!x.write || !grant.write ? 'read only' : grant.trash ? 'edit & trash' : 'edit'})`,
-            )
-            .join(', ') ?? x.kind}
+          {x.mappings
+            ?.map((m) => `${m.name} · ${serviceLabel(m.service)}${m.paused ? ' (paused)' : ''}`)
+            .join(', ') ??
+            x.services
+              ?.map(
+                (grant) =>
+                  `${serviceLabel(grant.service)} (${!x.write || !grant.write ? 'read only' : grant.trash ? 'edit & trash' : 'edit'})`,
+              )
+              .join(', ') ??
+            x.kind}
           {x.folder ? ' / ' + x.folder : ''} ·{' '}
           {x.suspended
             ? 'Suspended'
@@ -336,6 +341,21 @@ export function Sync() {
             ? 'Last success ' + new Date(x.lastSuccess).toLocaleString()
             : 'No successful sync yet'}
         </small>
+        {x.protocol === 'exchange' && (
+          <Disclosure>
+            <DisclosureTitle>Manage collections</DisclosureTitle>
+            <MappingSetup
+              key={x.revision}
+              existing={x}
+              objects={objects}
+              busy={busy}
+              issue={issue}
+              notes={!!groups.data?.notes}
+              connections={data ?? []}
+              save={change}
+            />
+          </Disclosure>
+        )}
         {x.expires && (
           <small>
             {Date.parse(x.expires) <= Date.now() ? 'Expired' : 'Expires'}{' '}
@@ -485,8 +505,15 @@ export function Sync() {
                     username, leave Domain blank and enable SSL.
                   </small>
                   <small>
-                    Turn on {issued.services?.map((s) => serviceLabel(s.service)).join(', ')}. Leave Mail
-                    off.
+                    Turn on{' '}
+                    {[
+                      ...new Set(
+                        (issued.mappings?.filter((m) => !m.paused) ?? issued.services ?? []).map((s) =>
+                          serviceLabel(s.service),
+                        ),
+                      ),
+                    ].join(', ')}
+                    . Leave Mail off.
                   </small>
                   {server.startsWith('https:') && !new URL(server).port && (
                     <Button variant="outline" onClick={() => profile(server, issued.id, [issued])}>
@@ -575,7 +602,14 @@ export function Sync() {
             </Select>
           </label>
           {service === 'exchange' ? (
-            <ExchangeSetup server={server} objects={objects} busy={busy} issue={issue} />
+            <ExchangeSetup
+              server={server}
+              objects={objects}
+              busy={busy}
+              issue={issue}
+              notes={!!groups.data?.notes}
+              connections={data ?? []}
+            />
           ) : current ? (
             <Form
               className="stack"

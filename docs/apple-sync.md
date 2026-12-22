@@ -15,7 +15,29 @@ Use one password for Notes, Reminders (Tasks), Calendar and Contacts, or select 
 
 The server implements a polling subset of ActiveSync 14.0/14.1. It handles text notes, simple contacts, task completion and due dates, and individual calendar events. HTML note input becomes plain text. Use Studio for rich documents and standalone DAV for contact photos, recurrence and alarms. There is no mail delivery, device management or remote wipe. The phone checks for changes on its own schedule; there is no instant push.
 
-The password is scoped to one connection. Every request checks live workspace, record and field access. If a selected collection becomes inaccessible, the connection fails closed. Issue a replacement to change the selected services. The server stores cursor versions and retry receipts in PostgreSQL. It serializes requests for that connection across pods and re-reads records on retries. Revoking the connection removes its cursors. A stale edit returns a conflict; refresh the account before editing again.
+The password is scoped to one connection. Every request checks live workspace, record and field access. If a selected collection becomes inaccessible, the connection fails closed. The server stores cursor versions and retry receipts in PostgreSQL. It serializes requests for that connection across pods and re-reads records on retries. Revoking the connection removes its cursors. A stale edit returns a conflict; refresh the account before editing again.
+
+## Custom sync folders (preview)
+
+Use **Quick setup** for the four standard collections. To choose your own objects, open **Settings → Device sync → One iPhone account → Custom setup**. For an existing Exchange account, expand the device and select **Manage collections**. Sign in again if it has been more than ten minutes.
+
+1. Choose **Add collection**, select an object and choose **Expose as**. Name the folder as you want it to appear on the phone. Lifebase suggests compatible fields; verify them before saving. A blank description excludes the body.
+2. Choose all accessible records, matching filters, or a saved view. Filters must all match. A view uses its filters, not its sort order, layout or visible columns. If its filters change or the view disappears, review the selection and save again. Formula, rollup, file, photo and relation filters are unavailable.
+3. Leave the folder read-only at first. **Preview** checks membership and shows up to three titles. Skipped records include filtered items and events with missing or invalid dates. Choose **Use collection**. Repeat for more folders.
+4. Create the account or choose **Save collections**. Refresh the account on the phone and turn on newly selected services in iOS. You can rename, pause or remove a folder without changing the password. To switch the source object or destination, remove the old folder and add another. Keep at least one folder, or revoke the connection.
+
+| Expose as | Example | What to map |
+|---|---|---|
+| Calendar | Trips → Travel | Departure date, optional return date, times, time zone and destination. Without a start time the event is all day. The end of an all-day event is exclusive. |
+| Contacts | Customers → Clients | Record title or display name, optional first and last names, email, phone, company, job title and birthday. |
+| Reminders | Shopping → Groceries | Title, optional deadline and priority. For editing, choose a checkbox or the completed and reopened values of a status or select field. Completing an item changes that field. Other open states survive unrelated edits. |
+| Notes | Recipes → Kitchen | Title and optional text field or record body. Add selected fields or a link to the original for a read-only summary. A phone cannot replace a rich document. |
+
+**One record, several uses.** Show Trips as events by departure date and as notes with instructions. Both folders refer to the same records. Use one writable Exchange folder per object on a device. **Create**, **Edit** and **Move to trash** are separate grants. Creation requires compatible required fields and a record that matches the folder. Deleting in a trash-enabled folder moves the original to Lifebase trash across all representations. Leaving a filter, pausing or removing a mapping only withdraws the representation.
+
+**Privacy and repair.** Custom folders require export, schema and full field read access; finance module objects are excluded. Field replacement, incompatible schema changes or permission loss can stop sync. Check **Manage collections**, correct or remove the affected mapping and save. Field changes can require the client to refresh that folder. Revocation blocks future requests but cannot erase an offline copy.
+
+**Client support.** Up to 32 folders are supported per connection. Additional calendars, contact lists, reminder lists and notes folders are a preview pending physical iPhone validation. Native apps may hide secondary folders or allow local edits to a read-only folder that the server rejects. Test with disposable records first. If a folder is missing, try a separate read-only connection under **Connection type** with one custom folder selected. Avoid connecting the same records twice.
 
 ## Separate service passwords
 

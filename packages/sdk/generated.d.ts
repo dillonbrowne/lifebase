@@ -1740,6 +1740,140 @@ export interface components {
                 }[];
             };
         };
+        SyncMapping: {
+            folderId?: string;
+            kind: string;
+            name: string;
+            /** @default false */
+            paused?: boolean;
+            /** @default false */
+            create?: boolean;
+            /** @default false */
+            update?: boolean;
+            /** @default false */
+            trash?: boolean;
+            /** @default [] */
+            filters?: {
+                field: string;
+                /** @enum {string} */
+                op: "is" | "is not" | "contains" | "before" | "after" | "empty" | "not empty";
+                value: string;
+            }[];
+            /** Format: uuid */
+            view?: string;
+            /** @enum {string} */
+            service: "Calendar";
+            fields?: {
+                title?: string;
+                body?: string;
+                date: string;
+                start?: string;
+                end_date?: string;
+                end?: string;
+                time_zone?: string;
+                location?: string;
+                private?: string;
+                all_day?: string;
+            };
+        } | {
+            folderId?: string;
+            kind: string;
+            name: string;
+            /** @default false */
+            paused?: boolean;
+            /** @default false */
+            create?: boolean;
+            /** @default false */
+            update?: boolean;
+            /** @default false */
+            trash?: boolean;
+            /** @default [] */
+            filters?: {
+                field: string;
+                /** @enum {string} */
+                op: "is" | "is not" | "contains" | "before" | "after" | "empty" | "not empty";
+                value: string;
+            }[];
+            /** Format: uuid */
+            view?: string;
+            /** @enum {string} */
+            service: "Contacts";
+            fields?: {
+                title?: string;
+                body?: string;
+                first_name?: string;
+                last_name?: string;
+                email?: string;
+                phone?: string;
+                company?: string;
+                job_title?: string;
+                birthday?: string;
+            };
+        } | {
+            folderId?: string;
+            kind: string;
+            name: string;
+            /** @default false */
+            paused?: boolean;
+            /** @default false */
+            create?: boolean;
+            /** @default false */
+            update?: boolean;
+            /** @default false */
+            trash?: boolean;
+            /** @default [] */
+            filters?: {
+                field: string;
+                /** @enum {string} */
+                op: "is" | "is not" | "contains" | "before" | "after" | "empty" | "not empty";
+                value: string;
+            }[];
+            /** Format: uuid */
+            view?: string;
+            /** @enum {string} */
+            service: "Tasks";
+            fields?: {
+                title?: string;
+                body?: string;
+                status?: string;
+                due?: string;
+                due_time?: string;
+                time_zone?: string;
+                priority?: string;
+            };
+            open?: string;
+            done?: string;
+            priorities?: string[];
+        } | {
+            folderId?: string;
+            kind: string;
+            name: string;
+            /** @default false */
+            paused?: boolean;
+            /** @default false */
+            create?: boolean;
+            /** @default false */
+            update?: boolean;
+            /** @default false */
+            trash?: boolean;
+            /** @default [] */
+            filters?: {
+                field: string;
+                /** @enum {string} */
+                op: "is" | "is not" | "contains" | "before" | "after" | "empty" | "not empty";
+                value: string;
+            }[];
+            /** Format: uuid */
+            view?: string;
+            /** @enum {string} */
+            service: "Notes";
+            fields?: {
+                title?: string;
+                body?: string;
+            };
+            summary?: string[];
+            link?: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -14972,6 +15106,17 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
+                    action: "mappings";
+                    /** Format: uuid */
+                    id: string;
+                    revision: number;
+                    mappings: components["schemas"]["SyncMapping"][];
+                } | {
+                    /** @enum {string} */
+                    action: "preview";
+                    mapping: components["schemas"]["SyncMapping"];
+                } | {
+                    /** @enum {string} */
                     action: "policy";
                     enabled: boolean;
                 } | {
@@ -15029,6 +15174,11 @@ export interface operations {
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
+                        preview?: {
+                            count: number;
+                            skipped: number;
+                            titles: string[];
+                        };
                         issued?: {
                             /** Format: uuid */
                             id: string;
@@ -15042,6 +15192,14 @@ export interface operations {
                                 kind: string;
                                 write: boolean;
                                 trash: boolean;
+                            }[] | null;
+                            mappings?: components["schemas"]["SyncMapping"][] | null;
+                            /** @default 0 */
+                            revision?: number;
+                            progress?: {
+                                folderId: string;
+                                synced: string;
+                                records: number;
                             }[] | null;
                             write: boolean;
                             expires: string | null;
@@ -15309,6 +15467,14 @@ export interface operations {
                             write: boolean;
                             trash: boolean;
                         }[] | null;
+                        mappings?: components["schemas"]["SyncMapping"][] | null;
+                        /** @default 0 */
+                        revision?: number;
+                        progress?: {
+                            folderId: string;
+                            synced: string;
+                            records: number;
+                        }[] | null;
                         write: boolean;
                         expires: string | null;
                         used: string | null;
@@ -15438,6 +15604,7 @@ export interface operations {
                         write: boolean;
                         trash: boolean;
                     }[];
+                    mappings?: components["schemas"]["SyncMapping"][];
                     /** Format: uuid */
                     device?: string;
                     mapping?: {
@@ -15481,6 +15648,14 @@ export interface operations {
                             kind: string;
                             write: boolean;
                             trash: boolean;
+                        }[] | null;
+                        mappings?: components["schemas"]["SyncMapping"][] | null;
+                        /** @default 0 */
+                        revision?: number;
+                        progress?: {
+                            folderId: string;
+                            synced: string;
+                            records: number;
                         }[] | null;
                         write: boolean;
                         expires: string | null;

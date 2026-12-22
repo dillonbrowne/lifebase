@@ -287,6 +287,21 @@ try {
     const [first, second] = await Promise.all([exchange(b, syncKey, write), exchange(e, syncKey, write)])
     assert.deepEqual(first, second)
     assert.equal((await db`select id from records where value->>'title'='Cross replica note'`).length, 1)
+    await api(c, 'sync/devices', {
+      action: 'mappings',
+      id: phone.id,
+      revision: 0,
+      mappings: [
+        { kind: 'notes', service: 'Notes', folderId: '10', name: 'Titles', fields: {} },
+        { kind: 'notes', service: 'Notes', name: 'Other', fields: { body: '$body' } },
+      ],
+    })
+    assert.equal(field(await exchange(e, field(first, t.Key), write), t.Status), '3')
+    const readOnly = field(await exchange(b, 0), t.Key)
+    assert.equal(
+      field(child(child(await exchange(a, readOnly, write), t.Responses), t.Add), t.Status),
+      '5',
+    )
     await api(d, 'sync/' + phone.id, undefined, 'DELETE')
     await exchange(a, field(first, t.Key), [], 401)
     const dav = (p, auth) =>

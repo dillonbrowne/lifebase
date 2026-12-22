@@ -21,7 +21,8 @@ export function chapters<Slug extends string>(
   for (const token of Lexer.lex(source)) {
     let heading
     if (token.type === 'heading') {
-      const title = plainText(token.text)
+      // Re-parsing the heading as a block would turn "1. Prepare" into a list.
+      const title = plainText(token.tokens ?? Lexer.lexInline(token.text))
       const id = ids.slug(title)
       active = starts.get(id) ?? active
       anchors.set(id, active)

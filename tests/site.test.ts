@@ -6,6 +6,10 @@ import { excerpt, plainText } from '../packages/content/markdown'
 import { localLink } from '../packages/content/links'
 
 describe('canonical Markdown', () => {
+  it('preserves numbered Helm headings in GitHub and offline links', () => {
+    const { anchors } = chapters('### 1. Prepare the **database**', 'helm', new Map<string, string>())
+    expect(anchors.get('1-prepare-the-database')).toBe('helm')
+  })
   it('keeps whole-file deep links when splitting repeated headings and ignores fenced examples', () => {
     const raw =
       '# Manual\n\n## Examples\n\n```md\n# Install\n```\n\n# **Install**\n\n## Examples\n\nRun it.\n'

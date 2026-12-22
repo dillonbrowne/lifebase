@@ -36,8 +36,11 @@ function text(tokens: Token[]): string {
     .join('')
 }
 
-export function plainText(body: string) {
-  return text(Lexer.lex(body)).replace(/\s+/g, ' ').trim().replace(/ ·$/, '')
+export function plainText(body: string | Token[]) {
+  return text(typeof body === 'string' ? Lexer.lex(body) : body)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/ ·$/, '')
 }
 
 // Studio previews are intentionally bounded. The search index needs full documents.

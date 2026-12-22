@@ -5,6 +5,8 @@ import { imageType } from '../packages/ai/inventory'
 import {
   barcodeKey,
   inventoryAdd,
+  inventoryData,
+  inventoryItem,
   inventoryObject,
   labelURL,
   parseScan,
@@ -49,6 +51,30 @@ describe('home inventory', () => {
   const kit = library.find((x) => x.id === 'inventory')
   if (!kit) throw Error('Missing inventory kit')
   const added = ['type', 'barcode', 'quantity', 'category', 'brand', 'model']
+  it('clears mapped details while preserving custom fields and the saved photo until replaced', () => {
+    const d = inventoryObject(planModule(moduleFor(kit, []), []))
+    if (!d?.module) throw Error('Missing inventory binding')
+    const mapped = {
+      ...d,
+      module: {
+        ...d.module,
+        fields: { ...d.module.fields, quantity: 'count', photo: 'picture', serial_number: 'asset_id' },
+      },
+    }
+    const previous = { count: 2, quantity: 'custom', picture: `/api/v1/files/${id}`, room: 'Office' }
+    const item = inventoryItem.parse({ title: 'Printer', serial: '007' })
+    const data = inventoryData(mapped, item, previous)
+    expect(data).toEqual({
+      type: 'Item',
+      asset_id: '007',
+      quantity: 'custom',
+      picture: previous.picture,
+      room: 'Office',
+    })
+    expect(previous.count).toBe(2)
+    const photo = `/api/v1/files/${crypto.randomUUID()}`
+    expect(inventoryData(mapped, { ...item, photo }, data)).toEqual({ ...data, picture: photo })
+  })
   it('upgrades the first version without changing existing properties', () => {
     const first = {
       ...kit.manifest,

@@ -115,7 +115,8 @@ export function matchBarcode(d: Definition, rows: readonly Entry[], code: string
   })
 }
 /** Translate friendly names to the property keys this workspace chose at installation. */
-export function inventoryData(d: Definition, item: Partial<InventoryItem>) {
+export function inventoryData(d: Definition, item: InventoryItem, previous: Entry['data'] = {}) {
+  const data = { ...previous }
   const values = {
     type: item.type,
     barcode: item.barcode,
@@ -124,9 +125,14 @@ export function inventoryData(d: Definition, item: Partial<InventoryItem>) {
     brand: item.brand,
     model: item.model,
     serial_number: item.serial,
-    photo: item.photo,
   }
-  return Object.fromEntries(
-    Object.entries(values).flatMap(([k, v]) => (v === undefined ? [] : [[mapped(d, k), v]])),
-  )
+  // A submitted form replaces its editable fields, including values cleared by the user.
+  for (const [key, value] of Object.entries(values)) {
+    const field = mapped(d, key)
+    if (value === undefined) delete data[field]
+    else data[field] = value
+  }
+  // A photo may be used just for suggestions. Only replace a saved one on explicit upload.
+  if (item.photo) data[mapped(d, 'photo')] = item.photo
+  return data
 }

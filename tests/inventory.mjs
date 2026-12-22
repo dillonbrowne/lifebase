@@ -95,7 +95,43 @@ try {
       await api('inventory/items', { items: [{ title: 'Early' }] }, 409)
       await upload(photo, 'contents', 409)
       const kit = library.find((x) => x.id === 'inventory')
+      // Upgrade an existing collection with a saved view and data from before scanning.
+      const view = {
+        id: crypto.randomUUID(),
+        label: 'Office equipment',
+        kind: 'inventory',
+        layout: 'Table',
+        filters: [{ field: 'room', op: 'is', value: 'Office' }],
+        sort: 'title',
+        desc: false,
+        group: '',
+        columns: ['room', 'serial_number'],
+      }
+      await api('modules', {
+        ...kit.manifest,
+        version: '1.0.0',
+        package: { id: 'inventory', revision: 1 },
+        objects: kit.manifest.objects.map((d) =>
+          d.slug === 'inventory' ? { ...d, fields: d.fields.slice(0, 6) } : d,
+        ),
+        views: [view],
+      })
+      const legacy = await api('records', {
+        kind: 'inventory',
+        title: 'Printer',
+        data: { room: 'Office', serial_number: '00042' },
+      })
+      await api('inventory/items', { items: [{ title: 'Too soon' }] }, 409)
       await api('modules', moduleFor(kit, (await api('workspace')).objects))
+      const upgraded = await api('workspace')
+      assert.deepEqual(
+        upgraded.records.find((x) => x.id === legacy.id),
+        legacy,
+      )
+      assert.deepEqual(
+        upgraded.views.find((x) => x.id === view.id),
+        view,
+      )
       assert.equal(calls.length, 0)
 
       // A box and its contents arrive together, and a retry returns the same records.
@@ -129,7 +165,7 @@ try {
         ),
       )
       assert.equal(together[0].records[0].id, together[1].records[0].id)
-      assert.equal((await things()).length, 4)
+      assert.equal((await things()).length, 5)
 
       // A failure partway through leaves nothing behind, including the new box.
       await sql.unsafe(`create function reject_item() returns trigger language plpgsql as
@@ -138,11 +174,11 @@ try {
       const partial = { container: { title: 'Half' }, items: [{ title: 'Good' }, { title: 'Bad' }] }
       await api('inventory/items', partial, 500, { 'idempotency-key': 'half' })
       await sql.unsafe('drop trigger reject_item on records; drop function reject_item()')
-      assert.equal((await things()).length, 4)
+      assert.equal((await things()).length, 5)
       const note = await api('records', { kind: 'notes', title: 'Not a box' })
       await api('inventory/items', { parent: note.id, items: [{ title: 'Nope' }] }, 400)
       await api('inventory/items', { items: [{ title: 'Good' }, { title: '' }] }, 400)
-      assert.equal((await things()).length, 4)
+      assert.equal((await things()).length, 5)
 
       // Read-only and unprivileged keys cannot use any inventory tool.
       const { secret } = await api('keys', { label: 'Reader', scope: 'read' })
@@ -282,7 +318,7 @@ try {
               errors.push(
                 ...(await page.evaluate((name) => {
                   const controls =
-                    '.modal :is(button, summary, input:not([type=file], .checkbox)), .inventoryActions button, .inventoryContents button'
+                    '.modal :is(button, summary, input:not([type=file], .checkbox), .draftItems label:has(.checkbox)), .inventoryActions button, .inventoryContents button'
                   return [...document.querySelectorAll(controls)].flatMap((x) => {
                     const { width, height } = x.getBoundingClientRect()
                     return width && (width < 43.5 || height < 43.5)
@@ -352,6 +388,24 @@ try {
         await desk.page.keyboard.press('Enter')
         await desk.button('Add one').click()
         await desk.page.getByText('Cocoa tin: 2').waitFor()
+        // A printed place label changes the destination. Moving preserves the item and count.
+        const [garage] = (await api('inventory/items', { items: [{ title: 'Garage', type: 'Place' }] }))
+          .records
+        await desk.page.reload()
+        await desk.button('Scan').click()
+        await desk.label('Barcode').fill(`${origin}/#/page/${garage.id}`)
+        await desk.page.keyboard.press('Enter')
+        await desk.page.getByText('0 in Garage').waitFor()
+        await desk.label('Barcode').fill('036000291452')
+        await desk.page.keyboard.press('Enter')
+        await desk.button('Move to Garage').click()
+        await desk.page.getByText('1 in Garage').waitFor()
+        const moved = (await things()).find((x) => x.id === cocoa.id)
+        assert.equal(moved.parent, garage.id)
+        assert.equal(moved.data.quantity, 2)
+        await desk.label('Barcode').fill('BOX-1')
+        await desk.page.keyboard.press('Enter')
+        await desk.page.getByText('2 in Holiday box').waitFor()
         // A second scan while naming an item must not become its name.
         await desk.label('Barcode').fill('TAG-9')
         await desk.page.keyboard.press('Enter')
@@ -402,6 +456,27 @@ try {
             permissions: ['camera'],
           })
           const { page, button, label } = phone
+          // Compare the actual source pixels sent to the decoder with the visible guide.
+          await page.addInitScript(() => {
+            const draw = Reflect.get(CanvasRenderingContext2D.prototype, 'drawImage')
+            CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+              if (source instanceof HTMLVideoElement && source.closest('.viewfinder')) {
+                const video = source.getBoundingClientRect()
+                const guide = source.nextElementSibling.getBoundingClientRect()
+                const scale = Math.max(
+                  video.width / source.videoWidth,
+                  video.height / source.videoHeight,
+                )
+                window.scanCrop = {
+                  width: args[2] * scale,
+                  height: args[3] * scale,
+                  guideWidth: guide.width,
+                  guideHeight: guide.height,
+                }
+              }
+              return draw.call(this, source, ...args)
+            }
+          })
           await page.goto('/#/object/inventory')
           const nav = page.getByRole('navigation', { name: 'Mobile navigation' })
           await nav.getByRole('button', { name: 'Scan' }).waitFor()
@@ -410,6 +485,11 @@ try {
           // The camera starts by itself and reads the barcode in view.
           await label('Name').waitFor()
           assert.equal(await label('Barcode').inputValue(), camera)
+          const crop = await page.evaluate(() => window.scanCrop)
+          assert(
+            crop.width <= crop.guideWidth + 1 && crop.height <= crop.guideHeight + 1,
+            JSON.stringify(crop),
+          )
           await phone.inspect(`${width}-new`)
           await button('Back').tap()
           await page.locator('.viewfinder video').waitFor()
@@ -431,6 +511,11 @@ try {
           await page.locator('.inventoryPhoto').waitFor()
           assert.equal(calls.length, from)
           await button('Find items').tap()
+          await label('Include item 3').waitFor()
+          const target = await label('Include item 3').evaluate((x) =>
+            (x.closest('label') ?? x).getBoundingClientRect(),
+          )
+          assert(target.width >= 44 && target.height >= 44)
           await label('Include item 3').uncheck()
           await label('Name of item 2').fill('Blue tape')
           await label('New box (optional)').fill(`Tools ${width}`)
@@ -506,6 +591,18 @@ try {
         })
         await typing.page.goto('/#/object/inventory')
         await typing.button('Add from photo').tap()
+        await typing.button('Add an item yourself').tap()
+        await typing.label('Name of item 1').fill('Manual entry')
+        await typing.label('Choose a photo').setInputFiles(join(dir, 'box.jpg'))
+        await typing.button('Find items').tap()
+        await typing.label('Name of item 4').waitFor()
+        await typing.label('Choose a photo').setInputFiles(join(dir, 'barcode.jpg'))
+        await typing.page.waitForFunction(
+          () => document.querySelector('.inventoryPhoto')?.naturalWidth === 1280,
+        )
+        assert.equal(await typing.label('Name of item 1').inputValue(), 'Manual entry')
+        assert.equal(await typing.label('Name of item 2').count(), 0)
+        await typing.button('Remove item 1').tap()
         await typing.label('New box (optional)').fill('Books')
         await typing.page.evaluate(() => window.keyboard(480))
         const footer = await typing.button('Add box').boundingBox()
@@ -533,6 +630,20 @@ try {
         assert.equal(saved.data.quantity, 2)
         assert.equal(saved.data.model, 'LX-1')
         assert.equal(saved.data.serial_number, 'S9')
+        assert.match(saved.data.photo, /^\/api\/v1\/files\//)
+        await edit.button('Fill in from photo').click()
+        await edit.label('Choose a photo').setInputFiles(join(dir, 'barcode.jpg'))
+        await edit.button('Fill in details').click()
+        await edit.button('Fill in details').waitFor()
+        await edit.page.locator('.itemForm').getByLabel('Quantity').fill('')
+        const updated = edit.page.waitForResponse(
+          (r) => r.url().endsWith('/records/' + lights.id) && r.request().method() === 'PATCH',
+        )
+        await edit.button('Save details').click()
+        assert.equal((await updated).status(), 200)
+        const revised = (await things()).find((x) => x.id === lights.id)
+        assert.equal(revised.data.quantity, undefined)
+        assert.equal(revised.data.photo, saved.data.photo)
         await edit.context.close()
 
         // A refused camera explains the alternatives.

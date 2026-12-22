@@ -569,11 +569,11 @@ function parseItem(v: Values, photo?: string): InventoryItem {
 function ItemForm({
   d,
   code = '',
-  initial = {},
+  initial,
   submit,
   save,
   cancel,
-  notes = true,
+  existingPhoto = false,
 }: {
   d: Definition
   code?: string
@@ -581,7 +581,7 @@ function ItemForm({
   submit: string
   save: (item: InventoryItem) => Promise<void>
   cancel: () => void
-  notes?: boolean
+  existingPhoto?: boolean
 }) {
   const can = useCapabilities()
   const status = useStatus()
@@ -589,6 +589,7 @@ function ItemForm({
   const [edits, edit] = useState<Values>({})
   const [found, suggest] = useState<Values>({})
   const [busy, wait] = useState(false)
+  const [replace, setReplace] = useState(false)
   const lookup = useQuery({
     queryKey: ['product', code],
     queryFn: () => api.lookupBarcode(code),
@@ -600,13 +601,13 @@ function ItemForm({
   // Suggestions only fill gaps. Anything typed or already saved always wins.
   const suggested: Values = {
     type: 'Item',
-    quantity: '1',
+    quantity: initial?.quantity ?? '1',
     ...filled(found),
     ...(product
       ? filled({ title: product.title, brand: product.brand ?? '', model: product.model ?? '' })
       : {}),
     barcode: code,
-    ...filled(initial),
+    ...filled(initial ?? {}),
   }
   const values: Values = { ...suggested, ...edits }
   const set = (k: keyof Values) => (e: { target: { value: string } }) =>
@@ -627,14 +628,31 @@ function ItemForm({
       className="stack recordForm itemForm"
       onSubmit={(e) => {
         e.preventDefault()
+        if (busy) return
         void working(async () => {
           const item = parseItem(values)
-          const url = keepPhoto ? await upload() : undefined
+          const url = keepPhoto && (!existingPhoto || replace) ? await upload() : undefined
           await save(url ? { ...item, photo: url } : item)
         })
       }}
     >
-      <PhotoButtons photo={photo} choose={choose} disabled={busy} />
+      <PhotoButtons
+        photo={photo}
+        choose={(file) =>
+          working(async () => {
+            await choose(file)
+            suggest({})
+            setReplace(false)
+          })
+        }
+        disabled={busy}
+      />
+      {photo && keepPhoto && existingPhoto && (
+        <label className="row">
+          <Checkbox checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          Replace the saved photo
+        </label>
+      )}
       <ReadButton
         photo={photo}
         busy={busy}
@@ -642,8 +660,8 @@ function ItemForm({
           void working(async () => {
             if (!photo) return
             const [item] = (await api.readInventoryPhoto(photo.file, 'item')).items
-            if (item) suggest(draftValues(item))
-            else toast.error('Nothing recognizable in this photo.')
+            suggest(item ? draftValues(item) : {})
+            if (!item) toast.error('Nothing recognizable in this photo.')
           })
         }
       >
@@ -707,7 +725,7 @@ function ItemForm({
               <Input maxLength={300} value={values[k] ?? ''} onChange={set(k)} />
             </label>
           ))}
-          {notes && (
+          {!initial && (
             <label>
               Notes
               <Textarea rows={3} maxLength={4000} value={values.notes ?? ''} onChange={set('notes')} />
@@ -729,7 +747,7 @@ function Details({ d, r }: { d: Definition; r: Entry }) {
   return (
     <ItemForm
       d={d}
-      notes={false}
+      existingPhoto={!!readField(d, r, 'photo')}
       submit="Save details"
       cancel={close}
       initial={{
@@ -740,11 +758,7 @@ function Details({ d, r }: { d: Definition; r: Entry }) {
         ...Object.fromEntries(extras.map(([k, , source]) => [k, readField(d, r, source)])),
       }}
       save={async (item) => {
-        const cleared = new Set(
-          ['barcode', ...extras.map(([, , source]) => source)].map((k) => mapped(d, k)),
-        )
-        const kept = Object.fromEntries(Object.entries(r.data).filter(([k]) => !cleared.has(k)))
-        await update(r, { title: item.title, data: { ...kept, ...inventoryData(d, item) } })
+        await update(r, { title: item.title, data: inventoryData(d, item, r.data) })
         close()
         toast.success('Details saved')
       }}
@@ -811,10 +825,20 @@ function PhotoTool({ d, start }: { d: Definition; start: string }) {
       className="stack inventoryTool recordForm"
       onSubmit={(e) => {
         e.preventDefault()
+        if (busy) return
         void working(save)
       }}
     >
-      <PhotoButtons photo={photo} choose={choose} disabled={busy} />
+      <PhotoButtons
+        photo={photo}
+        choose={(file) =>
+          working(async () => {
+            await choose(file)
+            set((all) => all.filter((x) => x.key.startsWith('own:')))
+          })
+        }
+        disabled={busy}
+      />
       <ReadButton
         photo={photo}
         busy={busy}
@@ -822,7 +846,7 @@ function PhotoTool({ d, start }: { d: Definition; start: string }) {
           void working(async () => {
             if (!photo) return
             const { items } = await api.readInventoryPhoto(photo.file, 'contents')
-            if (!items.length) return void toast.error('Nothing recognizable in this photo.')
+            if (!items.length) toast.error('Nothing recognizable in this photo.')
             // Keep rows someone added by hand. Replace only the previous photo's suggestions.
             set((all) => [
               ...all.filter((x) => x.key.startsWith('own:')),
@@ -855,11 +879,13 @@ function PhotoTool({ d, start }: { d: Definition; start: string }) {
           {rows.map((row, i) => (
             <div key={row.key} className="panel stack">
               <div className="row">
-                <Checkbox
-                  aria-label={`Include item ${i + 1}`}
-                  checked={row.include}
-                  onChange={(e) => change(row.key, { include: e.target.checked })}
-                />
+                <label className="includeItem">
+                  <Checkbox
+                    aria-label={`Include item ${i + 1}`}
+                    checked={row.include}
+                    onChange={(e) => change(row.key, { include: e.target.checked })}
+                  />
+                </label>
                 <Input
                   className="grow min-w-0"
                   aria-label={`Name of item ${i + 1}`}

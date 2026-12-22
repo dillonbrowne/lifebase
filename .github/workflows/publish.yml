@@ -81,9 +81,22 @@ jobs:
           refs=()
           for arch in amd64 arm64; do
             stage="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
-            docker tag "lifebase:$arch" "$stage"
-            docker push "$stage"
-            refs+=("$IMAGE@$(docker buildx imagetools inspect "$stage" --format '{{.Manifest.Digest}}')")
+            # GHCR can return BLOB_UNKNOWN partway through a layer upload.
+            # Retry only the run-specific staging tag, never a signed alias.
+            for attempt in 1 2 3; do
+              if skopeo copy --digestfile "$arch.digest" "docker-archive:images/$arch.tar" "docker://$stage"; then
+                break
+              fi
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              sleep "$((attempt * 10))"
+            done
+            digest=$(<"$arch.digest")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            skopeo inspect --retry-times 3 --raw "docker://$IMAGE@$digest" > "$arch.json"
+            echo "${digest#sha256:}  $arch.json" | sha256sum -c -
+            config=$(docker image inspect "lifebase:$arch" -f '{{.Id}}')
+            jq -e --arg id "$config" '.config.digest == $id' "$arch.json"
+            refs+=("$IMAGE@$digest")
           done
           docker buildx imagetools create -t "$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --metadata-file index.json "${refs[@]}"
           digest=$(jq -er '."containerimage.descriptor".digest' index.json)

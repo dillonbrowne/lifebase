@@ -255,29 +255,31 @@ Start on one machine and grow when you need to.
 
 ## How it compares
 
-| | Lifebase | Notion | Obsidian | Baserow |
-| --- | --- | --- | --- | --- |
-| **Made for** | Your whole life in one place | Team documents and projects | Personal notes in files | Database tools and apps |
-| **Hosting** | Your server | Notion’s cloud | Your devices | Cloud or self-hosted |
-| **Open source** | Yes, AGPL-3.0 | No | No | Yes, MIT, with paid features |
-| **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields |
-| **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar |
-| **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself |
-| **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in |
-| **Exchange ActiveSync server** | Built in | No | No | No |
-| **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in |
-| **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans |
-| **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser |
-| **Moving data out** | Markdown, CSV, JSON, HTML and attachments in a ZIP | HTML, Markdown and CSV | Copy the folder | Table and view exports including CSV |
+| | Lifebase | Notion | Obsidian | Baserow | Khoj | Mem0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Made for** | Your whole life in one place | Team documents and projects | Personal notes in files | Database tools and apps | Questions across files and the web | Memory inside AI apps |
+| **Hosting** | Your server | Notion’s cloud | Your devices | Cloud or self-hosted | Your server | Mem0’s cloud or your server |
+| **Open source** | Yes, AGPL-3.0 | No | No | Yes, MIT, with paid features | Yes, AGPL-3.0 | Yes, Apache-2.0, with a commercial platform |
+| **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | An indexed file or page | A short memory extracted from text |
+| **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Not its purpose | Not its purpose |
+| **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Not its purpose | Not its purpose |
+| **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | No | No |
+| **Exchange ActiveSync server** | Built in | No | No | No | No | No |
+| **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | Built in, runs locally by default | Self-hosted. Uses OpenAI by default |
+| **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans | Not listed | Not listed |
+| **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser | Browser, Obsidian and Emacs | API, libraries and a web dashboard |
+| **Moving data out** | Markdown, CSV, JSON, HTML and attachments in a ZIP | HTML, Markdown and CSV | Copy the folder | Table and view exports including CSV | Your original files stay in place | API, or structured export on its platform |
 
 **Another tool may suit you better:**
 - **Notion** if you want a polished hosted service with native apps and no server to run.
 - **Obsidian** if you want your notes to be plain files that work fully offline.
 - **Baserow** if you want to build forms and apps around relational tables.
+- **Khoj** if you want an AI assistant that researches your files and the web. It is now in maintenance mode.
+- **Mem0** if you are a developer adding memory to your own AI product.
 
 Lifebase asks more of you: you run the server, keep it updated and look after backups. It's also a release candidate and has no native mobile app. Comparison last checked in December 2026.
 
-Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/) or [Baserow](https://www.lifebase.dev/alternatives/baserow/), including when to stay with each.
+Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/), [Baserow](https://www.lifebase.dev/alternatives/baserow/), [Khoj](https://www.lifebase.dev/alternatives/khoj/), [Mem0](https://www.lifebase.dev/alternatives/mem0/), [AppFlowy](https://www.lifebase.dev/alternatives/appflowy/), [Capacities](https://www.lifebase.dev/alternatives/capacities/) or [Dex](https://www.lifebase.dev/alternatives/dex/), including when to stay with each.
 
 ## Quick start
 

@@ -7,19 +7,42 @@ import { signals } from '../packages/observability/config'
 import { batch } from '../packages/contracts/health'
 import { diagnostics, issue } from '../apps/studio/issues'
 import { Lifebase } from '../packages/sdk'
-import { promotion } from '../tools/release'
+import { pinCompose, promotion, releaseNotes } from '../tools/release'
+import manifest from '../package.json'
 
 describe('registry promotion', () => {
+  it('pins both runtime references, failing closed on an unexpected template or digest', () => {
+    const digest = 'sha256:' + 'f'.repeat(64)
+    const line = '    image: ${LIFEBASE_IMAGE:-ghcr.io/dillonbrowne/lifebase:' + manifest.version + '}\n'
+    expect(pinCompose(line.repeat(2), digest)).toEqual(
+      line.replace(':' + manifest.version, '@' + digest).repeat(2),
+    )
+    expect(() => pinCompose(line, digest)).toThrow()
+    expect(() => pinCompose(line.repeat(2), 'latest')).toThrow()
+  })
   const sha = 'f'.repeat(40)
-  it('keeps edge and release candidates out of stable channels', () => {
-    expect(promotion('0.1.0', sha, false, ['v0.1.0'])).toEqual([`sha-${sha}`, 'edge'])
-    expect(promotion('0.1.0-rc.10', sha, true, ['v0.1.0-rc.9'])).toEqual(['0.1.0-rc.10', 'beta'])
-    expect(promotion('0.1.0', sha, true, ['v0.1.0-rc.10'])).toEqual(['0.1.0', '0.1', '0', 'latest'])
+  it('keeps experimental and release candidates out of stable channels', () => {
+    expect(promotion('0.1.0-alpha.1', sha, [])).toEqual(['0.1.0-alpha.1', 'alpha'])
+    expect(promotion('0.1.0-rc.10', sha, ['v0.1.0-rc.9'])).toEqual(['0.1.0-rc.10', 'beta'])
+    expect(promotion('0.1.0', sha, ['v0.1.0-rc.10'])).toEqual(['0.1.0', '0.1', '0', 'latest'])
   })
   it('rejects duplicates, regressions and invalid tag inputs before pushing', () => {
     for (const version of ['0.1.0', '0.0.9', '0.1.0-beta.1', '1.0.0-rc.01', '01.0.0', '1.0.0\nlatest']) {
-      expect(() => promotion(version, sha, true, ['v0.1.0'])).toThrow()
+      expect(() => promotion(version, sha, ['v0.1.0'])).toThrow()
     }
+  })
+  it('publishes only the reviewed entry and rejects mismatches, drafts and duplicates', () => {
+    const log =
+      '# Changelog\n\n## [1.0.0](https://example.org/diff) (2026-12-21)\n\n### Changes\n\n* New feature\n\n## 0.9.0\n\n- Older\n'
+    expect(releaseNotes('1.0.0', log)).toBe('### Changes\n\n* New feature\n')
+    expect(releaseNotes('0.9.0', '## 0.9.0\r\n- Older\r\n')).toBe('- Older\n')
+    for (const invalid of [
+      log + log,
+      log.replace('New feature', 'TBD'),
+      log.replace('* New feature', ''),
+      log.replace('1.0.0', '1.0.1'),
+    ])
+      expect(() => releaseNotes('1.0.0', invalid)).toThrow()
   })
 })
 

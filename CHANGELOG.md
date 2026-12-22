@@ -1,11 +1,25 @@
 # Changelog
 
-## 0.1.0-rc.1 (unreleased)
+## 0.1.0-rc.1
+
+### Added
 
 - Self-hosted Studio and API with personal and shared workspaces, configurable object types, rich documents, attachments, revisions, local semantic search and optional remote AI providers.
 - Per-object view selection, optional hierarchy and virtual folders. Personal color themes default to Forest, with custom accents and Monochrome.
 - Scoped REST, SDK, classic MCP, isolated Code Mode and DAV connections. Account security includes passwordless and OIDC sign-in.
 - Local and encrypted S3 backups, restore drills, staged recovery and rollback. Owner-only System health and opt-in OpenTelemetry export with example Grafana dashboards.
 - Reviewable GitHub issue drafts and opt-in technical details. Container release workflow with native platform tests and signed, digest-pinned installation assets.
+- Stateless API and worker roles, PostgreSQL attachment storage, shared database controls and recovery fencing, Compose and Kubernetes examples for one to five API replicas.
+- Optional bounded memory and Valkey caching. Caching defaults to off; application data and access controls remain in PostgreSQL.
+- One-account iPhone Exchange preview for Notes, Reminders, Calendar and Contacts. Separate DAV passwords, QR pairing, Apple profiles and the IMAP Notes preview remain available. Native iPhone behavior still needs device validation.
+
+### Changed
+
+- Studio uses shared record previews, responsive forms and media controls across built-in objects. Project summaries omit Markdown syntax without altering stored documents.
+- The application is source-available for personal and internal use under the Lifebase Self-Hosting License 1.0. Third-party hosting requires separate written permission from Dillon Browne. The client components listed in NOTICE remain Apache-2.0.
+
+### Upgrade notes
 
 **Operator note:** the production image no longer contains package managers. Use `node --import tsx apps/api/backup.ts` in place of `pnpm backup` inside the container. See [upgrade instructions](docs/UPGRADES.md).
+
+Back up the database, files and keys first. Single-server installations can keep the combined role. Follow the [cluster conversion guide](docs/CLUSTER.md) before switching to replicas. Roll back with the prior image and matching pre-upgrade snapshot.

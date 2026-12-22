@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the checked-in version after the full rehearsal
+        description: Request a reviewed release from public main only
         type: boolean
         default: false
+      version:
+        description: Exact package version without v (required to publish)
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -23,12 +27,31 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: Reject publication of the private development history
+        if: '!github.event.repository.private'
+        run: |
+          if git cat-file -e 'a7eeab10753af44c44bd3a0f7289da0bdf584f64^{commit}' 2>/dev/null; then
+            echo "::error::Use the clean source export, not the private repository history."
+            exit 1
+          fi
       - uses: ./.github/actions/setup
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm sdk:check
+      - name: Check release version and changelog
+        run: |
+          node tools/release.ts --notes > test-results/notes.md
+          cat test-results/notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate publication request
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          PUBLIC_MAIN: ${{ github.repository == 'dillonbrowne/lifebase' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne' }}
+        run: |
+          test "$PUBLIC_MAIN" = true
+          node tools/release.ts --publish
       - run: pnpm test:unit --coverage
       - run: pnpm build
       - run: |
@@ -36,6 +59,7 @@ jobs:
           git diff --exit-code -- deploy/observability/dashboards
           node --import tsx tools/contracts.mjs --export
           node tools/distribution.mjs
+          bash tools/release-assets.sh
           docker compose --env-file /dev/null -f dist/release/compose.yaml config -q
           LIFEBASE_CACHE_PASSWORD=abc123 docker compose --env-file /dev/null -f dist/release/compose.yaml -f dist/release/valkey.compose.yaml config -q
           LIFEBASE_CLUSTER_ENV=/dev/null LIFEBASE_IMAGE=lifebase:ci docker compose --env-file /dev/null -f deploy/cluster.compose.yaml config -q
@@ -48,6 +72,8 @@ jobs:
           path: |
             coverage/
             openapi.json
+            dist/release/
+            test-results/notes.md
           if-no-files-found: error
           retention-days: 14
   security:
@@ -58,6 +84,7 @@ jobs:
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
       - run: pnpm audit --prod --audit-level high
+      - run: shellcheck tools/github-controls.sh tools/release-assets.sh
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact
       - if: github.event_name == 'pull_request' && !github.event.repository.private
@@ -182,7 +209,13 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           base=$(git tag -l 'v*' --sort=-version:refname --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-          base=${base:-98624b1ab0717b8f97220754c17bea6d695f53e3}
+          if [[ -z "$base" ]]; then
+            base=$(git rev-list --first-parent --max-parents=0 HEAD)
+            if git cat-file -e '98624b1ab0717b8f97220754c17bea6d695f53e3^{commit}' 2>/dev/null; then
+              base=98624b1ab0717b8f97220754c17bea6d695f53e3
+            fi
+          fi
+          test -n "$base"
           git archive "$base" | docker buildx build --load --provenance=false -t lifebase:previous -
           node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
           docker image rm lifebase:previous
@@ -203,19 +236,26 @@ jobs:
           output-file: sbom-${{ matrix.arch }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
-      - if: "!github.event.repository.private && (github.event_name == 'push' || inputs.publish)"
-        run: docker save "lifebase:${{ matrix.arch }}" -o "${{ matrix.arch }}.tar"
+      - if: github.event_name == 'workflow_dispatch' && inputs.publish && !github.event.repository.private && github.ref == 'refs/heads/main' && github.actor == 'dillonbrowne'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker save "lifebase:$ARCH" -o "$ARCH.tar"
+          sha256sum "$ARCH.tar" "sbom-$ARCH.spdx.json" > "$ARCH.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: image-${{ matrix.arch }}
           path: |
             ${{ matrix.arch }}.tar
+            ${{ matrix.arch }}.sha256
             sbom-${{ matrix.arch }}.spdx.json
           retention-days: 3
   gate:
     needs: [quality, security, codeql, tests, components, observability, images]
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
     steps:
       - name: Require all applicable checks
         env:
@@ -223,14 +263,24 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           jq -e 'to_entries | all(.value.result == "success" or (.key == "codeql" and env.PRIVATE == "true" and .value.result == "skipped"))' <<< "$CHECKS"
+      - name: Require contributor rights confirmation
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dillonbrowne' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body | tr -d '\r' |
+            grep -Fxi -- '- [x] I agree to the Lifebase contribution agreement 1.0 in CONTRIBUTING.md and have the right to submit this work.' ||
+            { echo "::error::Check the contribution agreement in the PR description, then re-run this job."; exit 1; }
   publish:
     needs: gate
-    if: github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && !github.event.repository.private && (github.event_name == 'push' || inputs.publish)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
     permissions:
+      actions: read
       contents: write
       packages: write
       id-token: write
       attestations: write
     uses: ./.github/workflows/publish.yml
     with:
-      release: ${{ inputs.publish == true }}
+      version: ${{ inputs.version }}

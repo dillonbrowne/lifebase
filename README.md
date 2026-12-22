@@ -1,6 +1,6 @@
 # Lifebase
 
-**Your notes, tasks, people, calendar and money in one private workspace you host yourself.** Lifebase combines a document editor like Notion, linked notes like Obsidian and a personal CRM, then syncs with the Notes, Reminders, Calendar and Contacts apps on your iPhone through one account.
+**An AI-native second brain for your life, on your own server.** Keep your notes, tasks, people, calendar and money in one place that you and your AI agents can search by meaning. Use it yourself, give it to your agents, or share it with them.
 
 [Why Lifebase](#why-lifebase) · [Features](#features) · [Compare](#how-it-compares) · [Quick start](#quick-start) · [Documentation](#documentation) · [Development](#development) · [License](#license)
 
@@ -10,14 +10,50 @@
 
 ## Why Lifebase
 
+- **It finds what you mean.** A bundled model and pgvector search by meaning inside PostgreSQL. There is no API key and no separate vector database.
+- **It's memory for your agents too.** AI assistants connect over MCP to search, read and save typed, linked records.
+- **For you, your agents, or both.** Work in Studio without any AI account, run it only for agents, or share the same records.
 - **Everything connects.** A person links to their company, meetings, trips and the notes behind them. Every record is also a full document.
 - **One account syncs your iPhone.** Lifebase includes its own Microsoft Exchange ActiveSync server, so Notes, Reminders, Calendar and Contacts sync both ways with no extra app. [See how it works](#one-iphone-account-with-exchange-activesync).
 - **It works with other devices too.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts with any compatible app.
 - **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with, without sales pipelines or per-seat pricing.
-- **AI stays under your control.** Semantic search runs on your server with no API key. Connect a chat model only if you want one, and limit what each AI tool can read or change.
+- **AI stays under your control.** Limit what each agent can read or change, approve proposals and check the audit log. Connect a chat model only if you want one.
 - **You own it.** Open source, self-hosted, exportable and backed by PostgreSQL.
 
 ## Features
+
+### AI search with pgvector
+
+Find anything by what it means, on your own server.
+
+| Feature | What you get |
+| --- | --- |
+| **Search by meaning** | A bundled model and pgvector find the right page even when no words match. It runs on your server with no API key. |
+| **Hybrid ranking** | Combines meaning, full text and close spelling with tags and property filters. |
+| **One database** | Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service. |
+| **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
+| **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
+| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
+| **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
+
+Read [how search works](docs/AI.md#how-search-works).
+
+### Memory for AI agents
+
+Let agents use the same second brain, or give them one of their own.
+
+| Feature | What you get |
+| --- | --- |
+| **MCP server** | Eight tools let AI assistants search, read, create and update records over OAuth or an API key. |
+| **Structured memory** | Agents save typed, linked records instead of loose text, and can define new collections if you allow it. |
+| **Access for each agent** | Limit an agent by collection, field, action, expiry and usage. |
+| **Service accounts** | Give an agent its own identity, so it can work without a person signing in. |
+| **Supervised agents** | Run by hand, daily or weekly with limited access. Approve each proposed change. |
+| **Audit trail** | See which operations an agent ran and which calls were refused. |
+| **Code Mode** | An optional sandbox with no network lets an assistant run code against permitted data. |
+| **Codex for coding agents** | Serve approved coding standards by repository, language, framework and file. |
+
+[Connect an MCP client](docs/API.md#connect-an-mcp-client) or [set permissions for an agent](docs/PERMISSIONS.md#agents).
 
 ### One iPhone account with Exchange ActiveSync
 
@@ -147,22 +183,6 @@ Turn on what you need. Everything links together.
 | **Codex** | Coding standards, snippets and decisions your AI tools can look up |
 
 You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
-
-### AI and search
-
-Useful without an AI account, and under your control with one.
-
-| Feature | What you get |
-| --- | --- |
-| **Private semantic search** | A bundled model finds pages by meaning on your own server, with no API key. |
-| **Hybrid ranking** | Combines meaning, full text and close spelling with tags and property filters. |
-| **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
-| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
-| **Supervised agents** | Run by hand, daily or weekly with limited access. Approve each proposed change. |
-| **MCP server** | Connect AI assistants with OAuth and choose which collections they can use. |
-| **Code Mode** | An optional sandbox with no network lets an assistant run code against permitted data. |
-| **Codex for coding agents** | Serve approved coding standards by repository, language, framework and file. |
-| **Financial privacy** | Finance records stay out of external AI unless you opt in. |
 
 ### Sharing and sign-in
 

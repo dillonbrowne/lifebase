@@ -1,6 +1,6 @@
 apiVersion: v2
 name: lifebase
-description: Self-hosted personal database and knowledge workspace. Requires an external PostgreSQL 17 server with pgvector.
+description: AI-native second brain for people and agents. Requires an external PostgreSQL 17 server with pgvector.
 type: application
 version: 2026.12.0-rc.1
 appVersion: 2026.12.0-rc.1

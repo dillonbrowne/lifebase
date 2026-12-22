@@ -2,6 +2,70 @@ import { doc } from './product'
 // The README lists the same groups and features. tests/site.test.ts keeps them in step.
 export const features = [
   {
+    name: 'AI search with pgvector',
+    id: 'ai',
+    guide: 'ai',
+    summary: 'Find anything by what it means, on your own server.',
+    items: [
+      [
+        'Search by meaning',
+        'A bundled model and pgvector find the right page even when no words match. It runs on your server with no API key.',
+      ],
+      [
+        'Hybrid ranking',
+        'Combines meaning, full text and close spelling with tags and property filters.',
+      ],
+      [
+        'One database',
+        'Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service.',
+      ],
+      [
+        'Always current',
+        'Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working.',
+      ],
+      ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
+      [
+        'Your choice of model',
+        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
+      ],
+      ['Financial privacy', 'Finance records are not sent to outside AI providers unless you opt in.'],
+    ],
+  },
+  {
+    name: 'Memory for AI agents',
+    id: 'agents',
+    guide: 'permissions',
+    summary: 'Let agents use the same second brain, or give them one of their own.',
+    items: [
+      [
+        'MCP server',
+        'Eight tools let AI assistants search, read, create and update records over OAuth or an API key.',
+      ],
+      [
+        'Structured memory',
+        'Agents save typed, linked records instead of loose text, and can define new collections if you allow it.',
+      ],
+      ['Access for each agent', 'Limit an agent by collection, field, action, expiry and usage.'],
+      [
+        'Service accounts',
+        'Give an agent its own identity, so it can work without a person signing in.',
+      ],
+      [
+        'Supervised agents',
+        'Run by hand, daily or weekly with limited access. Approve each proposed change.',
+      ],
+      ['Audit trail', 'See which operations an agent ran and which calls were refused.'],
+      [
+        'Code Mode',
+        'An optional sandbox with no network lets an assistant run code against permitted data.',
+      ],
+      [
+        'Codex for coding agents',
+        'Serve approved coding standards by repository, language, framework and file.',
+      ],
+    ],
+  },
+  {
     name: 'One iPhone account with Exchange ActiveSync',
     id: 'activesync',
     guide: 'iphone',
@@ -171,41 +235,6 @@ export const features = [
         'Themes and shortcuts',
         'Light and dark modes, seven accents or your own color, density and keyboard shortcuts.',
       ],
-    ],
-  },
-  {
-    name: 'AI and search',
-    id: 'ai',
-    guide: 'ai',
-    summary: 'Useful without an AI account, and under your control with one.',
-    items: [
-      [
-        'Private semantic search',
-        'A bundled model finds pages by meaning on your own server, with no API key.',
-      ],
-      [
-        'Hybrid ranking',
-        'Combines meaning, full text and close spelling with tags and property filters.',
-      ],
-      ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
-      [
-        'Your choice of model',
-        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
-      ],
-      [
-        'Supervised agents',
-        'Run by hand, daily or weekly with limited access. Approve each proposed change.',
-      ],
-      ['MCP server', 'Connect AI assistants with OAuth and choose which collections they can use.'],
-      [
-        'Code Mode',
-        'An optional sandbox with no network lets an assistant run code against permitted data.',
-      ],
-      [
-        'Codex for coding agents',
-        'Serve approved coding standards by repository, language, framework and file.',
-      ],
-      ['Financial privacy', 'Finance records stay out of external AI unless you opt in.'],
     ],
   },
   {

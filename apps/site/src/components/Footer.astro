@@ -8,6 +8,7 @@ interface Props {
 const columns = [
   [
     'Product',
+    ['AI and agents', url('ai/')],
     ['Features', url('features/')],
     ['Compare', url('compare/')],
     ['Alternatives', url('alternatives/')],
@@ -25,7 +26,7 @@ const columns = [
       <div class="closing__cta close--type">
         <div class="section-head">
           <h2>Run Lifebase on your server</h2>
-          <p>Start with Docker Compose. Try the built-in workspace before importing your own files.</p>
+          <p>Start with Docker Compose. pgvector and the search model are included.</p>
         </div>
         <Action large />
       </div>
@@ -34,7 +35,7 @@ const columns = [
       <div class="grid">
         <div class="span-4 stack-4">
           <Brand />
-          <p class="footer__lede">A self-hosted personal workspace.</p>
+          <p class="footer__lede">An AI-native second brain you host yourself.</p>
         </div>
         {columns.map(([label, ...links]) => (
           <div class="span-2 footer__col">

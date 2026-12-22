@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { match } from '../apps/site/src/lib/search'
 import { objects, library, defaults, layouts } from '../apps/site/src/lib/product'
 import { features, comparison, syncMethods } from '../apps/site/src/lib/features'
+import { tools } from '../apps/site/src/lib/ai'
 import { kinds } from '../packages/contracts'
+import { toolNames } from '../packages/operations/registry'
 import { readFileSync } from 'node:fs'
 import { chapters } from '../packages/content/chapters'
 import { excerpt, plainText } from '../packages/content/markdown'
@@ -67,6 +69,10 @@ describe('public feature inventory', () => {
     for (const [label, , ...cells] of comparison)
       expect(readme).toContain(`| **${label}** | ${cells.join(' | ')} |`)
     for (const [method] of syncMethods) expect(readme).toContain(`| **${method}** |`)
+  })
+  it('describes exactly the MCP tools the server registers', () => {
+    expect(tools.map(([name]) => String(name)).sort()).toEqual(Object.values(toolNames).sort())
+    expect(tools).toHaveLength(8)
   })
   it('states the real number of layouts and field types', () => {
     const labels = features.flatMap((group) => group.items.map(([label]) => String(label)))

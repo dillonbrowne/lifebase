@@ -1,0 +1,131 @@
+---
+import Site from '../layouts/Site.astro'
+import Intro from '../components/Intro.astro'
+import { aiQuestions, audiences, controls, database, limits, retrieval, tools } from '../lib/ai'
+import { answers, breadcrumbs } from '../lib/schema'
+import { doc, url } from '../lib/product'
+import '../styles/catalog.css'
+const description =
+  'Lifebase gives you and your AI agents one self-hosted memory. Search by meaning with pgvector, connect agents over MCP and decide what each one can see or change.'
+---
+
+<Site
+  title="Self-hosted AI second brain with pgvector and MCP · Lifebase"
+  description={description}
+  schema={[
+    breadcrumbs([
+      ['Lifebase', url()],
+      ['AI', url('ai/')],
+    ]),
+    answers(aiQuestions),
+  ]}
+>
+  <div class="wrap compare versus">
+    <Intro
+      title="One memory for you and your agents"
+      description={description}
+      href={doc('api')}
+      label="Connect an agent"
+    />
+    <section>
+      <h2>Use it your way</h2>
+      <div class="choices thirds">
+        {audiences.map(([title, body, guide]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+            <a href={doc(guide)} aria-label={`Read the guide: ${title}`}>
+              Read the guide
+            </a>
+          </section>
+        ))}
+      </div>
+    </section>
+    <section>
+      <h2>Three searches in one</h2>
+      <div class="choices thirds">
+        {retrieval.map(([title, body]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </section>
+        ))}
+      </div>
+    </section>
+    <section>
+      <h2>Why pgvector matters</h2>
+      <div class="choices">
+        {database.map(([title, body]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </section>
+        ))}
+      </div>
+      <a class="plain" href={doc('ai')}>
+        How search works
+      </a>
+    </section>
+    <section>
+      <h2>Eight tools for any MCP client</h2>
+      <p class="lead">
+        Point your assistant at <code>https://your-server/api/v1/mcp</code>. It sees only the tools its
+        access allows. An optional sandbox also lets it run code against permitted records.
+      </p>
+      <div class="table-scroll" role="region" aria-label="MCP tools" tabindex="0">
+        <table class="tools">
+          <caption>Built-in MCP tools</caption>
+          <thead>
+            <tr>
+              <th scope="col">Tool</th>
+              <th scope="col">What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tools.map(([name, text]) => (
+              <tr>
+                <th scope="row">
+                  <code>{name}</code>
+                </th>
+                <td>{text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>You stay in charge</h2>
+      <div class="choices">
+        {controls.map(([title, body]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </section>
+        ))}
+      </div>
+      <a class="plain" href={doc('permissions')}>
+        Permissions and agents
+      </a>
+    </section>
+    <section class="known">
+      <h2>What to know first</h2>
+      <ul>
+        {limits.map((text) => (
+          <li>{text}</li>
+        ))}
+      </ul>
+    </section>
+    <section>
+      <h2>Questions</h2>
+      <div class="choices">
+        {aiQuestions.map(([question, answer]) => (
+          <section>
+            <h3>{question}</h3>
+            <p>{answer}</p>
+          </section>
+        ))}
+      </div>
+    </section>
+  </div>
+</Site>

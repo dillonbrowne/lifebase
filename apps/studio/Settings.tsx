@@ -235,6 +235,7 @@ function Modules() {
   }
   return (
     <div className="stack">
+      {can.modules && <ModuleLibrary install={install} />}
       <h3>Workspace objects</h3>
       {objects.map((d, i) => (
         <div className="row moduleRow" key={d.slug}>
@@ -265,6 +266,7 @@ function Modules() {
           </IconButton>
           <label className="row">
             <Checkbox
+              aria-label={`Show ${d.label}`}
               checked={d.enabled}
               disabled={!can.admin}
               onChange={() => run(api.define({ ...d, enabled: !d.enabled }).then(refresh))}
@@ -280,19 +282,16 @@ function Modules() {
         </Button>
       )}
       {can.modules && (
-        <>
-          <ModuleLibrary install={install} />
-          <label>
-            Install a JSON module
-            <FilePicker
-              accept=".json"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) run(f.text().then((text) => install(JSON.parse(text))))
-              }}
-            />
-          </label>
-        </>
+        <label>
+          Install a JSON module
+          <FilePicker
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) run(f.text().then((text) => install(JSON.parse(text))))
+            }}
+          />
+        </label>
       )}
     </div>
   )

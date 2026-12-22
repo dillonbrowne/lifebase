@@ -173,7 +173,7 @@ export function enabledLayouts(d: Definition): readonly Layout[] {
 }
 export function viewEnabled(objects: readonly Definition[], v: Pick<View, 'kind' | 'layout'>) {
   const d = objects.find((x) => x.slug === v.kind)
-  return !!d && enabledLayouts(d).includes(v.layout)
+  return !!d?.enabled && enabledLayouts(d).includes(v.layout)
 }
 export const scalar = z.union([z.string(), z.number(), z.boolean(), z.array(z.string()), groupValue])
 export type Value = z.infer<typeof scalar>

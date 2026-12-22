@@ -84,7 +84,7 @@ For notifications, generate a VAPID key pair once (`pnpm exec web-push generate-
 
 **Settings → API → Apple Shortcuts & Siri** shows the endpoint, request fields and instructions for each available workflow. Choose **Use these permissions**, review the REST-only grant and issue a separate expiring key for each shortcut. In Shortcuts use **Get Contents of URL** with `Authorization: Bearer <API key>` and POST. Use JSON except for multipart uploads. Replace examples with variables, name the shortcut and ask Siri to run it. Remove keys before sharing shortcut definitions.
 
-Recipes cover notes, tasks, dictation, Safari, files, daily journals, search, Ask Lifebase, habit check-ins and draft expenses. Habits and Finance appear when installed. A draft expense key cannot post a transaction. Ask uses the configured AI provider and the key's authorized notes. Revoke these API keys under **API**, separately from device passwords.
+Recipes cover notes, tasks, dictation, Safari, files, daily journals, search, Ask Lifebase, habit check-ins and draft expenses. Habits and Finance appear when enabled. A draft expense key cannot post a transaction. Ask uses the configured AI provider and the key's authorized notes. Revoke these API keys under **API**, separately from device passwords.
 
 ## Check a deployment
 

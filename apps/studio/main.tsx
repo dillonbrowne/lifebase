@@ -182,8 +182,10 @@ function Studio() {
           : all.filter((x) => subset.has(x.id))
   const title =
     r?.title ?? view?.label ?? space?.name ?? def?.label ?? titles[screen] ?? 'Page unavailable'
-  const inventory = inventoryObject(w.objects)?.slug
-  const scanning = def && isInventory(def) && permissions.createKind(def.slug) ? def : undefined
+  // Only the scan shortcut depends on module availability. Toggling inventory in
+  // Settings must not trigger the navigation effect and close the dialog.
+  const inventory = screen === 'scan' ? inventoryObject(w.objects)?.slug : undefined
+  const scanning = def?.enabled && isInventory(def) && permissions.createKind(def.slug) ? def : undefined
   const desktop = useDesktop()
   const compact = desktop && s.collapsed
   const drawer = !desktop && s.mobile
@@ -386,6 +388,14 @@ function Studio() {
                 <Suspense>
                   <Page key={id} r={r} />
                 </Suspense>
+              ) : def?.module && !def.enabled && screen === 'object' ? (
+                <div className="content">
+                  <h1>{def.label}</h1>
+                  <p>
+                    This collection is disabled. A workspace administrator can enable it in Settings →
+                    Modules.
+                  </p>
+                </div>
               ) : def && screen !== 'page' ? (
                 <Collection key={path} d={def} saved={view} />
               ) : (

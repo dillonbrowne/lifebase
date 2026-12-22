@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
 import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
-import { library, moduleFor } from '../packages/module-sdk/library.ts'
+import { library } from '../packages/module-sdk/library.ts'
 import { reverseData } from '../packages/contracts/finance.ts'
 
 const sandbox = process.env.LIFEBASE_SANDBOX
@@ -30,9 +30,12 @@ await isolated(
       assert.equal(res.status, status, `${path} returned ${res.status}: ${result.error?.message}`)
       return result
     }
-    for (const kit of library) {
-      await api('modules', moduleFor(kit, (await api('workspace')).objects))
-    }
+    const initial = await api('workspace')
+    assert(initial.objects.every((d) => d.enabled))
+    assert.deepEqual(
+      new Set(initial.objects.flatMap((d) => (d.module ? [d.module.id] : []))),
+      new Set(library.map((kit) => kit.id)),
+    )
     const create = (kind, title, data, status = 200) => api('records', { kind, title, data }, status)
     const template = await create('checklist_templates', 'Trip', {
       items: {
@@ -157,7 +160,7 @@ await isolated(
       console.log('Code Mode Codex parity and restricted discovery passed')
     }
     console.log(
-      `${library.length} installations, independent packing runs, stale-source rejection, recipe scaling, approved Codex REST/MCP parity passed`,
+      `${library.length} default modules, independent packing runs, stale-source rejection, recipe scaling, approved Codex REST/MCP parity passed`,
     )
     const a = await create('accounts', 'Cash', { opening_balance: 'USD 120.50' })
     const b = await create('accounts', 'Savings', { opening_balance: 'USD 0' })

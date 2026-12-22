@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { isolated } from './isolated.mjs'
-import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { child, field, node as n, tag as t, encode, decode } from '../packages/core/exchange/wbxml.ts'
 import { exchangeAddress } from '../packages/contracts/sync.ts'
 import { object, property } from '../packages/module-sdk/index.ts'
@@ -21,9 +20,6 @@ await isolated(async ({ origin, sql }) => {
     const result = await r.json()
     assert.equal(r.status, expected, `${path}: ${result.error?.message}`)
     return result
-  }
-  for (const kit of library.filter((x) => ['calendar', 'contacts'].includes(x.id))) {
-    await api('modules', moduleFor(kit, (await api('workspace')).objects))
   }
   const services = ['Notes', 'Tasks', 'Calendar', 'Contacts'].map((service, i) => ({
     service,

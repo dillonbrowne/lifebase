@@ -11,6 +11,7 @@ import {
   define,
   queryRecords,
   installModule,
+  setModuleEnabled,
   createOnce,
   dailyNote,
   bulkEdit,
@@ -146,6 +147,18 @@ app.openapi(
     responses: ok(moduleSchema),
   }),
   async (c) => c.json(await installModule(c.req.valid('json')), 200),
+)
+app.openapi(
+  route('setModuleEnabled', 'Objects', 'Enable or disable all collections in a module', 'owner', {
+    method: 'patch',
+    path: `${base}/modules/{id}`,
+    request: {
+      params: z.object({ id: key }),
+      ...body(z.strictObject({ enabled: z.boolean() })),
+    },
+    responses: ok(success),
+  }),
+  async (c) => c.json(await setModuleEnabled(c.req.valid('param').id, c.req.valid('json').enabled), 200),
 )
 const page = z.object({
   kind: key.optional(),

@@ -28,6 +28,7 @@ import {
 import { ancestors, descendants, folderPaths, outline } from '../packages/contracts/hierarchy'
 import { money, timezone } from '../packages/contracts/structured'
 import { catalog, object, property, defineModule, planModule } from '../packages/module-sdk'
+import { library } from '../packages/module-sdk/library'
 
 it('previews prose without Markdown, attachment paths, embed commands or broken words', () => {
   expect(
@@ -490,6 +491,20 @@ it('builds a scoped outline without losing filtered children or leaking hidden a
   expect(descendants([child, { ...root, parent: child.id }], root.id)).toEqual(
     new Set([root.id, child.id]),
   )
+})
+it.each([false, true])('starts with every built-in module enabled (sample: %s)', (sample) => {
+  const w = initial(sample)
+  expect(w.objects.every((d) => d.enabled)).toBe(true)
+  expect(new Set(w.objects.map((d) => d.slug)).size).toBe(w.objects.length)
+  for (const kit of library) {
+    const bound = w.objects.filter((d) => d.module?.id === kit.id)
+    expect(new Set(bound.map((d) => d.module?.source))).toEqual(
+      new Set(kit.manifest.objects.map((d) => d.slug)),
+    )
+    expect(bound.every((d) => d.module?.version === kit.manifest.package?.revision)).toBe(true)
+  }
+  expect(w.objects.find((d) => d.slug === 'people')?.fields.map((f) => f.key)).toContain('company')
+  expect(w.records.length > 0).toBe(sample)
 })
 it('keeps legacy layouts and rejects missing defaults or duplicate enabled views', () => {
   const d = object('People', 'Person', 'Users', '#123456')

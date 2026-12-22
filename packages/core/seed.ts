@@ -1,4 +1,5 @@
-import { object, property as f } from '../module-sdk'
+import { object, planModule, property as f } from '../module-sdk'
+import { library, moduleFor } from '../module-sdk/library'
 import { record, shift, settings, type Input, type Workspace } from '../contracts'
 
 const status = f('Status', 'select', ['To do', 'In progress', 'Done'])
@@ -48,6 +49,14 @@ export const defaults: Workspace['objects'] = [
   object('Bookmarks', 'Bookmark', 'Bookmark', '#d07c65', [f('URL', 'url')], 'Gallery'),
   object('Journal', 'Daily note', 'NotebookPen', '#548575', [f('Date', 'date')], 'Calendar'),
 ]
+
+// Plan once, using the same bindings as an install. Contacts extends People in place.
+export const objects = new Map(defaults.map((object) => [object.slug, object]))
+for (const kit of library) {
+  const existing = [...objects.values()]
+  for (const object of planModule(moduleFor(kit, existing), existing)) objects.set(object.slug, object)
+}
+
 export function initial(sample: boolean): Workspace {
   const records: Workspace['records'] = []
   const add = (input: Input, mins: number) => {
@@ -178,7 +187,7 @@ export function initial(sample: boolean): Workspace {
     }
   }
   return {
-    objects: defaults,
+    objects: [...objects.values()],
     records,
     ...settings.parse({
       prefs: {

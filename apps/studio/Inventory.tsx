@@ -169,7 +169,7 @@ export function Inventory({ arg }: { arg: string }) {
   const { w, can, d } = useInventory()
   const mode = modeOf(arg)
   const id = arg.split(':')[1] ?? ''
-  if (!d) return <p>Install or update Home inventory in Settings → Modules first.</p>
+  if (!d) return <p>Enable or update Home inventory in Settings → Modules first.</p>
   const r = id ? activeById(w, id, d.slug) : undefined
   if (id && !r) return <p>This record is unavailable.</p>
   if (mode === 'label') return <Labels d={d} r={r} />

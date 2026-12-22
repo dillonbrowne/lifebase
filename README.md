@@ -168,7 +168,7 @@ See what needs doing and let rules handle the routine.
 
 ### Modules for everyday life
 
-Turn on what you need. Everything links together.
+New workspaces on `main` start with all 13 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. On RC2, use the same screen to install modules.
 
 | Module | What it does |
 | --- | --- |
@@ -339,7 +339,7 @@ docker compose up -d --build --wait
 | --- | --- |
 | [Your first project](docs/first-project.md) | Create a project, capture tasks and process your Inbox |
 | [Import and organize](docs/organize.md) | Saved views, dashboards, automations and recovery |
-| [Personal modules](docs/modules.md) | Install and customize collections |
+| [Personal modules](docs/modules.md) | Enable, disable and customize collections |
 | [Home inventory](docs/INVENTORY.md) | Scan barcodes, fill boxes from photos and print labels |
 | [Share a page](docs/sharing.md) | Invite collaborators and check access |
 | [Using Studio](docs/STUDIO.md) | Capture, writing, views, modules, automations, import and export |

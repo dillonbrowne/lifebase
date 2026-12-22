@@ -6,7 +6,6 @@ import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { generateVAPIDKeys, WebPushError } from 'web-push'
 import { isolated } from './isolated.mjs'
-import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { object, property } from '../packages/module-sdk/index.ts'
 
 const vapid = generateVAPIDKeys()
@@ -31,9 +30,6 @@ await isolated(async ({ origin, sql }) => {
     const result = await res.json()
     assert.equal(res.status, 200, `${path} returned ${res.status}: ${result.error?.message}`)
     return result
-  }
-  for (const kit of library.filter((x) => ['contacts', 'calendar'].includes(x.id))) {
-    await api('modules', moduleFor(kit, (await api('workspace')).objects))
   }
   const cal = await api('sync', { label: 'Phone', kind: 'meetings', protocol: 'caldav', write: true })
   const card = await api('sync', { label: 'Contacts', kind: 'people', protocol: 'carddav', write: true })

@@ -577,6 +577,9 @@ export class Lifebase {
   install(data: z.input<typeof moduleSchema>) {
     return this.request('/modules', moduleSchema, 'POST', moduleSchema.parse(data))
   }
+  setModuleEnabled(id: string, enabled: boolean) {
+    return this.request('/modules/' + encodeURIComponent(id), result, 'PATCH', { enabled })
+  }
   feed(data: { format: 'ics' | 'vcf'; text: string }) {
     return this.request('/import/feed', z.object({ count: z.number() }), 'POST', data)
   }

@@ -879,6 +879,41 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       policy: { ...policy, global: ['modules.install', 'schema.objects.create'] },
     })
     expect((await call('modules', module, 'POST', builder)).status).toBe(200)
+    expect((await call('modules/inventory', { enabled: false }, 'PATCH', builder)).status).toBe(403)
+  })
+  it('persists disabled modules through migration and restores their saved views and data', async () => {
+    const read = async () => workspace.parse(await (await call('workspace')).json())
+    const item = record.parse(
+      await (await call('records', { kind: 'inventory', title: 'Toolbox ' + sample })).json(),
+    )
+    const view = {
+      id: crypto.randomUUID(),
+      kind: item.kind,
+      label: 'Tools',
+      layout: 'Table',
+      columns: ['quantity'],
+      filters: [],
+      sort: 'title',
+      group: '',
+      desc: false,
+    }
+    expect((await call('views', view, 'PUT')).status).toBe(200)
+    const before = await read()
+    const toggle = (enabled: boolean) => call('modules/inventory', { enabled }, 'PATCH')
+    expect((await call('modules/not_a_module', { enabled: false }, 'PATCH')).status).toBe(404)
+    expect((await toggle(false)).status).toBe(200)
+    await (await import('../packages/db')).migrate()
+    const off = await read()
+    expect(off.objects).toEqual(
+      before.objects.map((d) => (d.module?.id === 'inventory' ? { ...d, enabled: false } : d)),
+    )
+    expect(off.views).not.toContainEqual(view)
+    expect(off.records).toContainEqual(item)
+    expect((await toggle(true)).status).toBe(200)
+    const restored = await read()
+    expect(restored.objects).toEqual(before.objects)
+    expect(restored.views).toContainEqual(view)
+    expect(restored.records).toContainEqual(item)
   })
   it('applies automations and advances recurring tasks once', async () => {
     const w = workspace.parse(await (await call('workspace')).json())

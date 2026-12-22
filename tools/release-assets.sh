@@ -12,7 +12,9 @@ done
 cp dist/third-party.txt "$out/studio-third-party.txt"
 cp openapi.json LICENSE NOTICE docs/apple-sync.md docs/images/recovery.webp "$out/"
 for guide in CLUSTER UPGRADES BACKUPS; do
-  sed 's|](\.\./deploy/helm/lifebase/README.md|](HELM.md|g' "docs/$guide.md" > "$out/$guide.md"
+  # The website points to the published version. Bundles must verify their own tag.
+  sed -e 's|](\.\./deploy/helm/lifebase/README.md|](HELM.md|g' \
+      -e "s/^TAG=v.*/TAG=v$version/" "docs/$guide.md" > "$out/$guide.md"
 done
 cp deploy/helm/lifebase/values.yaml "$out/helm-defaults.yaml"
 sed -e 's|](values.yaml)|](helm-defaults.yaml)|g' \

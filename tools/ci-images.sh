@@ -116,6 +116,17 @@ if [[ -n "$base" ]]; then
     public=ghcr.io/dillonbrowne/lifebase@sha256:6a546aa3083bfd71164f7057bf1f8a8f439f95a5e6098ebc711cbec215036842
     docker pull "$public"
     compose "$public"
+    # Exercise the actual public RC1 bytes, including its chart's image pin.
+    rc1=ghcr.io/dillonbrowne/lifebase@sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821
+    docker pull "$rc1"
+    compose "$rc1"
+    if [[ "$ARCH" == amd64 ]]; then
+      archive="$RUNNER_TEMP/lifebase-2026.12.0-rc.1.tgz"
+      helm pull oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.1 -d "$RUNNER_TEMP"
+      echo "b1c68b185c99d9eb4fb9fe44e00a48dd0173a62f6976d9753e410c40cb1c542b  $archive" | sha256sum -c -
+      node tools/chart-check.mjs --context kind-chart --image "$image" \
+        --previous-chart "$archive" --previous-image "${rc1%@*}:2026.12.0-rc.1"
+    fi
   fi
 fi
 if (( $(available) < 8 * 1024 * 1024 )); then

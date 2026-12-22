@@ -38,13 +38,13 @@ function decoder() {
     })
   return loading
 }
-// Read only what is around the guide. Phones decode it faster, and a neighboring code is not picked up.
-function crop(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
+// Map the centered guide back to source pixels, accounting for object-fit: cover.
+function crop(video: HTMLVideoElement, guide: HTMLSpanElement, canvas: HTMLCanvasElement) {
   const { videoWidth, videoHeight, clientWidth, clientHeight } = video
-  if (!videoWidth || !clientWidth) return false
+  if (!videoWidth || !videoHeight || !guide.clientWidth || !guide.clientHeight) return false
   const scale = Math.max(clientWidth / videoWidth, clientHeight / videoHeight)
-  const width = Math.round(Math.min(videoWidth, (clientWidth / scale) * 0.92))
-  const height = Math.round(Math.min(videoHeight, (clientHeight / scale) * 0.62))
+  const width = Math.floor(guide.clientWidth / scale)
+  const height = Math.floor(guide.clientHeight / scale)
   canvas.width = width
   canvas.height = height
   canvas
@@ -78,6 +78,7 @@ export function Scanner({ paused, onScan }: { paused: boolean; onScan: (text: st
   const [reading, wait] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const video = useRef<HTMLVideoElement>(null)
+  const guide = useRef<HTMLSpanElement>(null)
   const track = useRef<MediaStreamTrack | null>(null)
   const latest = useRef({ paused, onScan })
   useLayoutEffect(() => {
@@ -131,7 +132,7 @@ export function Scanner({ paused, onScan }: { paused: boolean; onScan: (text: st
           if (latest.current.paused) last.seen = Date.now()
           // Safari can pause a hidden video, so resume it after a result closes.
           else if (element.paused) await element.play()
-          else if (element.readyState >= 2 && crop(element, canvas)) {
+          else if (element.readyState >= 2 && guide.current && crop(element, guide.current, canvas)) {
             const text = await decode(canvas)
             if (!active()) return
             if (text) {
@@ -187,7 +188,7 @@ export function Scanner({ paused, onScan }: { paused: boolean; onScan: (text: st
       {on && (
         <div className="viewfinder">
           <video ref={video} muted playsInline aria-label="Camera view" />
-          <span aria-hidden />
+          <span ref={guide} aria-hidden />
           {torch !== undefined && (
             <Button
               type="button"

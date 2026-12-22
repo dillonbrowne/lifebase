@@ -2420,6 +2420,12 @@ textarea.source {
   .modal:has(.inventoryTool, .itemForm) :is(.dialogHead button, .draftItems .panel > .row > button) {
     min-width: 44px;
   }
+  .draftItems .includeItem {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+  }
   .draftItems .checkbox {
     width: 24px;
     height: 24px;

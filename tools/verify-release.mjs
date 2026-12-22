@@ -23,6 +23,7 @@ for (const task of [
   'lint',
   'format:check',
   'sdk:check',
+  'release:notes',
   'test:unit',
   'build',
   'test:components',

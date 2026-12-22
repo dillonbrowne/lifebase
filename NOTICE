@@ -1,10 +1,12 @@
 Lifebase
 https://github.com/dillonbrowne/lifebase
 
-Copyright 2026 Dillon Browne and Lifebase contributors
+Copyright 2026 Dillon Browne and respective contributors
 
-Unless otherwise noted, Lifebase is licensed under the GNU Affero General
-Public License version 3 only (AGPL-3.0-only); see LICENSE.
+Unless otherwise noted, Lifebase is source-available under the Lifebase
+Self-Hosting License 1.0 (LicenseRef-Lifebase-Self-Hosting-1.0); see LICENSE.
+Third-party hosting rights are reserved to Dillon Browne. The exceptions
+below do not grant rights to the application.
 
 The following first-party components are licensed under the Apache License,
 Version 2.0 (Apache-2.0); see LICENSE-APACHE:

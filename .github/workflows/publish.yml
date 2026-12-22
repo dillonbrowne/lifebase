@@ -2,17 +2,19 @@ name: Promote tested images
 on:
   workflow_call:
     inputs:
-      release:
+      version:
         required: true
-        type: boolean
+        type: string
 permissions: {}
 concurrency: lifebase-registry
 jobs:
   promote:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    environment: ${{ inputs.release && 'release' || 'edge' }}
+    environment: release
     permissions:
+      actions: read
       contents: write
       packages: write
       attestations: write
@@ -20,19 +22,27 @@ jobs:
     env:
       IMAGE: ghcr.io/dillonbrowne/lifebase
       CHART: ghcr.io/dillonbrowne/charts/lifebase
-      GH_TOKEN: ${{ github.token }}
-      RELEASE: ${{ inputs.release }}
+      RELEASE_VERSION: ${{ inputs.version }}
     steps:
+      - name: Require an actual owner approval for this run before any write
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e 'any(.[]; .state == "approved" and .user.id == 32145095 and any(.environments[]; .name == "release"))'
+          gh api "repos/$GITHUB_REPOSITORY/environments/release" |
+            jq -e '.can_admins_bypass == false and any(.protection_rules[]; .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.id == 32145095))'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version-file: .node-version, package-manager-cache: false}
       - name: Validate release and reject stale or duplicate promotions
         run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           test -s LICENSE
           test -s LICENSE-APACHE
-          node tools/release.ts
+          node tools/release.ts --publish
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: image-*
@@ -40,6 +50,20 @@ jobs:
           path: images
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: {name: quality, path: quality}
+      - name: Verify the reviewed notes and both platform archives
+        run: |
+          cmp release-notes.md quality/dist/release/RELEASE-NOTES.md
+          cmp LICENSE quality/dist/release/LICENSE
+          cd images
+          for arch in amd64 arm64; do
+            sha256sum -c "$arch.sha256"
+            jq -e '.spdxVersion and (.packages | length > 0)' "sbom-$arch.spdx.json"
+            docker load -i "$arch.tar"
+            test "$(docker image inspect "lifebase:$arch" -f '{{.Architecture}}')" = "$arch"
+            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.licenses"}}')" = 'LicenseRef-Lifebase-Self-Hosting-1.0'
+          done
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -52,11 +76,6 @@ jobs:
         run: |
           refs=()
           for arch in amd64 arm64; do
-            test -s "images/sbom-$arch.spdx.json"
-            docker load -i "images/$arch.tar"
-            test "$(docker image inspect "lifebase:$arch" -f '{{.Architecture}}')" = "$arch"
-            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
-            test "$(docker image inspect "lifebase:$arch" -f '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
             stage="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
             docker tag "lifebase:$arch" "$stage"
             docker push "$stage"
@@ -77,31 +96,28 @@ jobs:
           subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
-      - if: inputs.release
-        uses: ./.github/actions/setup
-      - if: inputs.release
-        name: Package immutable installation assets
+      - name: Pin installation assets to the signed index
         run: |
-          node tools/distribution.mjs
-          cp quality/openapi.json images/*.spdx.json LICENSE LICENSE-APACHE NOTICE docs/UPGRADES.md docs/OBSERVABILITY.md dist/release/
-          git archive --prefix="lifebase-$VERSION/" --format=tar.gz -o "dist/release/lifebase-$VERSION-source.tar.gz" "$GITHUB_SHA"
-          cp docs/images/recovery.webp dist/release/
-          sed -i 's|images/recovery.webp|recovery.webp|' dist/release/OBSERVABILITY.md
-          tar -czf dist/release/observability.tar.gz -C deploy observability
-          tar -czf dist/release/cluster.tar.gz -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf -C ../docs CLUSTER.md
+          mv quality/dist dist
+          cp images/*.spdx.json dist/release/
+          cp -R deploy/helm/lifebase dist/chart
+          cp LICENSE NOTICE dist/chart/
+          node tools/release.ts --pin
+          helm package dist/chart --destination dist/release
           cd dist/release
           echo "$IMAGE@$RELEASE_DIGEST" > image.txt
           sha256sum ./* > SHA256SUMS
           sha256sum -c SHA256SUMS
-      - if: inputs.release
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with: {subject-path: 'dist/release/*'}
       - name: Promote index and verify aliases
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           read -ra tags <<< "$ALIASES"
           for tag in "${tags[@]}"; do
-            if [[ "$tag" == "$VERSION" || "$tag" == sha-* ]]; then
+            if [[ "$tag" == "$VERSION" ]]; then
               if existing=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}' 2>lookup.log); then
                 test "$existing" = "$RELEASE_DIGEST"
                 continue
@@ -112,9 +128,11 @@ jobs:
             docker buildx imagetools create -t "$IMAGE:$tag" "$IMAGE@$RELEASE_DIGEST"
             test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$RELEASE_DIGEST"
           done
-      - if: inputs.release
-        name: Publish and sign the Helm chart
+      - name: Publish and sign the Helm chart
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           mkdir published
           pull() { helm pull "oci://$CHART" --version "$VERSION" -d published > chart.log 2>&1; }
@@ -125,15 +143,20 @@ jobs:
             helm push "dist/release/lifebase-$VERSION.tgz" "oci://${CHART%/*}"
             pull
           fi
-          # Packaging is not byte-reproducible. On a retry accept only the same image.
+          # Packaging is not byte-reproducible. Accept an existing version only for the same image.
           tar -xzOf "published/lifebase-$VERSION.tgz" lifebase/values.yaml | grep -Fqx "  digest: $RELEASE_DIGEST"
           digest=$(sed -n 's/^Digest: //p' chart.log)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           cosign sign --yes "$CHART@$digest"
           cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$CHART@$digest"
-      - if: inputs.release
-        name: Publish GitHub Release
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          args=()
-          if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
-          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --generate-notes --notes "Image: $IMAGE@$RELEASE_DIGEST. Helm chart: oci://$CHART, version $VERSION. See UPGRADES.md before upgrading." "${args[@]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          args=(--latest)
+          if [[ "$VERSION" == *-* ]]; then args=(--prerelease --latest=false); fi
+          printf '\n### Verified build\n\nImage: %s@%s\n\nHelm chart: oci://%s, version %s\n\nCommit: %s. Verify SHA256SUMS and read UPGRADES.md before upgrading.\n' "$IMAGE" "$RELEASE_DIGEST" "$CHART" "$VERSION" "$GITHUB_SHA" >> release-notes.md
+          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --notes-file release-notes.md "${args[@]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" | jq -e '.immutable and (.draft | not)'

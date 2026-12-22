@@ -6,7 +6,9 @@ A self-hosted personal database and knowledge workspace with private accounts, s
 
 **Release candidate.** Use the source installation below until a signed [release](https://github.com/dillonbrowne/lifebase/releases) is available. For published releases, follow the [image installation and upgrade guide](docs/UPGRADES.md).
 
-**License:** [AGPL-3.0-only](LICENSE) for Lifebase, including the server and Studio. The [client SDK](packages/sdk), [module SDK](packages/module-sdk), [shared contracts](packages/contracts), generated OpenAPI document and [standalone CLI](apps/cli.ts) are available under [Apache-2.0](LICENSE-APACHE). See [NOTICE](NOTICE) for scope and third-party components. If you deploy a modified version over a network, give users access to its corresponding source under AGPL section 13. Set `LIFEBASE_SOURCE_URL` to the exact source for your build.
+**Source-available.** The [Lifebase Self-Hosting License](LICENSE) allows personal, household and internal business use, including on infrastructure you control. You can modify the application, share source forks under the same terms, and collaborate on your own work. **Only Dillon Browne may offer or authorize hosted Lifebase services**, including free, paid, managed and white-label versions. Contact [Dillon Browne](https://github.com/dillonbrowne) for separate written permission. This is not an OSI open-source license.
+
+The [client SDK](packages/sdk), [module SDK](packages/module-sdk), [shared contracts](packages/contracts), generated OpenAPI document and [standalone CLI](apps/cli.ts) remain [Apache-2.0](LICENSE-APACHE). See [NOTICE](NOTICE) for scope and third-party components.
 
 ## Run in Docker
 

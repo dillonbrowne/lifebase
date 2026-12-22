@@ -9,4 +9,5 @@ test-results
 *.dump
 .DS_Store
 .lifebase
+.claude/worktrees/
 openapi.json

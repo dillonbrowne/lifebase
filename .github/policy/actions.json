@@ -1,0 +1,14 @@
+{
+  "github_owned_allowed": true,
+  "verified_allowed": false,
+  "patterns_allowed": [
+    "anchore/sbom-action@*",
+    "aquasecurity/setup-trivy@*",
+    "aquasecurity/trivy-action@*",
+    "docker/login-action@*",
+    "docker/setup-buildx-action@*",
+    "googleapis/release-please-action@*",
+    "pnpm/action-setup@*",
+    "sigstore/cosign-installer@*"
+  ]
+}

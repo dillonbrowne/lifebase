@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build installation assets in read-only CI; the promotion runner needs no pnpm install.
 set -euo pipefail
+# Keep macOS extended attributes and AppleDouble sidecars out of local rehearsals.
+export COPYFILE_DISABLE=1
 version=$(node -p "require('./package.json').version")
 out=dist/release
 test -s "$out/compose.yaml"

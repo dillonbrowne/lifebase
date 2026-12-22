@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 // Check every path component, including when an archive adds a versioned prefix.
 const privateNames = [
+  /^\._/,
   /^\.env(?:\.|$)/i,
   /\.(?:env|pem|key|crt|p12|pfx|mobileconfig|dump)$/i,
   /^(?:secrets?|(?:.*-)?values\.local|custom-values)\.ya?ml$/i,

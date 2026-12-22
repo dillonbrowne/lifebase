@@ -90,7 +90,9 @@ try {
     },
   })
   mkdirSync(dirname(archive), { recursive: true })
-  execFileSync('tar', ['-czf', archive, '-C', tmp, name])
+  execFileSync('tar', ['-czf', archive, '-C', tmp, name], {
+    env: { ...process.env, COPYFILE_DISABLE: '1' },
+  })
   rmSync(root, { recursive: true })
   execFileSync('tar', ['-xzf', archive, '-C', tmp])
   // Use only declared direct dependencies from the frozen CI installation.

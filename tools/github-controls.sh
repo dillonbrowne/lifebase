@@ -90,14 +90,21 @@ fi
 for envPath in /environments/release /environments/github-pages; do
   if [[ "$private" == true && "$envPath" == /environments/github-pages ]]; then continue; fi
   if [[ "$mode" == --apply ]]; then
-    put "$envPath" --input - <<< "$envConfig"
+    # The website deploys automatically once main passes the gate. Releases need the owner.
+    if [[ "$envPath" == /environments/github-pages ]]; then
+      put "$envPath" --input - <<< "$(jq '.reviewers=null' <<< "$envConfig")"
+    else
+      put "$envPath" --input - <<< "$envConfig"
+    fi
     if [[ $(api "$envPath/deployment-branch-policies" --jq .total_count) == 0 ]]; then
       api "$envPath/deployment-branch-policies" -X POST --silent -f name=main -f type=branch
     fi
   fi
   verify "$envPath" '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies'
   verify "$envPath/deployment-branch-policies" '.total_count == 1 and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"'
-  if [[ "$private" == false ]]; then
+  if [[ "$envPath" == /environments/github-pages ]]; then
+    verify "$envPath" 'all(.protection_rules[]; .type == "branch_policy")'
+  elif [[ "$private" == false ]]; then
     verify "$envPath" 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == false and (.reviewers | length) == 1 and .reviewers[0].type == "User" and .reviewers[0].reviewer.id == 32145095)'
   fi
 done

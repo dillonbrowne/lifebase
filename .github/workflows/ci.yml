@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_site:
-        description: Deploy the tested website from reviewed public main
+        description: Redeploy the tested website from current main
         type: boolean
         default: false
       publish:
@@ -35,13 +35,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup
-      - name: Check root hosting
+      - name: Check hosting under a path
+        env:
+          SITE_URL: https://dillonbrowne.github.io/lifebase/
         run: |
           pnpm site:build
           pnpm site:test
-      - name: Check the Pages artifact
+      - name: Check the production artifact
         env:
-          SITE_URL: https://dillonbrowne.github.io/lifebase/
+          SITE_URL: https://www.lifebase.dev/
         run: |
           pnpm site:build
           pnpm site:test
@@ -336,30 +338,31 @@ jobs:
             { echo "::error::Check the contribution agreement in the PR description, then re-run this job."; exit 1; }
   deploy-site:
     needs: gate
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy_site && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_site)) && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private
     concurrency: lifebase-pages
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - name: Verify current reviewed main and owner approval
+      - name: Skip a revision that main has replaced
+        id: revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" |
-            jq -e 'any(.[]; .state == "approved" and .user.id == 32145095 and any(.environments[]; .name == "github-pages"))'
-          gh api "repos/$GITHUB_REPOSITORY/environments/github-pages" |
-            jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies and any(.protection_rules[]; .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.id == 32145095))'
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main is now $latest. Its own run deploys the website."
+          fi
       - id: pages
+        if: steps.revision.outputs.current == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
   publish:
     needs: gate

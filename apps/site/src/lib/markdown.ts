@@ -1,3 +1,4 @@
+import { aiQuestions, audiences, controls, database, limits, retrieval, tagline, tools } from './ai'
 import { alternatives, checked } from './alternatives'
 import { catalog, doc, library, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
@@ -15,11 +16,13 @@ const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`
 const table = (head: readonly string[], rows: readonly (readonly string[])[]) =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n')
 const list = (items: readonly string[]) => items.map((item) => `- ${item}`).join('\n')
+const pairs = (items: readonly (readonly [string, string, ...string[]])[]) =>
+  list(items.map(([title, body]) => `**${title}:** ${body}`))
 const faq = (items: readonly (readonly [string, string])[]) =>
   items.map(([question, answer]) => `### ${question}\n\n${answer}`).join('\n\n')
 
 export const summary =
-  'Lifebase is a free, open source (AGPL-3.0) personal workspace you host yourself. It combines linked documents, typed databases, tasks and a personal CRM, and syncs Notes, Reminders, Calendar and Contacts with an iPhone through one Exchange account, or with other devices over CalDAV and CardDAV.'
+  'Lifebase is a free, open source (AGPL-3.0), AI-native second brain that you host yourself, for people, AI agents or both. It keeps linked documents, typed databases, tasks and a personal CRM in PostgreSQL, searches them by meaning with pgvector and a bundled model, and connects agents over MCP. It also syncs with phones through Exchange ActiveSync, CalDAV and CardDAV.'
 type Page = { path: string; title: string; note: string; body: string }
 
 const product: Page[] = [
@@ -36,6 +39,28 @@ const product: Page[] = [
       features.map(({ name, summary }) => `- **${name}:** ${summary}`).join('\n'),
       '## Questions',
       faq(questions),
+    ].join('\n\n'),
+  },
+  {
+    path: url('ai/'),
+    title: 'One memory for you and your agents',
+    note: 'How search by meaning works with pgvector, the MCP tools, agent permissions and limits.',
+    body: [
+      `${tagline}. One self-hosted memory for people, AI agents or both.`,
+      '## Use it your way',
+      pairs(audiences),
+      '## Three searches in one',
+      pairs(retrieval),
+      '## Why pgvector matters',
+      pairs(database),
+      `## MCP tools\n\nConnect a client to \`https://your-server/api/v1/mcp\`. ${link('Setup guide', doc('api'))}`,
+      table(['Tool', 'What it does'], tools),
+      '## Agent controls',
+      pairs(controls),
+      '## What to know first',
+      list(limits),
+      '## Questions',
+      faq(aiQuestions),
     ].join('\n\n'),
   },
   {

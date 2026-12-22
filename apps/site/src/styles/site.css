@@ -522,3 +522,122 @@ body .nav__actions .nav__link,
     padding-inline: 20px;
   }
 }
+/* These sections fit their content instead of filling the screen. */
+main > :is(#who, #search, #agents) {
+  height: auto;
+  padding-block: 104px;
+}
+.who {
+  margin-top: 40px;
+}
+.who > div {
+  border-top: 1px solid var(--rule);
+  padding-top: 28px;
+}
+.who svg {
+  color: var(--p-accent);
+}
+.who h3 {
+  margin: 18px 0 10px;
+}
+.who p {
+  max-width: 38ch;
+  color: var(--muted);
+}
+.recall {
+  margin: 0;
+  padding: 28px 32px;
+  border-radius: 14px;
+  background: var(--p-surface);
+}
+.recall figcaption {
+  margin-bottom: 12px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.recall .recall__query {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: #fff;
+}
+.recall svg {
+  flex: none;
+  color: var(--p-accent);
+}
+.recall ul {
+  list-style: none;
+  margin: 8px 0 20px;
+  padding: 0;
+}
+.recall li {
+  padding: 16px 18px;
+}
+.recall li + li {
+  border-top: 1px solid var(--rule);
+}
+.recall li b {
+  display: block;
+  font-weight: 500;
+}
+.recall :is(li span, dd) {
+  color: var(--muted);
+}
+.recall dl {
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: 16px;
+}
+.recall dl > div {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 16px;
+}
+.recall dl > div + div {
+  margin-top: 12px;
+}
+.recall dt {
+  font-weight: 500;
+}
+.recall dd {
+  margin: 0;
+}
+.tool-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tool-list li {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  gap: 20px;
+  padding-block: 15px;
+}
+.tool-list li + li {
+  border-top: 1px solid #ffffff2e;
+}
+.tool-list code {
+  color: #acd9c0;
+}
+.tool-list span {
+  color: #d2ded7;
+}
+@media (max-width: 639px) {
+  main > :is(#who, #search, #agents) {
+    padding-block: 64px;
+  }
+  .who > div + div {
+    margin-top: 12px;
+  }
+  .recall {
+    padding: 20px;
+  }
+  .recall dl > div,
+  .tool-list li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

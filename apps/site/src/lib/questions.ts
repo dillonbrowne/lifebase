@@ -1,6 +1,10 @@
 // The homepage, its Markdown copy and its structured data share these answers.
 export const questions = [
   [
+    'Is Lifebase for people or AI agents?',
+    'Either or both. Use Studio yourself, connect agents over MCP and the API, or let both work from the same records with separate permissions.',
+  ],
+  [
     'Can I run Lifebase at home?',
     'Yes. Use Docker Compose on a Linux server or Docker Desktop. You manage updates, access and backups.',
   ],

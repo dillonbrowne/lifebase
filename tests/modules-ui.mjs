@@ -232,6 +232,21 @@ try {
   console.log('Live preview, cancel, custom HEX, System, monochrome memory and Forest reset passed')
   await page.locator('aside').getByRole('button', { name: 'Settings', exact: true }).click()
   await button('Modules').click()
+  await label('Search modules').fill('Home inventory')
+  await button('Disable Home inventory').click()
+  await button('Enable Home inventory').waitFor()
+  const inventory = async () =>
+    (await request('workspace')).objects.filter((d) => d.module?.id === 'inventory')
+  const original = before.objects.filter((d) => d.module?.id === 'inventory')
+  assert.equal(original.length, 2)
+  assert.deepEqual(
+    await inventory(),
+    original.map((d) => ({ ...d, enabled: false })),
+  )
+  await inspect('disabled-inventory')
+  await button('Enable Home inventory').click()
+  await button('Disable Home inventory').waitFor()
+  assert.deepEqual(await inventory(), original)
   for (const name of ['Contacts', 'Recipes', 'Checklists']) {
     if (
       before.objects.some(

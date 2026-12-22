@@ -412,7 +412,7 @@ function Habit({ r, d }: Props) {
 }
 export function Productivity(props: Props) {
   const m = props.d.module
-  if (!m) return null
+  if (!m || !props.d.enabled) return null
   if (m.id === 'habits' && m.source === 'habits') return <Habit {...props} />
   if (isInventory(props.d)) return <InventoryActions {...props} />
   if (m.id === 'finance') return <Finance {...props} />

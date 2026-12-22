@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { isolated } from './isolated.mjs'
-import { library } from '../packages/module-sdk/library.ts'
 
 const calls = []
 const provider = createServer(async (req, res) => {
@@ -24,11 +23,10 @@ const url = `http://127.0.0.1:${provider.address().port}/v1`
 try {
   await isolated(
     async () => {
-      const { installModule, save } = await import('../packages/core/service.ts')
+      const { save } = await import('../packages/core/service.ts')
       const { indexBatch, askAI } = await import('../packages/ai/index.ts')
       const { scoped, principal } = await import('../packages/db/index.ts')
       const asOwner = (fn) => scoped(principal(), fn)
-      await asOwner(() => installModule(library.find((x) => x.id === 'finance').manifest))
       const secret = 'classified-' + crypto.randomUUID()
       const account = await asOwner(() =>
         save(

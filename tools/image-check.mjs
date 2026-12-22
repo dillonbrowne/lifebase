@@ -217,9 +217,12 @@ try {
     body: `[file](/api/v1/files/${id})`,
   })
   await api('records/' + note.id, { title: 'Updated release fixture', version: note.version }, 'PATCH')
-  for (const kit of library) {
-    const { objects } = await api('workspace')
-    await api('modules', moduleFor(kit, objects))
+  // Older release baselines start with core only. A clean candidate must supply the whole catalog.
+  if (previous) {
+    for (const kit of library) {
+      const { objects } = await api('workspace')
+      if (!objects.some((d) => d.module?.id === kit.id)) await api('modules', moduleFor(kit, objects))
+    }
   }
   const credential = await api('sync', {
     kind: 'meetings',

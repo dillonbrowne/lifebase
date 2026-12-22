@@ -80,7 +80,7 @@ const product: Page[] = [
   {
     path: url('features/'),
     title: 'Lifebase features and modules',
-    note: 'Every feature, what each phone connection syncs, and the optional modules.',
+    note: 'Every feature, what each phone connection syncs, and the built-in modules.',
     body: [
       ...features.flatMap(({ name, summary, items }) => [
         `## ${name}`,
@@ -92,7 +92,7 @@ const product: Page[] = [
         ['Connection', ...syncColumns],
         syncMethods.map((cells) => cells.map((text) => text || 'Not included')),
       ),
-      `## Collections and ${library.length} optional modules`,
+      `## Collections and ${library.length} built-in modules`,
       ...catalog.map(
         (item) =>
           `### ${item.name}\n\n${item.summary}\n\n${list(

@@ -158,7 +158,7 @@ export function Sidebar({
   const sidebar = usePanelWidth('sidebar-width', 210, 390, 250)
   const drawer = useStudio((s) => s.sidebar)
   const nav = (item: Destination) => <NavItem item={item} compact={compact} current={current} />
-  const favorites = active(w).filter((r) => r.favorite)
+  const favorites = active(w).filter((r) => r.favorite && objects.some((d) => d.slug === r.kind))
   const searchKey = w.prefs.shortcuts.search.toUpperCase()
   return (
     <HintGroup>
@@ -228,17 +228,6 @@ export function Sidebar({
             }
           />
           <NavGroup
-            name="Workspace"
-            compact={compact}
-            current={current}
-            add={can.design('')}
-            items={objects.map((d) => ({
-              key: 'object/' + d.slug,
-              icon: <Glyph def={d} />,
-              label: d.label,
-            }))}
-          />
-          <NavGroup
             name="Saved views"
             compact={compact}
             current={current}
@@ -259,6 +248,17 @@ export function Sidebar({
               icon: <Glyph record={r} />,
               label: r.title,
               action: () => openRecord(r.id),
+            }))}
+          />
+          <NavGroup
+            name="Workspace"
+            compact={compact}
+            current={current}
+            add={can.design('')}
+            items={objects.map((d) => ({
+              key: 'object/' + d.slug,
+              icon: <Glyph def={d} />,
+              label: d.label,
             }))}
           />
         </div>

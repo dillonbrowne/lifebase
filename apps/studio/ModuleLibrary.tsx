@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronRight, ArrowLeft } from 'lucide-react'
+import { ChevronRight, ArrowLeft } from 'lucide-react'
 import {
   library,
   moduleFor,
@@ -9,14 +9,25 @@ import {
 } from '../../packages/module-sdk/library'
 import { planModule, type Module } from '../../packages/module-sdk'
 import { Button, Input, Option, Select, Disclosure, DisclosureTitle } from '../../packages/ui'
-import { Glyph, run, useWorkspace } from './store'
+import { api, Glyph, refresh, run, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
 
 type Install = (data: Module) => Promise<void>
 export function ModuleLibrary({ install }: { install: Install }) {
   const [filter, search] = useState('')
   const [selected, select] = useState<Kit>()
+  const [pending, setPending] = useState('')
+  const can = useCapabilities()
   const { objects } = useWorkspace()
+  async function toggle(id: string, enabled: boolean) {
+    setPending(id)
+    try {
+      await api.setModuleEnabled(id, enabled)
+      await refresh()
+    } finally {
+      setPending('')
+    }
+  }
   const matches = library.filter((x) =>
     [x.category, x.name, x.summary, ...x.manifest.objects.map((d) => d.label)]
       .join(' ')
@@ -27,6 +38,7 @@ export function ModuleLibrary({ install }: { install: Install }) {
   return (
     <div className="stack">
       <h3>Module library</h3>
+      <p>Turn off a module for this workspace without deleting its records or saved views.</p>
       <Input
         type="search"
         aria-label="Search modules"
@@ -37,12 +49,13 @@ export function ModuleLibrary({ install }: { install: Install }) {
       {!matches.length && <small>No matching modules.</small>}
       {matches.map((kit) => {
         const icon = kit.manifest.objects[0]
-        const installed = kit.manifest.objects.every((source) =>
-          objects.some(
+        const bound = objects.filter((d) => d.module?.id === kit.id)
+        const enabled = bound.filter((d) => d.enabled).length
+        const action = enabled ? 'Disable' : 'Enable'
+        const current = kit.manifest.objects.every((source) =>
+          bound.some(
             (d) =>
-              d.module?.id === kit.id &&
-              d.module.source === source.slug &&
-              d.module.version === kit.manifest.package?.revision,
+              d.module?.source === source.slug && d.module?.version === kit.manifest.package?.revision,
           ),
         )
         return (
@@ -51,13 +64,28 @@ export function ModuleLibrary({ install }: { install: Install }) {
             <div className="grow min-w-0">
               <strong>{kit.name}</strong> <small>· {kit.category}</small>
               <small className="block">{kit.summary}</small>
+              {!!bound.length && (
+                <small className="block">
+                  {!enabled
+                    ? 'Disabled'
+                    : enabled === bound.length
+                      ? 'Enabled'
+                      : `${enabled} of ${bound.length} enabled`}
+                </small>
+              )}
             </div>
-            {installed ? (
-              <span className="row">
-                <Check size={16} />
-                Installed
-              </span>
-            ) : (
+            {can.admin && !!bound.length && (
+              <Button
+                aria-label={`${action} ${kit.name}`}
+                variant="outline"
+                size="sm"
+                disabled={!!pending}
+                onClick={() => run(toggle(kit.id, !enabled))}
+              >
+                {pending === kit.id ? 'Saving…' : action}
+              </Button>
+            )}
+            {!current && (
               <Button
                 aria-label={`Preview ${kit.name}`}
                 variant="outline"

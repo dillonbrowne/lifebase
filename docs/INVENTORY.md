@@ -6,7 +6,7 @@ Use Home inventory to record what is inside each box, track equipment, or both. 
 
 ## Set it up
 
-An administrator installs **Home inventory** in **Settings → Modules**. If it is already installed, open the same page and update it. The update adds optional properties and keeps your items, names and views.
+Open **Inventory** in the sidebar. New workspaces on `main` have **Home inventory** enabled by default. If it’s missing, an administrator can enable, install or update it in [Settings → Modules](modules.md). The update adds optional properties and keeps your items, names and views.
 
 Every entry has a type: **Place**, **Box** or **Item**. Nesting is optional and goes as deep as you like:
 

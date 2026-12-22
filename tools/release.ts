@@ -26,9 +26,7 @@ export function promotion(version: string, sha: string, tags: string[], imageOnl
   const match = versionPattern.exec(version)
   assert(match && version.length <= 128, 'Invalid release version')
   assert.match(sha, /^[a-f0-9]{40}$/)
-  if (imageOnly) return [`sha-${sha}`]
-  const [, year, month, , stage] = match
-  assert(year && month)
+  if (imageOnly) return `sha-${sha}`
   const rank = (parts: RegExpExecArray) => [
     ...parts.slice(1, 4).map((n) => BigInt(n)),
     BigInt(['alpha', 'beta', 'rc', 'stable'].indexOf(parts[4] ?? 'stable')),
@@ -48,9 +46,7 @@ export function promotion(version: string, sha: string, tags: string[], imageOnl
       `Release must be newer than ${tag}`,
     )
   }
-  return stage
-    ? [version, stage === 'alpha' ? 'alpha' : 'beta']
-    : [version, `${year}.${month}`, year, 'latest']
+  return version
 }
 
 // Accept plain headings and linked, dated headings.
@@ -109,8 +105,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     assert(GITHUB_ENV && GITHUB_SHA)
     assert.equal(RELEASE_VERSION, manifest.version, 'Confirm the exact version without a v prefix')
     const tags = execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n')
-    const aliases = promotion(manifest.version, GITHUB_SHA, tags, process.env['IMAGE_ONLY'] === 'true')
-    appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nALIASES=${aliases.join(' ')}\n`)
+    const tag = promotion(manifest.version, GITHUB_SHA, tags, process.env['IMAGE_ONLY'] === 'true')
+    appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nIMAGE_TAG=${tag}\n`)
     writeFileSync('release-notes.md', notes)
   } else if (mode === '--baseline') {
     const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()

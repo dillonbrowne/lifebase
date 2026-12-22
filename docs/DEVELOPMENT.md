@@ -1,0 +1,49 @@
+# Development
+
+See [contributing](../CONTRIBUTING.md) for the contribution agreement and conventions.
+
+## Run locally
+
+Use Node 26 LTS and pnpm 10.33. From the root, point `DATABASE_URL` at a database with the `vector` and `pg_trgm` extensions available, or use this disposable local setup:
+
+```sh
+docker run --name lifebase-dev-pg -d -p 127.0.0.1:55439:5432 \
+  -e POSTGRES_DB=lifebase -e POSTGRES_PASSWORD=lifebase-dev pgvector/pgvector:pg17
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Vite serves Studio on http://127.0.0.1:5173, proxying the API on port 4310. Without `LIFEBASE_PASSWORD`, the API only listens on loopback. Local requests have implicit owner access only on an unclaimed installation with no `LIFEBASE_URL` and password login enabled. For account development through Vite, set `LIFEBASE_PASSWORD` and `LIFEBASE_URL=http://127.0.0.1:5173`. For full discovery and callback testing, run `pnpm build` and `pnpm start` and use the API server's origin. Development defaults to examples. The Node scripts use exported environment variables; Compose reads `.env`.
+
+## Checks
+
+```sh
+pnpm check
+pnpm lint
+pnpm exec oxfmt --check apps packages tests tools
+pnpm build
+pnpm test
+```
+
+The database suite runs only with a separate database whose name ends in `_integration`. Use a test database role with `CREATEDB`: the account suite creates and drops isolated databases for account and OIDC-only runs. It uses a signed loopback OIDC issuer, SMTP capture and a fixture for the CIMD network response. The browser suite edits and restores a **disposable seeded workspace**. It uses installed Google Chrome through Playwright.
+
+```sh
+docker exec lifebase-dev-pg createdb -U postgres lifebase_integration
+export TEST_DATABASE_URL=postgres://postgres:lifebase-dev@127.0.0.1:55439/lifebase_integration
+# For Code Mode coverage, start the local runner first and set LIFEBASE_SANDBOX to its socket.
+pnpm verify
+pnpm storybook
+# For the full rehearsal, pull or build the baseline image first.
+pnpm exec playwright install firefox webkit
+PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
+```
+
+`pnpm verify:release` creates disposable PostgreSQL 17, S3-compatible storage, sandbox and Studio fixtures. It includes permissions and revocation checks, local and encrypted S3 restore drills, cross-browser feedback, OTLP delivery through Alloy and image installation, upgrade and rollback checks. It requires Docker, Compose, Chrome, Firefox and WebKit. The image named by `PREVIOUS_IMAGE` is used with new volumes.
+
+Run one fixture with `node tools/ci-suite.mjs integration` (or `passwordless`, `modules`, `dav`, `productivity`, `feedback`, `permissions`, `a11y`, `browser`, `browsers`, `cache`, `performance`) after `pnpm build`, with a loopback `TEST_DATABASE_URL` as above. Integration and productivity start their own sandbox. The cache and performance suites run a throwaway Valkey container with Docker Compose. The standalone `pnpm test:performance` uses PostgreSQL alone unless `TEST_CACHE_BENCHMARK=true`.
+
+Run `pnpm test:backups` separately against a fresh, seeded, loopback-only test server with no login configured. Give it dedicated empty configuration, local file and backup directories, matching PostgreSQL clients and a database ending in `_backup`. Set `LIFEBASE_TEST_URL` and `TEST_DATABASE_URL` to that instance, plus `TEST_S3_ENDPOINT`, `TEST_S3_BUCKET`, `TEST_S3_ACCESS` and `TEST_S3_SECRET` for a disposable S3-compatible bucket. This drill changes backup settings, uploads files, simulates corruption, switches databases and tests rollback. Discard the fixture and bucket afterward.
+
+`pnpm verify` runs strict TypeScript, Studio architecture checks, Oxlint, Oxfmt, SDK validation, unit and PostgreSQL tests, and the production build. `pnpm verify:release` adds Storybook interaction and image comparisons, Playwright accessibility and layout checks, browser workflows and scale checks. `pnpm test:scale` serves the production build with 10,000 synthetic records and checks list paging, table virtualization and search without accessing a database. `pnpm test:performance` creates and drops its own database on the test server, requires `CREATEDB`, and embeds 120 of 100,000 notes. `pnpm test:visual` runs the component and accessibility checks separately. Review screenshots and `axe.json` in `test-results/`. Regenerate component baselines intentionally with `UPDATE_VISUALS=1 pnpm test:components`.
+
+The intended deployment is one instance, one database, one application process. Initial Studio load reads all records visible to the current member. Portable archives include only permitted content, not account or sharing configuration. Replacement imports require a single-member workspace. Use operational backups for whole-instance recovery and copy `.lifebase/secrets` separately. Restoring to a new database clears sessions, invitations, external app connections and public links. Native JSON snapshots preserve the rich document tree but omit file bytes.

@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { inactiveCaches } from '../tools/ci-cleanup'
@@ -77,5 +79,49 @@ describe('cache reclamation', () => {
     const closed = new Set([1])
     expect(inactiveCaches(caches, branches, closed).map((c) => c.id)).toEqual([3, 4])
     expect(() => inactiveCaches(caches, new Set(), closed)).toThrow('Incomplete branch inventory')
+  })
+})
+
+describe('image verification', () => {
+  it('propagates a concurrent scan or Compose failure before promotion', () => {
+    // Use the arm64 lane to exercise the real wait/exit behavior without kind.
+    const dir = mkdtempSync(join(tmpdir(), 'lifebase-ci-'))
+    try {
+      for (const failure of ['none', 'scan', 'compose']) {
+        const check = spawnSync(
+          'bash',
+          [
+            '-c',
+            `
+          df() { printf 'filesystem\\nroot 0 0 99999999\\n'; }
+          docker() { echo "$*"; }
+          sudo() { exit 99; }
+          node() { if [[ "$1" == -p ]]; then echo version; else [[ "$FAIL" != compose ]]; fi; }
+          trivy() { [[ "$FAIL" != scan ]]; }
+          source tools/ci-images.sh
+        `,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              PATH: '/usr/bin:/bin',
+              ARCH: 'arm64',
+              RUNNER_ENVIRONMENT: 'github-hosted',
+              RUNNER_TEMP: dir,
+              GITHUB_STEP_SUMMARY: join(dir, 'summary'),
+              GITHUB_REF: 'refs/pull/1/merge',
+              GITHUB_EVENT_NAME: 'pull_request',
+              GITHUB_SHA: 'a'.repeat(40),
+              FAIL: failure,
+            },
+          },
+        )
+        expect(check.status, check.stderr).toBe(failure === 'none' ? 0 : 1)
+        expect(check.stdout).toContain('--cache-from')
+        expect(check.stdout).not.toContain('--cache-to')
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

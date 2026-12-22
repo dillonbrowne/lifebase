@@ -2,6 +2,7 @@
 # Runs on a disposable GitHub-hosted runner. Keep the tested image on the
 # same Docker daemon for Compose, kind, Trivy, SBOM generation and promotion.
 set -euo pipefail
+[[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]]
 image="lifebase:$ARCH"
 summary() { echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
@@ -58,6 +59,12 @@ compose() {
   node --import tsx tools/image-check.mjs "$image" "$@"
   summary "Compose ${1:-install}: $((SECONDS - start))s"
 }
+scan() {
+  local start=$SECONDS
+  trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+    --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
+  summary "Trivy vulnerabilities and secrets: $((SECONDS - start))s"
+}
 
 docker pull pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061 &
 pg=$!
@@ -67,6 +74,8 @@ if [[ "$ARCH" == amd64 ]]; then
 fi
 build runtime max --build-arg REVISION="$GITHUB_SHA" \
   --build-arg VERSION="$(node -p "require('./package.json').version")" -t "$image" .
+scan &
+scanner=$!
 wait "$pg"
 compose &
 smoke=$!
@@ -81,6 +90,7 @@ if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispa
   base=$(node tools/release.ts --baseline)
   git archive "$base" | build "baseline-$base" min -t lifebase:previous -
 fi
+wait "$scanner"
 wait "$smoke"
 if [[ "$ARCH" == amd64 ]]; then wait "$chart"; fi
 if [[ -n "$base" ]]; then

@@ -317,21 +317,26 @@ jobs:
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          # GitHub discards the entire VM. Removing the builder can take a minute.
+          cleanup: false
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with: {version: v0.70.0, cache: true}
+      - id: day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy/db
+          key: lifebase-trivy-db-${{ steps.day.outputs.date }}
+          restore-keys: lifebase-trivy-db-
       # A JavaScript action receives the short-lived Actions runtime token
       # and results URL required by BuildKit's gha v2 backend. Keep them local.
-      - name: Build, test and rehearse the runtime image
+      - name: Build, scan and rehearse the runtime image
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ARCH: ${{ matrix.arch }}
         with:
           script: await exec.exec('bash', ['tools/ci-images.sh'])
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: lifebase:${{ matrix.arch }}
-          timeout: 10m
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: lifebase:${{ matrix.arch }}

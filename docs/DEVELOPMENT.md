@@ -23,9 +23,9 @@ CI builds Studio once per run and shares that artifact with the test matrix and 
 
 Use the Actions summary to compare job durations, pnpm cache hits, cached Docker steps and Compose and Helm timings. The browser job reports OS setup separately from Firefox and WebKit downloads. The latter took about seven seconds in the initial measurement, so we leave space for image layers instead of caching browser binaries.
 
-BuildKit imports GitHub Actions caches by architecture. Only protected `main` exports them, with separate scopes for the current runtime and each previous-version commit. The scheduled run refreshes the runtime OS packages. Compose and Helm exercise the same image in parallel; scanning and publication still use that tested image. On hosted runners, disk cleanup runs only under space pressure.
+BuildKit imports GitHub Actions caches by architecture. Only protected `main` exports them, with separate scopes for the current runtime and each previous-version commit. The scheduled run refreshes the runtime OS packages. Compose, Helm and Trivy run in parallel against the same local image. All must pass before SBOM generation and export. On hosted runners, disk cleanup runs only under space pressure.
 
-The daily **Reclaim inactive Actions caches** workflow removes caches attached to deleted branches and closed PRs by ID. Preview its selection with `node tools/ci-cleanup.ts` using GitHub CLI. To run cleanup early, dispatch that workflow on protected `main`.
+The **Reclaim inactive Actions caches** workflow removes caches attached to deleted branches and closed PRs by ID. It runs daily and on updates to the cleanup workflow or script. Preview its selection with `node tools/ci-cleanup.ts` using GitHub CLI. To run cleanup early, dispatch that workflow on protected `main`.
 
 ### Local verification
 

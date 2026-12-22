@@ -111,6 +111,7 @@ function draft(d: Definition, service: Destination): Draft {
   }
 }
 export function MappingSetup({ objects, existing, connections, busy, issue, save, notes }: Props) {
+  const can = useCapabilities()
   const available = objects.filter((d) => d.module?.id !== 'finance')
   const [rows, setRows] = useState(() => current(existing, objects))
   const [edit, setEdit] = useState<number>()
@@ -266,7 +267,7 @@ export function MappingSetup({ objects, existing, connections, busy, issue, save
                           ? 'CardDAV'
                           : 'CalDAV'}
                     </Option>
-                    {first.service === 'Calendar' && (
+                    {first.service === 'Calendar' && can.subscribe(first.kind) && (
                       <Option value="subscription">Calendar subscription link</Option>
                     )}
                   </Select>
@@ -591,8 +592,8 @@ function Editor({
               <Checkbox
                 checked={m[k]}
                 disabled={
-                  !can.deviceWrite(d.slug) ||
-                  !can.allow(
+                  !m[k] &&
+                  !can.deviceWrite(
                     d.slug,
                     k === 'trash'
                       ? 'records.archive'

@@ -124,6 +124,10 @@ try {
           }),
         )
         assert.equal(projected.mailbox.exists, 1)
+        assert.equal(projected.mailbox.uidNext, 2)
+        await api('records', { kind: 'notes', title: 'Excluded' })
+        await projected.noop()
+        assert.equal((await projected.status('Notes', { uidNext: true })).uidNext, 2)
         const titleOnly = await projected.fetchOne('1', { source: true, envelope: true })
         assert.equal(titleOnly.envelope.subject, 'Edited')
         assert.doesNotMatch(

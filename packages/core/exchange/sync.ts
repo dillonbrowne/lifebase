@@ -197,6 +197,7 @@ async function syncCollection(
   folders: Collection[],
   request: Element,
   prefix: string,
+  budget: { bytes: number },
 ) {
   const id = field(request, t.CollectionId) ?? ''
   const x = folders.find((c) => folderId(c) === id)
@@ -258,13 +259,15 @@ async function syncCollection(
   const html = preferences.find((type) => type === '1' || type === '2') === '2'
   state.undo = {}
   const ids = field(request, t.GetChanges) === '0' ? [] : await delta(x, state)
-  let bytes = 0
   for (const uuid of ids.slice(0, Math.min(window, 100))) {
+    if (budget.bytes >= 4_000_000) break
     const row = await read(x, uuid)
     const item = row ? render(x, row, html) : undefined
     const size = item ? encode(item).byteLength : 0
-    if (outgoing.length && bytes + size > 4_000_000) break
-    bytes += size
+    // The page budget is shared across folders. Allow one individually
+    // oversized item to make progress, but never one per folder.
+    if (budget.bytes && budget.bytes + size > 4_000_000) break
+    budget.bytes += size
     state.undo[uuid] = state.seen[uuid] ?? 0
     if (row && item) {
       outgoing.push(n(state.seen[uuid] ? t.Change : t.Add, [n(t.ServerId, uuid), item]))
@@ -308,6 +311,7 @@ export async function synchronize(
   if (!list?.length || list.length > 32) throw new InvalidMessage()
   const ids = new Set<string>()
   const results: Element[] = []
+  const budget = { bytes: 0 }
   for (const item of list) {
     if (item.id !== (estimate ? t.EstimateCollection : t.Collection)) throw new InvalidMessage()
     const id = field(item, estimate ? t.EstimateId : t.CollectionId) ?? ''
@@ -330,7 +334,7 @@ export async function synchronize(
             : []),
         ]),
       )
-    } else results.push(await syncCollection(connection, client, folders, item, prefix))
+    } else results.push(await syncCollection(connection, client, folders, item, prefix, budget))
   }
   return estimate ? n(t.GetItemEstimate, results) : n(t.Sync, [n(t.Collections, results)])
 }

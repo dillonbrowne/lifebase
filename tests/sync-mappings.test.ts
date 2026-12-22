@@ -110,6 +110,7 @@ describe('custom sync contracts', () => {
       { ...tasks, fields: {} },
       { ...notes, fields: { body: 'vault', title: 'vault' } },
       { ...notes, summary: ['computed'] },
+      { ...notes, summary: ['instructions', 'instructions'] },
       { ...notes, link: true, update: true },
       { ...notes, filters: [{ field: 'missing', op: 'empty', value: '' }] },
     ])
@@ -220,8 +221,11 @@ describe('projection and write-back', () => {
     const p = projection({ ...notes, update: true })
     for (const body of ['', '雪と海', 'one\ntwo', 'a'.repeat(4096)]) {
       const patch = sourcePatch(p, { body }, r)
-      expect(patch).toEqual({ version: r.version, data: { ...r.data, instructions: body } })
-      expect(projectEntry(p, { ...r, data: { ...r.data, ...patch.data } }).body).toBe(body)
+      const data = { ...r.data }
+      if (body) data['instructions'] = body
+      else delete data['instructions']
+      expect(patch).toEqual({ version: r.version, data })
+      expect(projectEntry(p, { ...r, data: patch.data ?? {} }).body).toBe(body)
     }
   })
 })

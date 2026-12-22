@@ -98,7 +98,10 @@ export async function members(p: Projection, preview = false) {
         continue
       }
       versions.set(r.id, r.version)
-      if (preview && titles.length < 3) titles.push(projectEntry(p, r).title)
+      if (preview && titles.length < 3) {
+        const key = p.mapping.fields?.title
+        titles.push((key ? text(r.data[key]) : r.title).slice(0, 300))
+      }
     }
     const last = rows.at(-1)
     if (rows.length < 256 || !last) break
@@ -124,8 +127,10 @@ export function sourcePatch(p: Projection, change: Patch, old?: Entry): Patch {
     if (m.fields.body === '$body') {
       if (old?.doc) throw invalid()
       result.body = change.body
-    } else if (m.fields.body) data[m.fields.body] = change.body
-    else if (change.body) throw invalid()
+    } else if (m.fields.body) {
+      if (change.body.trim()) data[m.fields.body] = change.body
+      else delete data[m.fields.body]
+    } else if (change.body) throw invalid()
   }
   for (const [slot, k] of Object.entries(m.fields)) {
     if (!k || slot === 'title' || slot === 'body') continue

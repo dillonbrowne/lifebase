@@ -235,6 +235,8 @@ export function mappingError(d: Definition, m: SyncMapping): string | undefined 
         return 'Choose three valid priorities'
     }
   } else if (m.service === 'Notes') {
+    if (m.summary && new Set(m.summary).size !== m.summary.length)
+      return 'Choose each summary field once'
     if (m.summary?.some((k) => !d.fields.some((f) => f.key === k && simpleField(f))))
       return 'Choose readable summary fields'
     if ((m.summary?.length || m.link) && writable(m)) return 'Generated notes are read only'

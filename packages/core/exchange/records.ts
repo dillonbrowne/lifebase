@@ -174,9 +174,11 @@ export function changes(x: Collection, app: Element, old?: Entry): Patch {
     case 'Tasks': {
       title = read(t.TaskSubject)
       const done = read(t.Complete)
+      if (done !== undefined && done !== '1' && done !== '0') throw new InvalidMessage()
       if (done === '1') set('status', 'Done')
       else if (!old || (done === '0' && data['status'] === 'Done')) set('status', 'To do')
       const priority = read(t.Importance)
+      if (priority && !['0', '1', '2'].includes(priority)) throw new InvalidMessage()
       if (priority) set('priority', ['Low', 'Medium', 'High'][Number(priority)])
       const due = read(t.Due) ?? read(t.UtcDue)
       if (due !== undefined) {

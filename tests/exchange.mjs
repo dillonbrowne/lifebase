@@ -431,11 +431,50 @@ await isolated(async ({ origin, sql }) => {
   assert.equal(trips.find((r) => r.id === tokyo).data.instructions, 'Check in')
   const noEdit = await sync(itinerary, next(added), [change(tokyo, [n(t.NoteSubject, 'Other')])])
   assert.equal(field(response(noEdit), t.Status), '5')
-  await sync(itinerary, next(noEdit), [remove(tokyo)])
+  await manage({ ...rename, revision: 4, mappings: [{ ...capture, update: true }] })
+  const editable = await fetchPage(itinerary)
+  const cleared = await sync(itinerary, next(editable), [change(tokyo, [body('')])])
+  assert.equal(child(cleared, t.Responses), undefined)
+  assert.equal((await api('records/' + tokyo)).data.instructions, undefined)
+  await sync(itinerary, next(cleared), [remove(tokyo)])
   assert.equal((await api('records/' + tokyo)).trashed, true)
   assert.equal((await api('records/' + trip.id)).trashed, false)
   await sql`update object_types set field_ids=jsonb_set(field_ids,'{instructions}',to_jsonb(gen_random_uuid())) where slug=${kind}`
   await send('OPTIONS', undefined, 409)
+  await api('sync/' + account.id, undefined, 'DELETE')
+  const large = {
+    service: 'Notes',
+    kind,
+    name: 'Large',
+    fields: { body: '$body' },
+    filters: [{ field: 'title', op: 'is', value: 'Large' }],
+  }
+  await api('records', { kind, title: 'Large', body: 'x'.repeat(2_050_000) })
+  account = await api('sync', issue([large, { ...large, name: 'Also large' }]))
+  address = exchangeAddress(account.id, origin)
+  const batch = async (keys) =>
+    child(
+      await send(
+        'Sync',
+        n(t.Sync, [
+          n(
+            t.Collections,
+            account.mappings.map((m, i) =>
+              n(t.Collection, [n(t.Key, keys[i]), n(t.CollectionId, m.folderId)]),
+            ),
+          ),
+        ]),
+      ),
+      t.Collections,
+    ).children
+  const initialKeys = (await batch([0, 0])).map(next)
+  const firstBatch = await batch(initialKeys)
+  assert.equal(child(firstBatch[0], t.Commands).children.length, 1)
+  assert(child(firstBatch[1], t.MoreAvailable))
+  assert.equal(child(firstBatch[1], t.Commands), undefined)
+  const secondBatch = await batch(firstBatch.map(next))
+  assert.equal(child(secondBatch[0], t.Commands), undefined)
+  assert.equal(child(secondBatch[1], t.Commands).children.length, 1)
   await api('sync/' + account.id, undefined, 'DELETE')
   for (const table of ['exchange_state', 'exchange_clients', 'sync_mappings'])
     assert.equal((await sql`select * from ${sql(table)}`).length, 0)

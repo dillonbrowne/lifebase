@@ -6,17 +6,25 @@ import { name, type Entry } from '../contracts'
 import type { connectionInfo } from '../contracts/sync'
 import { Problem, save } from './service'
 import { createHash } from 'node:crypto'
+import { eligible, favorite, members, projectEntry, type Projection } from './sync/projection'
 
 type Grant = z.infer<typeof connectionInfo>
 export type Message = { entry: Entry; uid: number; external: string }
-export async function mailbox(g: Grant) {
+export async function mailbox(g: Grant, projection?: Projection) {
   // Each record revision is an immutable IMAP message. Never reuse the UID
   // of an old revision when an editor replaces a note via APPEND + EXPUNGE.
   await db.execute(sql`insert into sync_mailboxes(connection) values(${g.id}) on conflict do nothing`)
   await db.execute(sql`select next_uid from sync_mailboxes where connection=${g.id} for update`)
   if (g.protocol === 'capture') return { messages: [], next: await nextUid(g) }
+  // A filtered mailbox must not allocate UIDs for hidden records. Otherwise
+  // UIDNEXT discloses excluded changes and later arrivals can have stale UIDs.
+  const selected =
+    projection && (projection.mapping.filters.length || projection.mapping.fields?.title)
+      ? (await members(projection)).versions
+      : undefined
   const visible = sql`r.kind=${g.kind} and r.value->>'trashed'='false'
-    and (${g.folder}::text is null or coalesce(r.value->>'folderPath','')=${g.folder})`
+    and (${g.folder}::text is null or coalesce(r.value->>'folderPath','')=${g.folder})
+    ${selected ? sql`and r.id=any(${'{' + [...selected.keys()].join(',') + '}'}::uuid[])` : sql``}`
   await db.execute(sql`with added as (insert into sync_messages(connection,uid,record,version,external)
     select ${g.id},b.next_uid-1+row_number() over(order by r.id),r.id,(r.value->>'version')::int,coalesce((select external from sync_messages where
     connection=${g.id} and record=r.id order by uid desc limit 1),r.id) from records r
@@ -24,10 +32,17 @@ export async function mailbox(g: Grant) {
     returning uid)
     update sync_mailboxes set next_uid=(select max(uid)+1 from added) where connection=${g.id} and exists(select from added)`)
   const messages = [
-    ...(await db.execute<Message>(sql`select r.value as entry,m.uid,m.external from records r join sync_messages m
+    ...(await db.execute<Message>(sql`select ${projection ? sql`r.value || jsonb_build_object('favorite',${favorite})` : sql`r.value`} as entry,m.uid,m.external from records r join sync_messages m
     on r.id=m.record and (r.value->>'version')::int=m.version where m.connection=${g.id} and ${visible} order by m.uid`)),
   ]
-  return { messages, next: await nextUid(g) }
+  return {
+    messages: projection
+      ? messages
+          .filter((m) => eligible(projection, m.entry))
+          .map((m) => ({ ...m, entry: projectEntry(projection, m.entry) }))
+      : messages,
+    next: await nextUid(g),
+  }
 }
 async function nextUid(g: Grant) {
   const [row] = await db.execute(sql`select next_uid from sync_mailboxes where connection=${g.id}`)

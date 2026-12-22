@@ -29,6 +29,7 @@ Your iPhone’s own Notes, Reminders, Calendar and Contacts apps, synced with yo
 | **Two-way sync** | Create, edit, complete and delete on the phone or in Studio. The other side updates on its next sync. |
 | **Nothing extra to install** | Uses the Exchange support built into iOS. You need no Microsoft account, mailbox or mail server. |
 | **Access for each app** | Set each app to off, read only, edit, or edit and move to trash. |
+| **Custom sync folders (preview)** | Choose objects, fields and filters for each calendar, contact list, reminder list or notes folder. Start read-only and preview matching records. |
 | **Quick setup** | Pair with a QR code, install an Apple profile, use automatic discovery or enter the details yourself. |
 | **Safe edits** | An outdated phone edit is reported as a conflict instead of overwriting newer work. Retries don’t create duplicates. |
 | **Revocable password** | The account has its own app password. Set an expiry, pause it or revoke it without touching your sign-in. |

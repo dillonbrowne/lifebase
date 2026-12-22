@@ -22,6 +22,10 @@ export const features = [
       ],
       ['Access for each app', 'Set each app to off, read only, edit, or edit and move to trash.'],
       [
+        'Custom sync folders (preview)',
+        'Choose objects, fields and filters for each calendar, contact list, reminder list or notes folder. Start read-only and preview matching records.',
+      ],
+      [
         'Quick setup',
         'Pair with a QR code, install an Apple profile, use automatic discovery or enter the details yourself.',
       ],

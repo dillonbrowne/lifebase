@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { id, key, name, folderPath, type Definition } from './index'
+import { mappings, syncMapping, writable } from './sync-mappings'
 
 export const syncProtocol = z.enum([
   'caldav',
@@ -80,6 +81,7 @@ export const connectionInput = z
     kind: key,
     protocol: syncProtocol,
     services: services.optional(),
+    mappings: mappings.optional(),
     device: id.optional(),
     mapping: taskFields.optional(),
     folder: folderPath.optional(),
@@ -91,13 +93,31 @@ export const connectionInput = z
   .refine((x) => x.protocol !== 'capture' || (x.write && !x.trash), 'Capture only creates notes')
   .refine(
     (x) =>
-      x.protocol === 'exchange'
-        ? x.services?.[0]?.kind === x.kind &&
+      x.mappings
+        ? !x.services &&
           !x.mapping &&
           x.folder === undefined &&
           !x.trash &&
-          !x.write
-        : !x.services,
+          !x.write &&
+          x.mappings[0]?.kind === x.kind &&
+          x.mappings.every((m) => !m.folderId && !!m.fields) &&
+          (x.protocol === 'exchange' ||
+            (x.mappings.length === 1 &&
+              !writable(x.mappings[0]) &&
+              !x.mappings[0].paused &&
+              {
+                Calendar: ['caldav', 'subscription'],
+                Contacts: ['carddav'],
+                Notes: ['notes'],
+                Tasks: ['reminders'],
+              }[x.mappings[0].service].includes(x.protocol)))
+        : x.protocol === 'exchange'
+          ? x.services?.[0]?.kind === x.kind &&
+            !x.mapping &&
+            x.folder === undefined &&
+            !x.trash &&
+            !x.write
+          : !x.services,
     'Invalid Exchange service selection',
   )
 export const connectionInfo = z.object({
@@ -106,6 +126,9 @@ export const connectionInfo = z.object({
   kind: key,
   protocol: syncProtocol,
   services: services.nullish(),
+  mappings: mappings.nullish(),
+  revision: z.int().nonnegative().default(0),
+  progress: z.array(z.object({ folderId: z.string(), synced: z.string(), records: z.int() })).nullish(),
   write: z.boolean(),
   expires: z.string().nullable(),
   used: z.string().nullable(),
@@ -126,6 +149,8 @@ export const devices = z.object({
   devices: z.array(z.object({ id, label: name, suspended: z.boolean() })),
 })
 export const syncCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('mappings'), id, revision: z.int().nonnegative(), mappings }),
+  z.strictObject({ action: z.literal('preview'), mapping: syncMapping }),
   z.strictObject({ action: z.literal('policy'), enabled: z.boolean() }),
   z.strictObject({ action: z.literal('rename'), id, label: name }),
   z.strictObject({ action: z.literal('revokeDevice'), id }),
@@ -138,6 +163,7 @@ export const syncCommand = z.discriminatedUnion('action', [
 ])
 export const syncResult = z.object({
   ok: z.literal(true),
+  preview: z.object({ count: z.int(), skipped: z.int(), titles: z.array(z.string()) }).optional(),
   issued: issuedConnection.optional(),
   pairing: z.string().optional(),
 })

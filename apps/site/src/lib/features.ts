@@ -372,6 +372,22 @@ export const alternatives = [
       ['Field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
     ],
   },
+  {
+    name: 'Khoj',
+    fit: 'Choose Khoj if you want an AI assistant that researches your files and the web. It is now in maintenance mode.',
+    sources: [
+      ['Project status', 'https://github.com/khoj-ai/khoj#readme'],
+      ['Search', 'https://docs.khoj.dev/features/search/'],
+    ],
+  },
+  {
+    name: 'Mem0',
+    fit: 'Choose Mem0 if you are a developer adding memory to your own AI product.',
+    sources: [
+      ['Open source', 'https://docs.mem0.ai/open-source/overview'],
+      ['MCP server', 'https://docs.mem0.ai/platform/mem0-mcp'],
+    ],
+  },
 ] as const
 type Cells<T extends readonly unknown[]> = { [K in keyof T]: string }
 type Row = readonly [feature: string, guide: string, lifebase: string, ...Cells<typeof alternatives>]
@@ -383,9 +399,29 @@ export const comparison = [
     'Team documents and projects',
     'Personal notes in files',
     'Database tools and apps',
+    'Questions across files and the web',
+    'Memory inside AI apps',
   ],
-  ['Hosting', doc('install'), 'Your server', 'Notion’s cloud', 'Your devices', 'Cloud or self-hosted'],
-  ['Open source', doc('license'), 'Yes, AGPL-3.0', 'No', 'No', 'Yes, MIT, with paid features'],
+  [
+    'Hosting',
+    doc('install'),
+    'Your server',
+    'Notion’s cloud',
+    'Your devices',
+    'Cloud or self-hosted',
+    'Your server',
+    'Mem0’s cloud or your server',
+  ],
+  [
+    'Open source',
+    doc('license'),
+    'Yes, AGPL-3.0',
+    'No',
+    'No',
+    'Yes, MIT, with paid features',
+    'Yes, AGPL-3.0',
+    'Yes, Apache-2.0, with a commercial platform',
+  ],
   [
     'Primary record',
     doc('start'),
@@ -393,6 +429,8 @@ export const comparison = [
     'A page with blocks and properties',
     'A Markdown file with properties',
     'A row with typed fields',
+    'An indexed file or page',
+    'A short memory extracted from text',
   ],
   [
     'Organizing work',
@@ -401,6 +439,8 @@ export const comparison = [
     'Database views including board, calendar and timeline',
     'Bases over note properties, plus graph view',
     'Grid, gallery, forms, Kanban and calendar',
+    'Not its purpose',
+    'Not its purpose',
   ],
   [
     'Personal CRM',
@@ -409,6 +449,8 @@ export const comparison = [
     'Build it yourself',
     'Build it or use plugins',
     'Build it yourself',
+    'Not its purpose',
+    'Not its purpose',
   ],
   [
     'Calendar and contacts on your phone',
@@ -417,8 +459,10 @@ export const comparison = [
     'Separate calendar app or third-party tools',
     'Community plugins',
     'Not built in',
+    'No',
+    'No',
   ],
-  ['Exchange ActiveSync server', doc('iphone'), 'Built in', 'No', 'No', 'No'],
+  ['Exchange ActiveSync server', doc('iphone'), 'Built in', 'No', 'No', 'No', 'No', 'No'],
   [
     'Search by meaning on your server',
     doc('ai'),
@@ -426,6 +470,8 @@ export const comparison = [
     'No',
     'Community plugins',
     'Not built in',
+    'Built in, runs locally by default',
+    'Self-hosted. Uses OpenAI by default',
   ],
   [
     'Field-level permissions',
@@ -434,6 +480,8 @@ export const comparison = [
     'Business and Enterprise plans',
     'No',
     'Edit limits on Advanced and Enterprise plans',
+    'Not listed',
+    'Not listed',
   ],
   [
     'Across devices',
@@ -442,6 +490,8 @@ export const comparison = [
     'Web, desktop and mobile apps with offline pages',
     'Local apps with optional sync',
     'Browser',
+    'Browser, Obsidian and Emacs',
+    'API, libraries and a web dashboard',
   ],
   [
     'Moving data out',
@@ -450,5 +500,7 @@ export const comparison = [
     'HTML, Markdown and CSV',
     'Copy the folder',
     'Table and view exports including CSV',
+    'Your original files stay in place',
+    'API, or structured export on its platform',
   ],
 ] as const satisfies readonly Row[]

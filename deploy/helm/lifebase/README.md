@@ -13,14 +13,14 @@ Run this as a database administrator. The application account does not need to b
 ```sql
 create role lifebase_runtime nologin noinherit;
 create role lifebase login createdb password 'URL_SAFE_PASSWORD';
-grant lifebase_runtime to lifebase;
+grant lifebase_runtime to lifebase with set true, inherit false;
 create database lifebase owner lifebase;
 \connect lifebase
 create extension vector;
 create extension pg_trgm;
 ```
 
-Create `lifebase_runtime` yourself as shown, even if the account has `CREATEROLE`. Otherwise migration succeeds but requests fail, because PostgreSQL 16 and later do not let the account switch to a role it created.
+On PostgreSQL 16 or later, membership alone does not guarantee `SET ROLE`. Migration checks this permission and can repair a creator's grant if it has the required authority. If it reports missing privileges, ask the administrator to run the grant above for the actual application login, then rerun migration. Keep the runtime role separate from the table owner and never grant it login, superuser or row-security bypass privileges.
 
 Restore drills and **Restore copy** create a new database and its extensions. pgvector normally requires a superuser for that, so those features need a superuser connection or a server that lets the account create `vector`. Creating backups does not.
 
@@ -29,16 +29,20 @@ Restore drills and **Restore copy** create a new database and its extensions. pg
 ```sh
 kubectl create namespace lifebase
 umask 077
-cat > lifebase.env <<EOF
+config="$HOME/.config/lifebase"
+mkdir -p "$config"
+chmod 700 "$config"
+set -C
+cat > "$config/lifebase.env" <<EOF
 DATABASE_URL=postgres://lifebase:URL_SAFE_PASSWORD@db.example.org/lifebase
 LIFEBASE_PASSWORD=$(openssl rand -hex 32)
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 LIFEBASE_WRAPPING_KEY=$(openssl rand -hex 32)
 EOF
-kubectl -n lifebase create secret generic lifebase --from-env-file=lifebase.env
+kubectl -n lifebase create secret generic lifebase --from-env-file="$config/lifebase.env"
 ```
 
-Keep an offline copy of `lifebase.env`.
+Run this once in a fresh shell. `set -C` prevents overwriting an existing file. Keep an offline copy of `lifebase.env` in encrypted storage. Store secrets and local overrides outside the checkout, with directory permissions `0700` and file permissions `0600`.
 
 > **These values are permanent.** The first migration binds `url`, `LIFEBASE_PASSWORD`, `BETTER_AUTH_SECRET` and `LIFEBASE_WRAPPING_KEY` together. If any of them changes later, Lifebase refuses to start. Choose the final hostname before installing.
 
@@ -49,7 +53,7 @@ If a database operator already provides a connection URL, point `database.existi
 ### 3. Install the chart
 
 ```yaml
-# values.yaml
+# Save as ~/.config/lifebase/values.local.yaml
 url: https://life.example.org
 existingSecret: lifebase
 config:
@@ -67,13 +71,13 @@ ingress:
 From a release. Use the exact version, because Helm ignores release candidates otherwise:
 
 ```sh
-helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f values.yaml --wait
+helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
 ```
 
 From a source checkout, using an image your cluster can pull:
 
 ```sh
-helm install lifebase deploy/helm/lifebase -n lifebase -f values.yaml --wait \
+helm install lifebase deploy/helm/lifebase -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait \
   --set image.repository=registry.example.org/lifebase --set image.tag=TAG
 ```
 
@@ -109,7 +113,7 @@ If installation fails, read the migration log: `kubectl -n lifebase logs job/lif
 Read the release notes and take a verified recovery point, then:
 
 ```sh
-helm upgrade lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f values.yaml --wait
+helm upgrade lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
 ```
 
 The migration runs before any pod is replaced. If it fails, the upgrade stops and the current pods keep running. Old pods briefly serve on the new schema during a normal upgrade; for a release marked incompatible, stop both Deployments first.
@@ -124,12 +128,13 @@ Activating a restored copy, rolling back to the previous database and converting
 
 ```sh
 chart=oci://ghcr.io/dillonbrowne/charts/lifebase   # or deploy/helm/lifebase, without --version
-helm upgrade lifebase $chart --version VERSION -n lifebase -f values.yaml \
+values="$HOME/.config/lifebase/values.local.yaml"
+helm upgrade lifebase $chart --version VERSION -n lifebase -f "$values" \
   --set api.replicas=0 --set worker.replicas=0
 kubectl -n lifebase wait --for=delete pod --timeout=90s \
   -l 'app.kubernetes.io/instance=lifebase,app.kubernetes.io/component in (api,worker)'
 
-helm template lifebase $chart --version VERSION -n lifebase -f values.yaml \
+helm template lifebase $chart --version VERSION -n lifebase -f "$values" \
   --show-only templates/maintenance.yaml \
   --set maintenance.action=activate --set maintenance.targetDatabase=EXACT_DATABASE_NAME |
   kubectl create -f -
@@ -137,7 +142,7 @@ kubectl -n lifebase wait --for=condition=complete --timeout=300s job \
   -l app.kubernetes.io/component=maintenance
 
 # Migrates the selected database and starts the pods again.
-helm upgrade lifebase $chart --version VERSION -n lifebase -f values.yaml --wait
+helm upgrade lifebase $chart --version VERSION -n lifebase -f "$values" --wait
 ```
 
 Actions are `activate`, `rollback`, `backup`, `attachments` and `import-settings`. The last two convert a Compose installation; mount its old volumes with `maintenance.extraVolumes` and `maintenance.extraVolumeMounts`, and follow the [conversion steps](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#convert-an-installation). Delete finished maintenance Jobs before starting another.

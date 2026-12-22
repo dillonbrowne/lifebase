@@ -1,0 +1,22 @@
+---
+import { doc } from '../lib/product'
+interface Props {
+  href?: string
+  secondary?: boolean
+  large?: boolean
+}
+const { href = doc('install'), secondary = false, large = false } = Astro.props
+---
+
+<a
+  href={href}
+  class:list={['btn', secondary ? 'btn--secondary' : 'btn--primary', large && 'btn--wide btn--xl']}
+>
+  <slot>Get started</slot>
+  {!secondary && (
+    <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+      <path class="m-arrow__stem" d="M1 6h9" />
+      <path d="m6 2 4 4-4 4" />
+    </svg>
+  )}
+</a>

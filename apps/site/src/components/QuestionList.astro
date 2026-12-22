@@ -1,0 +1,48 @@
+---
+import { doc } from '../lib/product'
+import { BookOpenText } from 'lucide-react'
+const items = [
+  [
+    'Can I run Lifebase at home?',
+    'Yes. Use Docker Compose on a Linux server or Docker Desktop. You manage updates, access and backups.',
+  ],
+  [
+    'Can Lifebase import my notes?',
+    'Import Markdown, a ZIP vault or a Notion Markdown export. CSV, vCard and iCalendar cover structured records.',
+  ],
+  [
+    'Does Lifebase send my notes to an AI provider?',
+    'Search runs locally by default. Remote embeddings and chat require a provider you configure.',
+  ],
+  [
+    'Can Lifebase sync with my iPhone?',
+    'Use CalDAV for events and reminders or CardDAV for contacts. A single Exchange account for all three plus Notes is in preview.',
+  ],
+  [
+    'Can I use Lifebase at work?',
+    'Yes. The AGPL allows commercial use and hosting. If you modify Lifebase, offer everyone using it over a network the corresponding source for your version at no charge.',
+  ],
+] as const
+---
+
+<section id="questions" class="section">
+  <div class="wrap">
+    <div class="grid questions">
+      <div class="section-head span-5">
+        <h2>Self-hosting questions</h2>
+        <a class="link" href={doc()}>
+          <BookOpenText size={24} />
+          Read the docs
+        </a>
+      </div>
+      <div class="faq span-6 start-7">
+        {items.map(([q, a]) => (
+          <div class="faq__item">
+            <h3>{q}</h3>
+            <p>{a}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

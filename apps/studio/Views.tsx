@@ -29,68 +29,24 @@ import {
   type Entry,
   type View,
 } from '../../packages/contracts'
-import { computeRows, select } from '../../packages/core/query'
-import { useWorkspace, active, change, show, openRecord, Glyph, go, api, refresh, run } from './store'
+import { Filter } from './records/Filter'
+import { defaultView, missingRelation, newFilter, viewRows } from './records/view'
+import {
+  useWorkspace,
+  active,
+  activeById,
+  change,
+  show,
+  openRecord,
+  Glyph,
+  go,
+  api,
+  refresh,
+  run,
+} from './store'
 import { assign, fileUrl, photoShape } from './Fields'
 import { RecordList, TaskCheck } from './Home'
 
-export function Filter({
-  d,
-  f,
-  set,
-}: {
-  d: Definition
-  f: View['filters'][number]
-  set: (v: View['filters'][number]) => void
-}) {
-  return (
-    <div className="row filter">
-      <Select
-        aria-label="Filter property"
-        value={f.field}
-        onValueChange={(choice) => set({ ...f, field: choice })}
-      >
-        <Option value="title">Title</Option>
-        <Option value="tags">Tags</Option>
-        <Option value="favorite">Favorite</Option>
-        {d.fields.map((x) => (
-          <Option key={x.key} value={x.key}>
-            {x.label}
-          </Option>
-        ))}
-      </Select>
-      <Select
-        aria-label="Operator"
-        value={f.op}
-        onValueChange={(choice) => set({ ...f, op: choice as typeof f.op })}
-      >
-        {['is', 'is not', 'contains', 'before', 'after', 'empty', 'not empty'].map((x) => (
-          <Option key={x}>{x}</Option>
-        ))}
-      </Select>
-      {!f.op.includes('empty') && (
-        <Input
-          placeholder="Value or @today"
-          value={f.value}
-          onChange={(e) => set({ ...f, value: e.target.value })}
-        />
-      )}
-    </div>
-  )
-}
-export function defaultView(d: Definition): View {
-  return {
-    id: crypto.randomUUID(),
-    kind: d.slug,
-    label: d.label,
-    layout: d.layout,
-    sort: '',
-    desc: false,
-    columns: [],
-    group: d.fields.find((x) => fieldTypes[x.type].editor === 'choice')?.key ?? '',
-    filters: [],
-  }
-}
 export function Collection({ d, saved }: { d: Definition; saved: View | undefined }) {
   const can = useCapabilities()
   const w = useWorkspace()
@@ -109,7 +65,10 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const showTree = hierarchical && tree
   const [saving, save] = useState(false)
   const rows = active(w, d.slug)
-  const count = v.filters.length ? select(computeRows(rows, d, w.records), v).length : rows.length
+  const result = viewRows(rows, d, v, w.records)
+  const count = result.filtered.length
+  const incomplete = v.filters.some((f) => missingRelation(d, f))
+  const dated = v.layout === 'Calendar' || v.layout === 'Timeline'
   function store(copy = false) {
     const next = {
       ...v,
@@ -162,12 +121,13 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
             <FolderTree /> Hierarchy
           </Button>
         )}
-        <Button variant="outline" onClick={() => expand(!filter)}>
+        <Button variant="outline" aria-expanded={filter} onClick={() => expand(!filter)}>
           <SlidersHorizontal />
           Filter & sort{v.filters.length > 0 && ` (${v.filters.length})`}
         </Button>
         <Button
           variant="ghost"
+          aria-expanded={saving}
           disabled={
             !can.allow(d.slug, 'views.create') &&
             !(saved && (can.allow(d.slug, 'views.update') || can.allow(d.slug, 'views.delete')))
@@ -183,9 +143,9 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         </small>
       </div>
       {filter && (
-        <div className="stack panel mb-4">
+        <div className="stack panel viewOptions mb-4">
           {v.filters.map((f, i) => (
-            <div className="row" key={i}>
+            <div className="row filterRow" key={i}>
               <Filter
                 d={d}
                 f={f}
@@ -199,45 +159,61 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
               </IconButton>
             </div>
           ))}
-          <div className="row tools wrap">
+          {incomplete && (
+            <small role="status">Choose a linked record or remove the filter before saving.</small>
+          )}
+          <div className="row viewActions wrap">
             <Button
               variant="outline"
-              onClick={() =>
-                set({ ...v, filters: [...v.filters, { field: 'title', op: 'contains', value: '' }] })
-              }
+              onClick={() => set({ ...v, filters: [...v.filters, newFilter()] })}
             >
               <Plus />
               Filter
             </Button>
-            <Select
-              aria-label="Sort"
-              value={v.sort}
-              onValueChange={(choice) => set({ ...v, sort: choice })}
-            >
-              <Option value="">Sort by</Option>
-              {['title', 'created', 'updated', ...d.fields.map((f) => f.key)].map((k) => (
-                <Option key={k}>{k}</Option>
-              ))}
-            </Select>
-            <IconButton title="Reverse order" onClick={() => set({ ...v, desc: !v.desc })}>
-              {v.desc ? <ArrowDown /> : <ArrowUp />}
-            </IconButton>
-            <Select
-              aria-label="Group by"
-              value={v.group}
-              onValueChange={(choice) => set({ ...v, group: choice })}
-            >
-              <Option value="">Group by</Option>
-              {d.fields.map((f) => (
-                <Option value={f.key} key={f.key}>
-                  {f.label}
-                </Option>
-              ))}
-            </Select>
+            <div className="row sortOrder">
+              <Select aria-label="Sort" value={v.sort} onValueChange={(sort) => set({ ...v, sort })}>
+                <Option value="">Sort by</Option>
+                <Option value="title">Title</Option>
+                <Option value="created">Created</Option>
+                <Option value="updated">Updated</Option>
+                {d.fields.map((f) => (
+                  <Option key={f.key} value={f.key}>
+                    {f.label}
+                  </Option>
+                ))}
+              </Select>
+              <IconButton
+                title="Reverse order"
+                disabled={!v.sort}
+                aria-pressed={v.desc}
+                onClick={() => set({ ...v, desc: !v.desc })}
+              >
+                {v.desc ? <ArrowDown /> : <ArrowUp />}
+              </IconButton>
+            </div>
+            {!showTree && (dated || v.layout === 'Board') && (
+              <label className="row groupField">
+                {dated ? 'Date' : 'Group by'}
+                <Select
+                  aria-label={dated ? 'Date field' : 'Group by'}
+                  value={dated ? (dateField(d, v)?.key ?? '') : v.group}
+                  onValueChange={(group) => set({ ...v, group })}
+                >
+                  {!dated && <Option value="">None</Option>}
+                  {d.fields
+                    .filter((f) => !dated || f.type === 'date')
+                    .map((f) => (
+                      <Option value={f.key} key={f.key}>
+                        {f.label}
+                      </Option>
+                    ))}
+                </Select>
+              </label>
+            )}
           </div>
           {!showTree && v.layout === 'Table' && (
-            <div className="row wrap">
-              Columns{' '}
+            <fieldset className="viewColumns">
+              <legend>Columns</legend>
               {d.fields.map((f) => (
                 <label key={f.key} className="row">
                   <Checkbox
@@ -257,7 +233,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
                   {f.label}
                 </label>
               ))}
-            </div>
+            </fieldset>
           )}
         </div>
       )}
@@ -270,7 +246,11 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
             onChange={(e) => set({ ...v, label: e.target.value })}
           />
           <Button
-            disabled={!can.allow(d.slug, saved ? 'views.update' : 'views.create')}
+            disabled={
+              incomplete ||
+              !v.label.trim() ||
+              !can.allow(d.slug, saved ? 'views.update' : 'views.create')
+            }
             onClick={() => store()}
           >
             Save
@@ -279,7 +259,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
             <>
               <Button
                 variant="outline"
-                disabled={!can.allow(d.slug, 'views.create')}
+                disabled={incomplete || !v.label.trim() || !can.allow(d.slug, 'views.create')}
                 onClick={() => store(true)}
               >
                 Save a copy
@@ -302,20 +282,27 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           )}
         </div>
       )}
-      <DataView d={d} v={v} hierarchy={showTree} />
+      <DataView d={d} v={v} hierarchy={showTree} result={result} />
     </div>
   )
 }
-export function DataView({ d, v, hierarchy = false }: { d: Definition; v: View; hierarchy?: boolean }) {
+export function DataView({
+  d,
+  v,
+  hierarchy = false,
+  result,
+}: {
+  d: Definition
+  v: View
+  hierarchy?: boolean
+  result?: ReturnType<typeof viewRows>
+}) {
   const can = useCapabilities()
   const w = useWorkspace()
   if (d.slug !== v.kind || !enabledLayouts(d).includes(v.layout)) return <p>View unavailable.</p>
-  const source = active(w, d.slug)
-  const filtered = select(computeRows(source, d, w.records), v)
-  // Computed values are read-only. Row actions must work from the stored record.
-  const rawRows = new Map(source.map((r) => [r.id, r]))
-  if (hierarchy) return <Hierarchy d={d} rows={filtered.map((row) => rawRows.get(row.id) ?? row)} />
-  const rows = v.layout === 'Table' ? filtered : filtered.map((row) => rawRows.get(row.id) ?? row)
+  const { filtered, stored, rawRows } = result ?? viewRows(active(w, d.slug), d, v, w.records)
+  if (hierarchy) return <Hierarchy d={d} rows={stored} />
+  const rows = v.layout === 'Table' ? filtered : stored
   if (!rows.length)
     return (
       <div className="empty">
@@ -348,17 +335,28 @@ const viewRegistry = {
   Board,
   Gallery,
 } satisfies Record<View['layout'], (p: ViewProps) => React.ReactNode>
+function dateField(d: Definition, v: View) {
+  const dates = d.fields.filter((f) => f.type === 'date')
+  return dates.find((f) => f.key === v.group) ?? dates[0]
+}
 function DatedView({ d, v, rows }: ViewProps) {
-  const group = d.fields.find((f) => f.key === v.group)
-  const date = d.fields.find((f) => f.type === 'date')
-  const field = group?.type === 'date' ? group : date
+  const field = dateField(d, v)
   if (!field) return <p>Add a date property to use this view.</p>
   if (v.layout === 'Calendar') return <Calendar rows={rows} field={field.key} />
   return <Timeline rows={rows} field={field} />
 }
 function Board({ d, v, rawRows, filtered }: ViewProps) {
   const can = useCapabilities()
+  const w = useWorkspace()
   const group = d.fields.find((f) => f.key === v.group)
+  function heading(key: string) {
+    if (!key) return 'Unassigned'
+    if (group?.type !== 'relation') return key
+    return key
+      .split(',')
+      .map((id) => activeById(w, id, group.target)?.title ?? 'Unavailable record')
+      .join(', ')
+  }
   const choice = group && fieldTypes[group.type].editor === 'choice' ? group : undefined
   const [drop, preview] = useState<string | null>(null)
   const buckets = new Map<string, Entry[]>((choice?.options ?? []).map((o) => [o, []]))
@@ -387,7 +385,7 @@ function Board({ d, v, rawRows, filtered }: ViewProps) {
         >
           <div className="row between">
             <h2>
-              {key || 'Unassigned'} <small>{cards.length}</small>
+              {heading(key)} <small>{cards.length}</small>
             </h2>
             {choice && can.createKind(d.slug) && (
               <IconButton

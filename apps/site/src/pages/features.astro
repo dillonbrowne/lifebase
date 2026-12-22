@@ -1,0 +1,79 @@
+---
+import Site from '../layouts/Site.astro'
+import Intro from '../components/Intro.astro'
+import { ArrowUpRight, Plus } from 'lucide-react'
+import { features } from '../lib/features'
+import { catalog, defaults, layouts, library, objects, doc, url } from '../lib/product'
+import '../styles/catalog.css'
+const title = 'What you can do with Lifebase'
+const description = `Start with ${defaults.length} collections. Add modules as you need them, or build your own collection with formulas, linked records and saved views.`
+---
+
+<Site title="Features and modules · Lifebase" description={description}>
+  <div class="wrap catalog">
+    <Intro title={title} description={description} href={url('compare/')} label="Compare alternatives" />
+    <nav class="jump" aria-label="Feature sections">
+      <a href="#modules">Collections and modules</a>
+      {features.map(([name, slug]) => (
+        <a href={`#${slug}`}>{name}</a>
+      ))}
+    </nav>
+    <section id="modules">
+      <div class="category">
+        <h2>
+          {objects.size} collections
+          <br /> {library.length} optional modules
+        </h2>
+        <p>Open a module to see its collections and fields. Contacts extends People.</p>
+        <a class="link" href={doc('modules')}>
+          Set up modules
+        </a>
+      </div>
+      <div class="module-list">
+        {catalog.map((item) => (
+          <details id={`module-${item.id}`} open={item.id === 'core'}>
+            <summary>
+              <span>
+                <strong>{item.name}</strong>
+                {item.summary}
+              </span>
+              <Plus size={20} />
+            </summary>
+            <dl>
+              {item.manifest.objects.map((object) => (
+                <div data-collection={object.slug}>
+                  <dt>{object.label}</dt>
+                  <dd>{object.fields.map((field) => field.label).join(', ') || 'Title and document'}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        ))}
+      </div>
+    </section>
+    {features.map(([name, slug, items]) => (
+      <section id={slug}>
+        <div class="category">
+          <h2>{name}</h2>
+          <a href={doc(slug)}>
+            Read the guide <ArrowUpRight size={17} />
+          </a>
+        </div>
+        <dl>
+          {slug === 'organize' && (
+            <div>
+              <dt>{layouts.length} layouts</dt>
+              <dd>{layouts.join(', ')}. Enable the layouts you need for each collection.</dd>
+            </div>
+          )}
+          {items.map(([label, description]) => (
+            <div>
+              <dt>{label}</dt>
+              <dd>{description}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+  </div>
+</Site>

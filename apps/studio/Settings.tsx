@@ -62,7 +62,8 @@ import {
   useStatus,
   useStudio,
 } from './store'
-import { Filter } from './Views'
+import { Filter } from './records/Filter'
+import { missingRelation, newFilter } from './records/view'
 import { Portability } from './Portability'
 import { AIProviders } from './AIProviders'
 import { Members, Connected } from './Sharing'
@@ -312,11 +313,13 @@ function Rules() {
     enabled: true,
   })
   const d = w.objects.find((x) => x.slug === rule.kind)
+  const incomplete = !!(d && rule.filter && missingRelation(d, rule.filter))
   return (
     <Form
-      className="stack"
+      className="stack automationForm"
       onSubmit={(e) => {
         e.preventDefault()
+        if (incomplete) return
         run(
           api
             .saveRule(rule)
@@ -327,14 +330,21 @@ function Rules() {
     >
       {w.rules.map((r) => (
         <div className="row" key={r.id}>
-          <strong className="grow">{r.label}</strong>
-          {r.kind} · {r.event} → {r.action}
+          <div className="ruleSummary">
+            <strong>{r.label}</strong>
+            <small>
+              {r.kind} · {r.event} → {r.action}
+            </small>
+          </div>
           <Checkbox
-            aria-label="Enabled"
+            aria-label={`Enabled: ${r.label}`}
             checked={r.enabled}
             onChange={() => run(api.saveRule({ ...r, enabled: !r.enabled }).then(refresh))}
           />
-          <IconButton title="Delete automation" onClick={() => run(api.deleteRule(r.id).then(refresh))}>
+          <IconButton
+            title={`Delete automation: ${r.label}`}
+            onClick={() => run(api.deleteRule(r.id).then(refresh))}
+          >
             <Trash2 />
           </IconButton>
         </div>
@@ -374,7 +384,7 @@ function Rules() {
         value={rule.label}
         onChange={(e) => set({ ...rule, label: e.target.value })}
       />
-      <div className="row">
+      <div className="row ruleFields">
         When
         <Select
           aria-label="Object type"
@@ -405,14 +415,15 @@ function Rules() {
           onChange={(e) =>
             set({
               ...rule,
-              filter: e.target.checked ? { field: 'title', op: 'contains', value: '' } : null,
+              filter: e.target.checked ? newFilter() : null,
             })
           }
         />
         Only if
       </label>
       {d && rule.filter && <Filter d={d} f={rule.filter} set={(filter) => set({ ...rule, filter })} />}
-      <div className="row">
+      {incomplete && <small role="status">Choose a linked record before creating the automation.</small>}
+      <div className="row ruleFields">
         <Select
           aria-label="Action"
           value={rule.action}
@@ -446,7 +457,7 @@ function Rules() {
         value={rule.value}
         onChange={(e) => set({ ...rule, value: e.target.value })}
       />
-      <Button>
+      <Button disabled={incomplete}>
         <Plus />
         Create automation
       </Button>

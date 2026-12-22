@@ -133,6 +133,23 @@
 .settingsWorkspace h3 {
   font-size: 17px;
 }
+.automationForm {
+  container-type: inline-size;
+}
+.automationForm .ruleSummary {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ruleSummary small {
+  display: block;
+}
+@container (max-width: 394px) {
+  .automationForm .ruleFields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .healthList > * {
   padding: 9px 0;
   border-bottom: 1px solid var(--border);
@@ -1087,12 +1104,65 @@ main,
 .tools {
   margin: 22px 0 14px;
 }
-.tools .selectTrigger {
+.tools .selectTrigger,
+.viewActions .selectTrigger {
   width: auto;
   font-size: 13px;
 }
+.viewOptions {
+  container-type: inline-size;
+}
+.filterRow {
+  align-items: flex-start;
+}
+.filterRow > .btn {
+  margin-block-start: 2px;
+}
 .filter {
-  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+  container-type: inline-size;
+}
+@container (max-width: 394px) {
+  /* Radix inserts hidden native selects between the visible controls inside a form. */
+  .filter > :nth-child(3 of .selectTrigger, input) {
+    grid-column: 1 / -1;
+  }
+}
+.viewActions .selectTrigger {
+  max-width: 220px;
+}
+.viewActions > .btn {
+  min-height: var(--control-height);
+}
+.groupField {
+  white-space: nowrap;
+}
+.viewColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.viewColumns legend {
+  font-weight: 550;
+  margin-bottom: 10px;
+}
+@container (max-width: 500px) {
+  .viewActions .sortOrder {
+    flex: 1;
+  }
+  .viewActions .groupField {
+    width: 100%;
+  }
+  .viewActions .selectTrigger {
+    flex: 1;
+    max-width: none;
+  }
 }
 .tableWrap {
   overflow: auto;
@@ -1177,7 +1247,7 @@ main,
   min-width: 0;
   max-width: 100%;
 }
-.cellRelations .pill > .action:first-child {
+.cellRelations .pill > :first-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1238,6 +1308,9 @@ td .selectTrigger:hover,
   border-radius: 10px;
   padding: 16px;
 }
+.board h2 {
+  overflow-wrap: anywhere;
+}
 .boardCard {
   width: 100%;
   text-align: left;
@@ -1246,8 +1319,6 @@ td .selectTrigger:hover,
   padding: 12px;
   border: 1px solid var(--border);
   margin-top: 10px;
-}
-.boardCard {
   gap: 8px;
   box-shadow: var(--shadow);
 }
@@ -1955,8 +2026,7 @@ textarea.source {
   .modal {
     padding: 16px;
   }
-  .fieldCard > .row,
-  .filter {
+  .fieldCard > .row {
     flex-wrap: wrap;
   }
   .fieldCard .selectTrigger {

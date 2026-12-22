@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 
 await isolated(
@@ -10,7 +11,7 @@ await isolated(
     const page = await context.newPage()
     page.setDefaultTimeout(9000)
     const email = 'owner@example.org'
-    const button = (name) => page.getByRole('button', { name, exact: true })
+    const { button } = studioControls(page)
     const label = (name) => page.getByLabel(name, { exact: true })
     const home = () => page.locator('.landscape').waitFor()
     const post = async (data, status = 200) => {
@@ -22,9 +23,7 @@ await isolated(
       return result.json()
     }
     const inspect = async (name) => {
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
+      const { violations } = await auditPage(page)
       assert.deepEqual(
         violations.map((x) => x.id),
         [],

@@ -89,34 +89,25 @@ export function visibleDefinition(d: Definition): Definition {
   const p = principal()
   if (!p.policy && !p.kinds?.length) return d
   const schema = permits('schema.read', d.slug)
+  const partial = p.policy?.objects.some((x) => x.readFields)
+  const fields = d.fields.filter(
+    (f) =>
+      fieldAllowed(d.slug, f.key) &&
+      (!f.target || permits('schema.read', f.target)) &&
+      (!partial || !['formula', 'rollup'].includes(f.type)),
+  )
+  const visible = new Set(fields.map((f) => f.key))
   return {
     ...d,
     ...(!schema || rule(d.slug)?.readFields ? { module: undefined } : {}),
     page: d.page.highlights
       ? {
           ...d.page,
-          highlights: d.page.highlights.filter(
-            (k) =>
-              fieldAllowed(d.slug, k) &&
-              d.fields.some(
-                (f) =>
-                  f.key === k &&
-                  (!f.target || permits('schema.read', f.target)) &&
-                  (!['formula', 'rollup'].includes(f.type) ||
-                    !p.policy?.objects.some((x) => x.readFields)),
-              ),
-          ),
+          highlights: d.page.highlights.filter((k) => visible.has(k)),
         }
       : d.page,
     template: schema && fieldAllowed(d.slug, '$body') ? d.template : '',
-    fields: d.fields
-      .filter(
-        (f) =>
-          fieldAllowed(d.slug, f.key) &&
-          (!f.target || permits('schema.read', f.target)) &&
-          (!['formula', 'rollup'].includes(f.type) || !p.policy?.objects.some((x) => x.readFields)),
-      )
-      .map((f) => (schema ? f : { ...f, expression: '', options: [], target: '' })),
+    fields: fields.map((f) => (schema ? f : { ...f, expression: '', options: [], target: '' })),
   }
 }
 async function identities(tenant: string) {
@@ -223,6 +214,27 @@ export async function latest(tenant: string, id: string) {
   if (!row) throw new Problem('Unknown permission profile', 403)
   return bound.parse(row['policy'])
 }
+// Apply the same ceilings when issuing a credential and when authorizing
+// a request. A managed editor can receive explicit schema permissions.
+function roleLimits(role: string, managed: boolean, credential: boolean) {
+  const privileged = role === 'admin' || role === 'owner' || (role === 'editor' && managed)
+  return {
+    action: (cap: Action) => {
+      if (privileged) return true
+      if (role === 'editor')
+        return (
+          !credential ||
+          (cap !== 'layouts.manage' && (!cap.startsWith('schema.') || cap === 'schema.read'))
+        )
+      return cap.endsWith('.read') || cap.startsWith('comments.') || cap.startsWith('views.')
+    },
+    global: (cap: WorkspaceAction) => {
+      return (
+        privileged || !['schema.objects.create', 'modules.install', 'automations.manage'].includes(cap)
+      )
+    },
+  }
+}
 export async function freeze(options: CredentialOptions, p = principal()) {
   const ceilings: Bound[] = []
   if (options.profile) ceilings.push(await latest(p.tenant, options.profile))
@@ -239,21 +251,13 @@ export async function freeze(options: CredentialOptions, p = principal()) {
   // A subsequent role promotion cannot upgrade a credential minted by a
   // viewer or grant an editor schema privileges they did not have at issue.
   if (!['admin', 'owner'].includes(p.role)) {
-    const roleLimit = (cap: Action) =>
-      p.role === 'editor'
-        ? !!p.policy ||
-          (!(cap.startsWith('schema.') && cap !== 'schema.read') && cap !== 'layouts.manage')
-        : cap.endsWith('.read') || cap.startsWith('comments.') || cap.startsWith('views.')
+    const limits = roleLimits(p.role, !!p.policy, true)
     for (const b of ceilings) {
       b.value = {
         ...b.value,
-        objects: b.value.objects.map((o) => ({ ...o, allow: o.allow.filter(roleLimit) })),
-        future: b.value.future.filter(roleLimit),
-        global: b.value.global.filter(
-          (a) =>
-            (p.role === 'editor' && p.policy) ||
-            !['schema.objects.create', 'modules.install', 'automations.manage'].includes(a),
-        ),
+        objects: b.value.objects.map((o) => ({ ...o, allow: o.allow.filter(limits.action) })),
+        future: b.value.future.filter(limits.action),
+        global: b.value.global.filter(limits.global),
       }
     }
   }
@@ -311,26 +315,11 @@ export async function authorize(p: Principal, channel?: 'mcp' | 'rest') {
       ),
     )
   const effective = combine(policies, 'intersection')
-  const writer = ['admin', 'owner', 'editor'].includes(p.role)
+  const limits = roleLimits(p.role, managed, !!p.credential)
   for (const row of effective.objects) {
-    row.allow = row.allow.filter((cap) => {
-      if (p.kinds?.length && !p.kinds.includes(row.kind)) return false
-      if (!writer)
-        return cap.endsWith('.read') || cap.startsWith('comments.') || cap.startsWith('views.')
-      if (
-        p.credential &&
-        !['admin', 'owner'].includes(p.role) &&
-        !managed &&
-        ((cap.startsWith('schema.') && cap !== 'schema.read') || cap === 'layouts.manage')
-      )
-        return false
-      return true
-    })
+    row.allow = p.kinds?.length && !p.kinds.includes(row.kind) ? [] : row.allow.filter(limits.action)
   }
-  if (!writer || (!managed && p.role === 'editor'))
-    effective.global = effective.global.filter(
-      (x) => !['schema.objects.create', 'modules.install', 'automations.manage'].includes(x),
-    )
+  effective.global = effective.global.filter(limits.global)
   if (p.space) effective.spaces = intersect(effective.spaces, [p.space])
   p.policy = effective
   p.recordScopes = [...new Set([...layers, ...grants].map((x) => x.value.records))]

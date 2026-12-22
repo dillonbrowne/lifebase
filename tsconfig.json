@@ -20,5 +20,6 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"]
   },
-  "include": ["apps", "packages", "tests", "vite.config.ts"]
+  "include": ["apps", "packages", "tests", "tools/*.ts", "vite.config.ts"],
+  "exclude": ["apps/site", "node_modules"]
 }

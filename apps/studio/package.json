@@ -2,5 +2,8 @@
   "name": "@lifebase/studio",
   "private": true,
   "license": "AGPL-3.0-only",
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@lifebase/content": "workspace:*"
+  }
 }

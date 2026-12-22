@@ -1,0 +1,103 @@
+---
+import Site from '../layouts/Site.astro'
+import StudioImage from '../components/StudioImage.astro'
+import Action from '../components/Action.astro'
+import QuestionList from '../components/QuestionList.astro'
+import Tour from '../components/Tour.astro'
+import { ChevronRight, ArrowRight, Database, KeyRound, History } from 'lucide-react'
+import { url, doc, version, objects, layouts, library } from '../lib/product'
+---
+
+<Site
+  home
+  title="Lifebase · A self-hosted personal workspace"
+  description="Connect your notes, tasks, projects and everyday records in a personal workspace you run with Docker and PostgreSQL."
+>
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text">
+        <div class="hero__c">
+          <a class="pill" href={doc('changelog')}>
+            <span>v{version}</span> Release notes <ChevronRight size={14} />
+          </a>
+          <h1 id="hero-h">
+            A personal workspace
+            <br />
+            <span>on your own server.</span>
+          </h1>
+          <p class="hero__lead">
+            Link notes, tasks and projects in Lifebase. Add any of {library.length} modules, from recipes
+            to personal finance.
+          </p>
+          <div class="btn-row">
+            <Action />
+            <Action secondary href="#tour">See how it works</Action>
+          </div>
+        </div>
+        <div class="hero__window" data-fx="fluted-glass" data-fx-seed="7" data-fx-still>
+          <StudioImage hero />
+        </div>
+      </div>
+    </div>
+  </section>
+  <Tour />
+  <section id="ownership" class="section ground-inverse">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>How Lifebase stores your data</h2>
+        <p>Run Lifebase on one machine. Keep the same workspace if you move to a cluster.</p>
+      </div>
+      <div class="ownership-grid grid">
+        {(
+          [
+            [
+              Database,
+              'PostgreSQL storage',
+              'PostgreSQL stores your pages, relationships and search index. Local search works without a cloud account.',
+              'backups',
+            ],
+            [
+              KeyRound,
+              'Page permissions',
+              'Share a single page or let an assistant read just the fields it needs. Revoke access in Studio.',
+              'permissions',
+            ],
+            [
+              History,
+              'Backups and recovery',
+              'Restore a previous revision, export readable Markdown or rehearse a full recovery from an encrypted backup.',
+              'upgrades',
+            ],
+          ] as const
+        ).map(([Icon, title, body, slug]) => (
+          <a class="span-4 ownership-link" href={doc(slug)}>
+            <Icon size={32} strokeWidth={1.5} />
+            <h3>
+              {title}
+              <ArrowRight size={20} />
+            </h3>
+            <p>{body}</p>
+          </a>
+        ))}
+      </div>
+      <div class="inventory grid" data-moment="counter-rolls">
+        <p class="span-4">
+          <span class="t-stat" role="img" aria-label={String(objects.size)}>
+            {objects.size}
+          </span>{' '}
+          built-in collections
+        </p>
+        <p class="span-4">
+          <span class="t-stat" role="img" aria-label={String(layouts.length)}>
+            {layouts.length}
+          </span>{' '}
+          ways to view records
+        </p>
+        <a href={url('features/')} class="span-4 link">
+          See all features <ArrowRight size={17} />
+        </a>
+      </div>
+    </div>
+  </section>
+  <QuestionList />
+</Site>

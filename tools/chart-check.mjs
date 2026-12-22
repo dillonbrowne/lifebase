@@ -110,7 +110,9 @@ async function call(path, body) {
 const api = async (path, body) => (await call('v1/' + path, body)).json()
 async function replicas(expected) {
   let actual
-  for (let i = 0; i < 40; i++) {
+  // A terminated pod's last heartbeat counts for 45s, even after Helm --wait.
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
     actual = (await api('system-health')).replicas
     if (actual.apis === expected.apis && actual.workers === expected.workers) return
     await delay(500)

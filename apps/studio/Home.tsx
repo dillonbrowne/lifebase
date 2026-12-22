@@ -1,5 +1,5 @@
 import { Action, Checkbox, Button, IconButton, Menu, Item, Select, Option } from '../../packages/ui'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
   ArrowUp,
@@ -24,8 +24,8 @@ import {
 } from 'lucide-react'
 import { day, shift, type Entry, type Definition } from '../../packages/contracts'
 import { RecordSummary } from './records/RecordSummary'
-import { valueText } from '../../packages/contracts/structured'
-import { isGroup } from '../../packages/contracts/structured'
+import { viewRows } from './records/view'
+import { isGroup, valueText } from '../../packages/contracts/structured'
 import { mapped } from '../../packages/contracts/productivity'
 import {
   active,
@@ -189,6 +189,7 @@ export function RecordList({
           <div key={r.id} className="row">
             <IconButton
               title="Mark processed"
+              aria-label={`Mark processed: ${r.title}`}
               onClick={() => change(r, { tags: r.tags.filter((tag) => tag !== 'inbox') })}
             >
               <Check />
@@ -437,14 +438,13 @@ export function Home() {
     </div>
   )
 }
-import { computeRows, select } from '../../packages/core/query'
-function RecordWidget({ title, rows }: { title: string; rows: Entry[] }) {
+function RecordWidget({ title, rows, limit = 6 }: { title: ReactNode; rows: Entry[]; limit?: number }) {
   return (
     <section className="panel">
       <div className="sectionHead">
         <h2>{title}</h2>
       </div>
-      {rows.slice(0, 6).map((r) => (
+      {rows.slice(0, limit).map((r) => (
         <RecordRow key={r.id} r={r} />
       ))}
       {!rows.length && <p className="muted mb-4">Nothing here yet.</p>}
@@ -616,19 +616,13 @@ function HomeView({ id }: { id: string }) {
     v = w.views.find((x) => x.id === id)
   const d = w.objects.find((x) => x.slug === v?.kind)
   if (!d || !v) return null
-  const rows = new Map(active(w, d.slug).map((r) => [r.id, r]))
-  const matches = select(computeRows([...rows.values()], d, w.records), v)
+  const { stored } = viewRows(active(w, d.slug), d, v, w.records)
   return (
-    <section className="panel">
-      <div className="sectionHead">
-        <h2>
-          <Action onClick={() => go('view/' + id)}>{v.label}</Action>
-        </h2>
-      </div>
-      {matches.slice(0, 8).map((r) => (
-        <RecordRow key={r.id} r={rows.get(r.id) ?? r} />
-      ))}
-    </section>
+    <RecordWidget
+      title={<Action onClick={() => go('view/' + id)}>{v.label}</Action>}
+      rows={stored}
+      limit={8}
+    />
   )
 }
 export function Layout() {

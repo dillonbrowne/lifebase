@@ -182,15 +182,35 @@ create policy visible_comments on discussions using(exists(select 1 from records
 create policy visible_notices on notices using(recipient=lb_user() and exists(select 1 from records where records.id=notices.record)) with check(exists(select 1 from records where records.id=notices.record));
 `
 
-// Regrant after pg_restore --no-privileges. Request handlers never run as
-// the migration/table owner, even when the Compose connection is a superuser.
-export const runtimeRole = sql`
-do $$ begin
+// PostgreSQL 16+ can give the creator ADMIN but neither SET nor INHERIT.
+// Keep migration and request privileges separate even when repairing that grant.
+export const runtimeMembership = sql`
+do $$
+declare
+ modern boolean := current_setting('server_version_num')::int >= 160000;
+ capability text := case when modern then 'SET' else 'MEMBER' end;
+begin
  if not exists(select 1 from pg_roles where rolname='lifebase_runtime') then
   begin create role lifebase_runtime nologin noinherit; exception when duplicate_object or unique_violation then null; end;
  end if;
- if not pg_has_role(current_user,'lifebase_runtime','MEMBER') then execute format('grant lifebase_runtime to %I',current_user); end if;
-end $$;
+ if exists(select 1 from pg_roles where rolname='lifebase_runtime' and (rolsuper or rolbypassrls or rolcanlogin)) then
+  raise exception 'lifebase_runtime must be NOLOGIN, NOSUPERUSER and NOBYPASSRLS';
+ end if;
+ if not pg_has_role(current_user,'lifebase_runtime',capability) then
+  execute format('grant lifebase_runtime to %I%s',current_user,
+   case when modern then ' with set true, inherit false' else '' end);
+ end if;
+ if not pg_has_role(current_user,'lifebase_runtime',capability) then
+  raise insufficient_privilege;
+ end if;
+exception when insufficient_privilege then
+ raise exception 'Ask the database administrator to create lifebase_runtime NOLOGIN NOINHERIT and grant it to % with SET permission before migration',current_user;
+end $$;`
+
+// Regrant after pg_restore --no-privileges. Request handlers never run as
+// the migration/table owner, even when the Compose connection is a superuser.
+export const runtimeRole = sql`
+${runtimeMembership}
 grant usage on schema public to lifebase_runtime;
 grant select,insert,update,delete on workspace,object_types,records,chunks,revisions,attachments,ai_settings,source_records,request_keys,workspace_changes,api_keys,outbox,recurrence,directory,group_users,grants,placements,personal,stars,file_refs,discussions,notices,access_log,share_links,vector_cache to lifebase_runtime;
 grant select,insert,update,delete on personal_rules to lifebase_runtime;

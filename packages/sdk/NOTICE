@@ -1,0 +1,8 @@
+Lifebase client kit
+https://github.com/dillonbrowne/lifebase
+
+Copyright 2026 Dillon Browne and respective contributors
+
+The client SDK, module SDK, shared contracts, standalone CLI and generated
+OpenAPI document are licensed under the GNU Affero General Public License
+version 3 only (AGPL-3.0-only). Dependencies retain their own licenses.

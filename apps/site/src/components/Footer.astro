@@ -1,0 +1,58 @@
+---
+import Brand from './Brand.astro'
+import Action from './Action.astro'
+import { url, repo, doc } from '../lib/product'
+interface Props {
+  home?: boolean
+}
+const columns = [
+  [
+    'Product',
+    ['Features', url('features/')],
+    ['Compare', url('compare/')],
+    ['Changelog', doc('changelog')],
+  ],
+  ['Learn', ['Guides', doc()], ['Your first project', doc('start')], ['iPhone sync', doc('iphone')]],
+  ['Operate', ['Install', doc('install')], ['Backups', doc('backups')], ['Clusters', doc('cluster')]],
+  ['Project', ['GitHub', repo], ['Contribute', doc('contributing')], ['Security', doc('security')]],
+] as const
+---
+
+<footer class:list={[Astro.props.home ? 'closing' : 'subfooter']}>
+  <div class="wrap">
+    {Astro.props.home && (
+      <div class="closing__cta close--type">
+        <div class="section-head">
+          <h2>Run Lifebase on your server</h2>
+          <p>Start with Docker Compose. Try the built-in workspace before importing your own files.</p>
+        </div>
+        <Action large />
+      </div>
+    )}
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <Brand />
+          <p class="footer__lede">A self-hosted personal workspace.</p>
+        </div>
+        {columns.map(([label, ...links]) => (
+          <div class="span-2 footer__col">
+            <h3>{label}</h3>
+            <ul>
+              {links.map(([text, href]) => (
+                <li>
+                  <a href={href}>{text}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div class="footer__legal">
+        <span>© {new Date().getFullYear()} Dillon Browne</span>
+        <a href={doc('license')}>AGPL-3.0-only</a>
+        <a href={doc('privacy')}>Site privacy</a>
+      </div>
+    </div>
+  </div>
+</footer>

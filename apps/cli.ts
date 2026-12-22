@@ -2,7 +2,7 @@
 import { Lifebase } from '../packages/sdk'
 import { create, patch, definition } from '../packages/contracts'
 const api = new Lifebase(
-  `${process.env['LIFEBASE_URL'] ?? 'http://127.0.0.1:4310'}/api/v1`,
+  `${(process.env['LIFEBASE_URL'] ?? 'http://127.0.0.1:4310').replace(/\/+$/, '')}/api/v1`,
   process.env['LIFEBASE_TOKEN'],
 )
 const [command, arg = '', input = ''] = process.argv.slice(2)

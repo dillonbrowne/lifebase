@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import manifest from '../package.json' with { type: 'json' }
 import releases from '../.github/release-please-manifest.json' with { type: 'json' }
+import { repository } from '../packages/content/project.ts'
 
 const number = '(0|[1-9][0-9]*)'
 const versionPattern = new RegExp(`^${number}\\.${number}\\.${number}(?:-(alpha|beta|rc)\\.${number})?$`)
@@ -12,6 +13,7 @@ export function promotion(version: string, sha: string, tags: string[]) {
   assert(match && version.length <= 128, 'Invalid release version')
   assert.match(sha, /^[a-f0-9]{40}$/)
   const [, major, minor, , stage] = match
+  assert(major && minor)
   const rank = (parts: RegExpExecArray) => [
     ...parts.slice(1, 4).map((n) => BigInt(n)),
     BigInt(['alpha', 'beta', 'rc', 'stable'].indexOf(parts[4] ?? 'stable')),
@@ -24,11 +26,16 @@ export function promotion(version: string, sha: string, tags: string[]) {
     if (!parsed) continue
     const prior = rank(parsed)
     const index = current.findIndex((value, i) => value !== prior[i])
-    assert(index >= 0 && current[index]! > prior[index]!, `Release must be newer than ${tag}`)
+    const next = current[index],
+      previous = prior[index]
+    assert(
+      next !== undefined && previous !== undefined && next > previous,
+      `Release must be newer than ${tag}`,
+    )
   }
   return stage
     ? [version, stage === 'alpha' ? 'alpha' : 'beta']
-    : [version, `${major}.${minor}`, major!, 'latest']
+    : [version, `${major}.${minor}`, major, 'latest']
 }
 
 // Accept both plain headings and Release Please's linked, dated headings.
@@ -37,16 +44,19 @@ export function releaseNotes(version: string, changelog: string) {
   const entries = changelog.replaceAll('\r\n', '\n').split(/^## /m).slice(1)
   const headings = entries.map((entry) =>
     /^(?:\[([^\]]+)\]\(https:\/\/[^)]+\)|([^\s]+))(?: \(\d{4}-\d{2}-\d{2}\))?$/.exec(
-      entry.split('\n')[0]!,
+      entry.split('\n')[0] ?? '',
     ),
   )
   const versions = headings.map((match) => match?.[1] ?? match?.[2])
   assert.equal(versions[0], version, 'The first changelog heading must match package.json')
   assert.equal(versions.filter((v) => v === version).length, 1, 'Duplicate release notes')
-  const body = entries[0]!.split('\n').slice(1).join('\n').trim()
+  const body = entries[0]?.split('\n').slice(1).join('\n').trim()
+  assert(body, 'Missing release notes')
   assert.match(body, /^[-*] \S/m, 'Add at least one release note')
   assert.doesNotMatch(body, /\b(?:TBD|TODO|unreleased)\b/i, 'Resolve draft notes before shipping')
-  return body + '\n'
+  // GitHub Release descriptions have no repository-relative base. Keep the
+  // downloadable notes identical and point to this exact version of the docs.
+  return body.replaceAll('](docs/', `](${repository}/blob/v${version}/docs/`) + '\n'
 }
 
 export function pinCompose(compose: string, digest: string) {
@@ -88,6 +98,24 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const aliases = promotion(manifest.version, GITHUB_SHA, tags)
     appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nALIASES=${aliases.join(' ')}\n`)
     writeFileSync('release-notes.md', notes)
+  } else if (mode === '--baseline') {
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+    assert.equal(
+      git('rev-parse', '--is-shallow-repository'),
+      'false',
+      'Fetch full history before choosing an upgrade baseline',
+    )
+    const stable = git('tag', '-l', 'v*', '--sort=-version:refname', '--merged', 'HEAD')
+      .split('\n')
+      .find((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+    // The private development root predates the runnable image. A clean
+    // distribution starts at its own reviewed root, without that history.
+    const initial = '98624b1ab0717b8f97220754c17bea6d695f53e3'
+    const root = git('rev-list', '--first-parent', '--max-parents=0', 'HEAD')
+    const baseline =
+      stable ??
+      (spawnSync('git', ['merge-base', '--is-ancestor', initial, 'HEAD']).status === 0 ? initial : root)
+    console.log(git('rev-parse', '--verify', `${baseline}^{commit}`))
   } else if (mode === '--pin') {
     const digest = process.env['RELEASE_DIGEST'] ?? ''
     for (const [file, pin] of [

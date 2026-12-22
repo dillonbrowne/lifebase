@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { isolated } from './isolated.mjs'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { child, field, node as n, tag as t, encode, decode } from '../packages/core/exchange/wbxml.ts'
 import { exchangeAddress } from '../packages/contracts/sync.ts'
 
@@ -22,8 +22,7 @@ await isolated(async ({ origin, sql }) => {
     return result
   }
   for (const kit of library.filter((x) => ['calendar', 'contacts'].includes(x.id))) {
-    const bindings = suggestedBindings(kit, (await api('workspace')).objects)
-    await api('modules', { ...kit.manifest, package: { ...kit.manifest.package, bindings } })
+    await api('modules', moduleFor(kit, (await api('workspace')).objects))
   }
   const services = ['Notes', 'Tasks', 'Calendar', 'Contacts'].map((service, i) => ({
     service,

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { reverseData } from '../packages/contracts/finance.ts'
 
 const sandbox = process.env.LIFEBASE_SANDBOX
@@ -30,8 +31,7 @@ await isolated(
       return result
     }
     for (const kit of library) {
-      const bindings = suggestedBindings(kit, (await api('workspace')).objects)
-      await api('modules', { ...kit.manifest, package: { ...kit.manifest.package, bindings } })
+      await api('modules', moduleFor(kit, (await api('workspace')).objects))
     }
     const create = (kind, title, data, status = 200) => api('records', { kind, title, data }, status)
     const template = await create('checklist_templates', 'Trip', {
@@ -264,7 +264,7 @@ await isolated(
       await context.addCookies([{ url: origin, name: 'lb', value: cookie.slice(3) }])
       const page = await context.newPage()
       page.setDefaultTimeout(9000)
-      const button = (name) => page.getByRole('button', { name, exact: true })
+      const { button } = studioControls(page)
       const workspace = await api('workspace')
       const definitions = workspace.objects.filter((x) => x.enabled)
       assert.equal(definitions.length, 33)
@@ -305,9 +305,7 @@ await isolated(
       }
       await page.setViewportSize({ width: 1280, height: 720 })
       const inspect = async (name) => {
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze()
+        const { violations } = await auditPage(page)
         assert.deepEqual(
           violations.map((x) => x.id),
           [],

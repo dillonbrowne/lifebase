@@ -291,6 +291,8 @@ For a published version, [verify and install the signed Compose bundle](docs/UPG
 
 ### Build from source
 
+The guides on `main` describe the current source build. For `2026.12.0-rc.1`, use the guides in the release download. Inventory scanning, photo entry and QR labels were added after that candidate.
+
 If no signed release is listed yet or you want to build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
 
 **1. Get the source and create your settings file.**

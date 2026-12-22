@@ -14,6 +14,7 @@ import {
   type Tx,
 } from '../db'
 import {
+  administrator,
   allowed,
   personalSettings,
   present,
@@ -152,6 +153,23 @@ export async function queryRecords(q: z.infer<typeof query>) {
     : []
   const values = computeRows(await present(rows), d, refs).map((x) => project(x))
   return local ? select(values, q) : values
+}
+export function setModuleEnabled(id: string, enabled: boolean) {
+  if (!administrator() || principal().policy || principal().credential)
+    throw new Problem('Workspace administrator required', 403)
+  // Change all bound collections together without replacing customized definitions.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(27414811)`)
+    await tx.select({ id: config.id }).from(config).for('update')
+    const bound = await tx
+      .update(types)
+      .set({ value: sql`jsonb_set(${types.value}, '{enabled}', to_jsonb(${enabled}::boolean))` })
+      .where(sql`${types.value}->'module'->>'id' = ${id}`)
+      .returning({ slug: types.slug })
+    if (!bound.length) throw new Problem('Module not installed', 404)
+    await tx.update(config).set({ generation: crypto.randomUUID() })
+    return { ok: true as const }
+  })
 }
 export function installModule(input: z.input<typeof moduleSchema>) {
   const m = moduleSchema.parse(input)

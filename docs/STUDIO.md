@@ -46,11 +46,11 @@ In **Settings → Appearance**, choose Color (Forest green by default) or Monoch
 
 ## Modules
 
-Settings → Modules installs built-ins and JSON manifests such as [the reading club example](../examples/reading-club.json). Change sidebar visibility and order there. TypeScript modules use `defineModule`, `object` and `property` from `@lifebase/module-sdk`. Installation validates the complete manifest in one transaction. Modules are declarative data, not downloaded code.
+New workspaces on `main` start with all [built-in modules](modules.md) enabled. **Settings → Modules** lets administrators disable or re-enable a whole module, change sidebar visibility and order, and install JSON manifests such as [the reading club example](../examples/reading-club.json). TypeScript modules use `defineModule`, `object` and `property` from `@lifebase/module-sdk`. Installation validates the complete manifest in one transaction. Modules are declarative data, not downloaded code.
 
 ### Install and update
 
-Install modules under **Settings → Modules**. Administrators can attach Contacts to People, Calendar to Meetings and Trips to an existing travel collection. Map compatible properties in the preview. Updates are additive and version checked. **Customize object** controls the ordered set of enabled layouts and the default separately for each object. Hiding a layout preserves saved views for later. Definitions predating layout selection keep all eight layouts.
+Existing workspaces keep their selections. When installing a missing module, administrators can attach Contacts to People, Calendar to Meetings and Trips to an existing travel collection. Map compatible properties in the preview. Updates are additive and version checked. **Customize object** controls the ordered set of enabled layouts and the default separately for each object. Hiding a layout preserves saved views for later. Definitions predating layout selection keep all eight layouts.
 
 ### Checklists, trips, recipes and habits
 

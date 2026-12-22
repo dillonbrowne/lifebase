@@ -91,7 +91,15 @@ try {
         form.set('file', new File([bytes], 'box.jpg', { type: 'image/jpeg' }))
         return api('inventory/photo?mode=' + mode, form, status, extra)
       }
-      // Nothing works, or reaches a provider, before the module is installed.
+      // Turning off the default module also disables its tools before any provider call.
+      const enabled = (await api('workspace')).objects.filter((d) => d.module?.id === 'inventory')
+      assert.equal(enabled.length, 2)
+      assert(enabled.every((d) => d.enabled))
+      await api('modules/inventory', { enabled: false }, 200, {}, 'PATCH')
+      await api('inventory/items', { items: [{ title: 'Disabled' }] }, 409)
+      await upload(photo, 'contents', 409)
+      // Recreate an older workspace in this disposable database to cover installation and upgrade.
+      await sql`delete from object_types where value->'module'->>'id'='inventory'`
       await api('inventory/items', { items: [{ title: 'Early' }] }, 409)
       await upload(photo, 'contents', 409)
       const kit = library.find((x) => x.id === 'inventory')

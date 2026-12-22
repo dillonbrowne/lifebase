@@ -48,6 +48,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'testAIProvider',
     'resetAIProvider',
     'replaceSettings',
+    'setModuleEnabled',
     'importArchive',
     'importWorkspace',
     'previewImport',

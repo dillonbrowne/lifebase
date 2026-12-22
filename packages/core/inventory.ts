@@ -15,7 +15,7 @@ import { createBatch, get, Problem } from './service'
 /** Every inventory tool needs the installed module and permission to create in it. */
 export async function requireInventory() {
   const d = inventoryObject(await definitions())
-  if (!d) throw new Problem('Install or update Home inventory in Settings → Modules first.', 409)
+  if (!d) throw new Problem('Enable or update Home inventory in Settings → Modules first.', 409)
   if (!canReadAllFields(d.slug)) throw new Problem('Inventory unavailable', 403)
   requireAction('schema.read', d.slug)
   requireAction('records.read', d.slug)

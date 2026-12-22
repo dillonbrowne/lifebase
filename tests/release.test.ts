@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,9 +12,63 @@ import { Lifebase } from '../packages/sdk'
 import { checkChart, pinChart, pinCompose, promotion, releaseNotes } from '../tools/release'
 import { draftEntry, nextVersion } from '../tools/next-version'
 import { includeClient } from '../tools/runtime-sbom'
+import { tagChart } from '../tools/tag-chart'
 import manifest from '../package.json'
 
 describe('registry promotion', () => {
+  it('recovers only the exact staged Helm manifest and never moves an existing tag', async () => {
+    const version = '2026.12.0-rc.1'
+    const archive = Buffer.from('attested chart')
+    const hash = (bytes: Uint8Array) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+    const raw = Buffer.from(
+      JSON.stringify(
+        {
+          schemaVersion: 2,
+          config: { mediaType: 'application/vnd.cncf.helm.config.v1+json' },
+          annotations: {
+            'org.opencontainers.image.title': 'lifebase',
+            'org.opencontainers.image.version': version,
+          },
+          layers: [
+            {
+              mediaType: 'application/vnd.cncf.helm.chart.content.v1.tar+gzip',
+              size: archive.length,
+              digest: hash(archive),
+            },
+          ],
+        },
+        null,
+        2,
+      ),
+    )
+    const digest = hash(raw)
+    const put = vi.fn()
+    let tag: () => Response = () =>
+      Response.json({ errors: [{ code: 'MANIFEST_UNKNOWN' }] }, { status: 404 })
+    const request = async (ref: string, body?: Buffer) => {
+      if (ref === digest && !body) return new Response(raw)
+      expect(ref).toBe(version)
+      if (!body) return tag()
+      put(body)
+      tag = () => new Response(raw)
+      return new Response(null, { status: 201 })
+    }
+    await expect(tagChart('latest', digest, archive, request)).rejects.toThrow()
+    await expect(tagChart('2026.12.0', digest, archive, request)).rejects.toThrow()
+    await expect(tagChart(version, digest, Buffer.from('modified chart'), request)).rejects.toThrow()
+    await expect(
+      tagChart(version, digest, archive, async () => new Response('changed')),
+    ).rejects.toThrow()
+    expect(put).not.toHaveBeenCalled()
+    await tagChart(version, digest, archive, request)
+    expect(put).toHaveBeenCalledWith(raw)
+    await tagChart(version, digest, archive, request)
+    for (const status of [200, 401, 403, 404, 503]) {
+      tag = () => Response.json({ errors: [{ code: 'DENIED' }] }, { status })
+      await expect(tagChart(version, digest, archive, request)).rejects.toThrow()
+    }
+    expect(put).toHaveBeenCalledTimes(1)
+  })
   it('attributes compiled clients to the pinned source and rejects mixed binaries or missing inventories', async () => {
     const file = await readFile('Dockerfile', 'utf8')
     const input = {

@@ -45,7 +45,7 @@ const product: Page[] = [
       summary,
       `- Source code: ${repo}`,
       `- ${link('Install with Docker', doc('install'))}`,
-      `- ${link('Kubernetes with Helm', doc('helm'))}`,
+      `- ${link('Install on Kubernetes', doc('helm'))}`,
       '## What it includes',
       features.map(({ name, summary }) => `- **${name}:** ${summary}`).join('\n'),
       '## Questions',

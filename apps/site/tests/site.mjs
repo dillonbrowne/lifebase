@@ -55,6 +55,12 @@ for (const { route, url } of links) {
     )
 }
 const sitemap = readFileSync('dist/sitemap.xml', 'utf8')
+const notices = readFileSync('dist/third-party.txt', 'utf8')
+for (const path of ['LICENSE-taste.txt', 'node_modules/lucide-react/LICENSE'])
+  assert(notices.includes(readFileSync(path, 'utf8')), `Missing license: ${path}`)
+const fonts = readFileSync('dist/fonts.txt', 'utf8')
+for (const font of ['funnel-sans', 'funnel-display'])
+  assert(fonts.includes(readFileSync(`node_modules/@fontsource-variable/${font}/LICENSE`, 'utf8')))
 const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
 assert.deepEqual(locations.sort(), [...routes.keys()].map((path) => new URL(path, target).href).sort())
 const search = JSON.parse(readFileSync('dist/search.json', 'utf8'))

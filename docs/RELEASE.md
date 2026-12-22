@@ -44,6 +44,8 @@ The cache suite starts a disposable Valkey instance from the optional overlay. C
 
 Run **Lifebase → Run workflow** on `main` with **publish unchecked** for the hosted rehearsal. Nightly and manual jobs include backups, three browser engines, scale, performance and previous-version upgrade tests; push and manual runs test both native Linux architectures. Review Trivy output, SPDX inventories, test evidence, quality/coverage and OpenAPI assets. If a required job fails, fix and restart from the reviewed commit.
 
+Leave **publish_image** and **deploy_site** unchecked too. Record the full SHA and run ID. Manual runs also upgrade from the signed pre-RC image, exercise five APIs and two workers through rolling replacements and save `vulnerabilities-ARCH.json` in each image artifact. Review every severity and unfixed advisory before approving a release. The non-publishing gate exercises final packaging with both SPDX inventories and a synthetic index digest. It checks rendered Helm and Compose images and verifies every checksum. This digest is only a test fixture. Only promotion uses the signed index.
+
 To test the Helm chart, import a local image into a disposable cluster. The check creates and deletes its own namespace in the context you name:
 
 ```sh
@@ -83,3 +85,11 @@ The promotion job checks both tested archives, SPDX inventories, version, revisi
 Verify the downloaded files, image, signatures and readiness on a clean host using [UPGRADES.md](UPGRADES.md). Confirm the release tag points to the checked SHA and inspect both platforms with `docker buildx imagetools inspect`. Test a backup, restore drill and collector delivery before announcing.
 
 If promotion fails after a registry write, inspect the staged index and existing tags before retrying. Do not overwrite a version or reuse a tag with different bytes. Repair missing assets from the original attested build or issue a newer release. For a bad release, mark the affected version in release notes, direct operators to the previous verified digest and pre-upgrade recovery point, and publish a fix.
+
+## Qualify a candidate for stable
+
+Before announcing, make the Helm package public and pull the exact version with an empty Helm registry configuration. Compare the chart archive to the attested download. Verify the chart by digest with the same cosign identity and issuer as the image. Install Compose and Helm from public downloads on clean hosts and exercise the extracted client against the API. Record the release tag, commit, image and chart digests and verification results.
+
+Track at least 14 days of real operation with [local monitoring](OBSERVABILITY.md). Review restarts, latency, memory, database connections, queue and indexing delays, sign-in, sync and backup failures. Collect anonymized results from three independent installations covering both architectures, a multi-replica setup and an independent upgrade. Record client and OS versions when testing native folder creation, edits, offline changes and revocation. Keep unverified capabilities in Preview.
+
+Block stable on data loss, unauthorized access, broken authentication, failed upgrades, sync corruption or unresolved actionable security findings. Fix or document lesser compatibility issues. Publish fixes under a new exact version, test upgrading from the previous candidate and repeat the full rehearsal for the proposed stable commit.

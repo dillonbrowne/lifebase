@@ -258,6 +258,21 @@ try {
   assert.equal(await maintenance(), false, 'Maintenance ran beside live replicas')
   console.log('Changed origin and online maintenance were refused while replicas kept serving')
 
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && !previous) {
+    upgrade({ api: { replicas: 5 }, worker: { replicas: 2 } })
+    await connect()
+    await replicas({ apis: 5, workers: 2 })
+    await intact()
+    for (const name of ['deployment/lifebase-api', 'deployment/lifebase-worker']) {
+      kubectl(['rollout', 'restart', name])
+      kubectl(['rollout', 'status', name, '--timeout=180s'])
+    }
+    await connect()
+    await replicas({ apis: 5, workers: 2 })
+    await intact()
+    console.log('Five APIs, two workers and rolling replacements retained session, record and file')
+  }
+
   upgrade({ api: { replicas: 0 }, worker: { replicas: 0 } })
   kubectl([
     'wait',

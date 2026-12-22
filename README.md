@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** Install from source as shown below until a signed [release](https://github.com/dillonbrowne/lifebase/releases) is available.
+> **Release candidate:** Check [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) for signed builds. Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -285,7 +285,11 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-You need Git and a recent version of Docker with Compose and BuildKit.
+For a published version, [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). Choose one exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases), including the `-rc.N` suffix for a candidate. The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+
+### Build from source
+
+If no signed release is listed yet or you want to build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
 
 **1. Get the source and create your settings file.**
 

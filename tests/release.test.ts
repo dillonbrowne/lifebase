@@ -28,6 +28,7 @@ describe('registry promotion', () => {
     expect(parse(pinChart(values, digest))).toMatchObject({ image: { digest } })
     expect(() => pinChart(pinChart(values, digest), digest)).toThrow()
     expect(() => pinChart(values, 'latest')).toThrow()
+    expect(() => pinChart(values.replace('ghcr.io', 'mirror.example'), digest)).toThrow(/repository/)
     const chart = await readFile('deploy/helm/lifebase/Chart.yaml', 'utf8')
     expect(() => checkChart(chart, manifest.version)).not.toThrow()
     for (const key of ['version', 'appVersion'])

@@ -6,6 +6,7 @@ import { Parser } from 'htmlparser2'
 import { chromium } from 'playwright'
 import { auditPage } from '../../../tests/accessibility.ts'
 import { objects, library } from '@lifebase/core/catalog'
+import manifest from '../../../package.json' with { type: 'json' }
 
 const target = new URL(process.env.SITE_URL ?? 'http://localhost:4321/')
 const base = target.pathname
@@ -55,6 +56,9 @@ for (const { route, url } of links) {
     )
 }
 const sitemap = readFileSync('dist/sitemap.xml', 'utf8')
+const install = assets.get(base + 'docs/install/').bytes.toString()
+assert(install.includes('href="https://github.com/dillonbrowne/lifebase/releases"'))
+assert(install.includes(`href="${base}docs/upgrades/#install-a-published-release"`))
 const notices = readFileSync('dist/third-party.txt', 'utf8')
 for (const path of ['LICENSE-taste.txt', 'node_modules/lucide-react/LICENSE'])
   assert(notices.includes(readFileSync(path, 'utf8')), `Missing license: ${path}`)
@@ -72,6 +76,7 @@ assert(
 const origins = (text) => [...text.matchAll(/\]\((https?:[^)\s]+)\)/g)].map((match) => new URL(match[1]))
 for (const [route, ids] of routes) {
   const html = assets.get(route).bytes.toString()
+  assert(html.includes(`aria-label="v${manifest.version}, latest version and release notes"`), route)
   assert(html.includes(`type="text/markdown" href="${route}index.md"`), `${route} Markdown link`)
   assert(
     assets

@@ -61,6 +61,13 @@ compose() {
 }
 scan() {
   local start=$SECONDS
+  if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+    # Review all severities, including unfixed advisories. Never archive secret matches.
+    trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+      --scanners vuln --format json "$image" |
+      jq -e '[.Results[] | .Vulnerabilities[]? | {VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Status}]' > "vulnerabilities-$ARCH.json"
+    jq 'group_by(.Severity) | map({severity: .[0].Severity, count: length})' "vulnerabilities-$ARCH.json"
+  fi
   trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
     --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
   summary "Trivy vulnerabilities and secrets: $((SECONDS - start))s"
@@ -100,6 +107,12 @@ if [[ -n "$base" ]]; then
     chart_check "$base"
   fi
   wait "$upgrade"
+  if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+    # The signed pre-RC build is a second baseline, distinct from the historical one.
+    public=ghcr.io/dillonbrowne/lifebase@sha256:6a546aa3083bfd71164f7057bf1f8a8f439f95a5e6098ebc711cbec215036842
+    docker pull "$public"
+    compose "$public"
+  fi
 fi
 if (( $(available) < 8 * 1024 * 1024 )); then
   if [[ -n "$base" ]]; then docker image rm lifebase:previous; fi

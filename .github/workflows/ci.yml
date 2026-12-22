@@ -356,6 +356,7 @@ jobs:
             ${{ matrix.arch }}.tar
             ${{ matrix.arch }}.sha256
             sbom-${{ matrix.arch }}.spdx.json
+            vulnerabilities-${{ matrix.arch }}.json
           retention-days: 3
   gate:
     needs: [plan, studio, quality, security, codeql, tests, components, observability, images, site]
@@ -374,6 +375,24 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           jq -e -f tools/ci-gate.jq <<< "$CHECKS"
+      - if: github.event_name == 'workflow_dispatch' && !inputs.publish && !inputs.publish_image
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false, path: rehearsal}
+      - if: github.event_name == 'workflow_dispatch' && !inputs.publish && !inputs.publish_image
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version-file: rehearsal/.node-version, package-manager-cache: false}
+      - if: github.event_name == 'workflow_dispatch' && !inputs.publish && !inputs.publish_image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {name: quality, path: rehearsal}
+      - if: github.event_name == 'workflow_dispatch' && !inputs.publish && !inputs.publish_image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {pattern: 'image-*', merge-multiple: true, path: rehearsal/images}
+      - name: Rehearse final packaging with a synthetic index digest
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish && !inputs.publish_image
+        working-directory: rehearsal
+        run: |
+          digest=$(printf %s "$GITHUB_SHA" | sha256sum | cut -d' ' -f1)
+          RELEASE_DIGEST="sha256:$digest" bash tools/package-release.sh
       - name: Require contributor rights confirmation
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dillonbrowne' && github.event.pull_request.user.login != 'dependabot[bot]'
         env:

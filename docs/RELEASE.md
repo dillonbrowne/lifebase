@@ -57,11 +57,14 @@ From **Actions → Lifebase → Run workflow**, choose protected `main`, select 
 
 **First push:** GitHub creates new packages as private, even for public repositories. Once the image appears, open [Lifebase package settings](https://github.com/users/dillonbrowne/packages/container/lifebase/settings), check that the package belongs to this repository, then choose **Change visibility → Public** and confirm. This makes all versions of the package public. The workflow allows ten minutes for this step and checks the signed digest, both platforms and an anonymous pull. Future pushes inherit package visibility.
 
-If the access check times out after signing, change visibility and run the check below with the commit and signed digest from the workflow summary. Do not rebuild the same tag. Use the verified `ghcr.io/dillonbrowne/lifebase@sha256:…` as `LIFEBASE_IMAGE` in Compose.
+If the access check times out after signing, change visibility and run the check below with the commit and signed digest from the workflow summary. Do not rebuild the same tag. From the matching source checkout with dependencies installed, generate an image-only Compose file pinned to that digest. The root `compose.yaml` builds locally.
 
 ```sh
 bash tools/check-public-image.sh "sha-$COMMIT" "$DIGEST"
+RELEASE_DIGEST="$DIGEST" node tools/distribution.mjs
 ```
+
+Copy `dist/release/compose.yaml` and `dist/release/env.example` to a fresh directory. Configure `.env` and start the stack as described in [the installation guide](UPGRADES.md#install-a-published-release).
 
 ## Promote
 

@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** [Download Lifebase 2026.12.0-rc.1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1). Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -287,13 +287,13 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-[Download the RC1 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC2 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
-RC1 is for testing. Its image contains `domutils` 3.2.2, covered by [denial-of-service advisories](docs/RELEASE.md#rc1-verification-record). The fix is in the source build and will require a new release tag.
+Already running RC1? [Upgrade to RC2](docs/UPGRADES.md#upgrade-an-installation) for the `domutils` security fix. Keep your existing database, volumes, public URL and secrets.
 
 ### Build from source
 
-The guides on `main` describe the current source build. For `2026.12.0-rc.1`, use the guides in the release download. Inventory scanning, photo entry and QR labels were added after that candidate.
+The guides on `main` describe the current source build. For a published version, use the guides in its release download.
 
 To build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
 

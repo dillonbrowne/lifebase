@@ -78,7 +78,7 @@ Copy `dist/release/compose.yaml` and `dist/release/env.example` to a fresh direc
 
 ## Promote
 
-For the first candidate, `2026.12.0-rc.1`, review the existing changelog. For later releases, fetch tags on a clean branch from `main` and run `pnpm release:next`, or `pnpm release:next --rc` for a candidate. It sets the version in `package.json` and `deploy/helm/lifebase/Chart.yaml` and drafts a `CHANGELOG.md` entry from the commits since the last release. CI rejects the draft until you replace its TODO line. A candidate and its stable release share a number within a month; a release in a later month starts at `.0`. Include actual changes, breaking changes, migrations, recovery guidance and known limitations. Review `pnpm release:notes` and the CI summary, then open a pull request. Merge only after CI and review.
+Fetch tags on a clean branch from `main` and run `pnpm release:next`, or `pnpm release:next --rc` for a candidate. It sets the version in `package.json` and `deploy/helm/lifebase/Chart.yaml` and drafts a `CHANGELOG.md` entry from the commits since the last release. CI rejects the draft until you replace its TODO line. A candidate and its stable release share a number within a month; a release in a later month starts at `.0`. Include actual changes, breaking changes, migrations, recovery guidance and known limitations. Review `pnpm release:notes` and the CI summary, then open a pull request. Merge only after CI and review.
 
 To publish, the owner dispatches **Lifebase** on protected public `main` with **publish checked** and **version** equal to the exact package version without `v`. Review the full run, commit, version and evidence, then approve the `release` deployment. The same owner can dispatch and approve while there is a single maintainer. Admin bypass is disabled. A new attempt needs a fresh dispatch and approval.
 
@@ -90,7 +90,22 @@ If promotion fails after a registry write, inspect the staged index and existing
 
 If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
 
-**Interrupted RC1 only:** run `51130624354` signed the image and attested all 27 assets before the Helm tag failed. To complete that run, dispatch **Promote tested images** on protected `main` with `recover_rc1=2026.12.0-rc.1` and approve the new `release` deployment. This path requires the original gate, both approvals, the original artifacts and the exact attested checksum file. The prerelease targets `3ffdc7dd43a1afcee5e18076022deee85ec61c23`, not the recovery workflow commit. If the originals are unavailable or verification fails, stop and issue a new candidate.
+## RC1 verification record
+
+[v2026.12.0-rc.1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1) was published on December 22, 2026 as an immutable prerelease.
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `3ffdc7dd43a1afcee5e18076022deee85ec61c23` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/85349424) | `sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821` |
+| OCI chart manifest | `sha256:369c7f68c32d923b9916b4a3ddd6ae9dd42962da510c5faaba55fc6f448ecf02` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/85349572) | `sha256:a9ec6d7106703abe89e12e30447aa0164afa0d4c7b63a8b0643ced7d4691e386` |
+
+The [original run](https://github.com/dillonbrowne/lifebase/actions/runs/51130624354) signed the image and attested 27 files before Helm failed to tag the uploaded chart. The [approved recovery](https://github.com/dillonbrowne/lifebase/actions/runs/51145260564) signed the original chart. GitHub denied the workflow token permission to create the release, so the owner account completed the release step with the same attested files and source commit.
+
+GitHub release verification, anonymous downloads, both signatures and the chart archive comparison passed. The downloaded client type-checked and read a custom collection. A fresh Compose installation retained records, revisions, access and attachments through split Compose, Helm with one and five APIs, and a return to combined Compose. These were controlled tests on one host. Independent installations and the observation period are separate requirements.
+
+**Dependency update:** Both RC1 inventories contain `domutils` 3.2.2. Five denial-of-service advisories cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [element lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) and [node comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp). The Exchange parser uses streaming callbacks, and review of the IMAP Notes conversion path found no calls to the affected helpers. The source build pins 4.1.0. Verify both new image inventories and test upgrades from RC1 before promoting a new version.
 
 ## Qualify a candidate for stable
 

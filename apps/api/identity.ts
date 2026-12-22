@@ -329,7 +329,7 @@ export async function bindIssuer(tx: Tx, id: string, issuer: string) {
   if (!match.length)
     throw new Problem('This provider ID belongs to a different issuer. Choose another ID.', 409)
 }
-const apiKey = async () => {
+export const accountSecret = async () => {
   if (env['BETTER_AUTH_SECRET']) return z.string().min(32).parse(env['BETTER_AUTH_SECRET'])
   const dir = env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -378,7 +378,7 @@ async function selected(account: string) {
 }
 async function initialize() {
   const providers = await sources()
-  const secret = await apiKey()
+  const secret = await accountSecret()
   const options = {
     appName: 'Lifebase',
     baseURL: origin,

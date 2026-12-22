@@ -54,6 +54,19 @@ it('requires shared secrets and storage for split roles and reserves pool capaci
   expect(cacheConfig({}, 'redis://localhost').mode).toBe('valkey')
   expect(cacheConfig({ LIFEBASE_CACHE_MODE: 'off' }, 'redis://localhost').mode).toBe('off')
 })
+it('partitions provider credentials across rotations and shares only within a deployment epoch', () => {
+  const namespace = (epoch: string, token: string) => {
+    const worker = new Cache()
+    worker.start('redis://localhost', epoch, { LIFEBASE_CACHE_KEY: '2'.repeat(64) })
+    return worker.providerNamespace(token)
+  }
+  const id = namespace('initial', 'private')
+  expect(id).toMatch(/^[a-f0-9]{64}$/)
+  expect(namespace('initial', 'private')).toBe(id)
+  expect(namespace('initial', 'changed')).not.toBe(id)
+  expect(namespace('next', 'private')).not.toBe(id)
+  expect(namespace('initial', '')).toBe('')
+})
 it('bounds L1, promotes recent entries, and never returns mutable shared values', async () => {
   cache.start('', undefined, { LIFEBASE_CACHE_MODE: 'memory', LIFEBASE_CACHE_MAX_MEMORY_MB: '1' })
   let calls = 0

@@ -21,6 +21,11 @@
 - Studio uses shared record previews, responsive forms and media controls across built-in objects. Project summaries omit Markdown syntax without altering stored documents.
 - Lifebase is licensed under AGPL-3.0-only, including the SDKs, shared contracts, CLI and OpenAPI document. Network users of a modified version must be offered its source.
 
+### Security
+
+- Bound processing of malformed wiki links, slugs and empty task markers. Empty tasks no longer consume the next line.
+- Derive bootstrap session keys and new deployment bindings with PBKDF2. Existing sessions and cluster configuration remain readable. Provider cache lookups now use isolated credential namespaces.
+
 ### Upgrade notes
 
 **Operator note:** the production image no longer contains package managers. Use `node --import tsx apps/api/backup.ts` in place of `pnpm backup` inside the container. See [upgrade instructions](docs/UPGRADES.md).

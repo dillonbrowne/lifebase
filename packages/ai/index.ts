@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { cache } from '../cache'
+import { taskTitles } from './tasks'
 import { log, observe, linkWrite } from '../observability'
 import { valueText } from '../contracts/structured'
 import { createHash } from 'node:crypto'
@@ -307,15 +308,12 @@ export async function askAI(prompt: string, context?: string, modelOverride?: st
   }
   if (modelOverride && chat.provider !== 'local') chat.model = modelOverride
   if (!chat.url || !chat.model) {
-    const suggestions = Array.from(
-      (page?.body ?? prompt).matchAll(/^(?:- \[ \]|todo:|task:)\s*(.+)$/gim),
-      (m) => ({
-        title: m[1]?.slice(0, 300),
-        kind: 'tasks',
-        data: { status: 'To do' },
-        links: context ? [{ to: context, label: 'Source' }] : [],
-      }),
-    )
+    const suggestions = taskTitles(page?.body ?? prompt).map((title) => ({
+      title,
+      kind: 'tasks',
+      data: { status: 'To do' },
+      links: context ? [{ to: context, label: 'Source' }] : [],
+    }))
     const text = matches.length
       ? matches
           .map(

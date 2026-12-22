@@ -49,17 +49,7 @@ try {
   await p.goto(
     server.resolvedUrls.local[0] + 'iframe.html?id=lifebase-controls--record-form&viewMode=story',
   )
-  // The first story also loads Storybook itself, which can exceed the default limit on a busy runner.
-  await p
-    .locator('[data-checked=true]')
-    .getByRole('combobox')
-    .filter({ hasText: 'Done' })
-    .waitFor({ timeout: 45000 })
-    .catch(async (error) => {
-      await p.screenshot({ path: 'test-results/first-story.png' })
-      console.error('Page errors:', errors)
-      throw error
-    })
+  await p.locator('[data-checked=true]').getByRole('combobox').filter({ hasText: 'Done' }).waitFor()
   await p.evaluate(() => document.fonts.ready)
   await p.mouse.move(650, 480)
   await p.evaluate(() => document.activeElement?.blur())

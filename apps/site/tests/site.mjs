@@ -151,6 +151,18 @@ try {
     for (const v of result.violations)
       errors.add(`${label} ${v.id}: ${String(v.nodes[0].target)} ${v.nodes[0].failureSummary}`)
   }
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(host + base)
+    await page.evaluate(() => document.fonts.ready)
+    const overlap = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('header .nav__logo, header .nav__link, header .btn')]
+        .map((el) => el.getBoundingClientRect())
+        .sort((a, b) => a.left - b.left)
+      return items.some((box, i) => i && box.left < items[i - 1].right - 1)
+    })
+    if (overlap) errors.add(`${width}px header links overlap`)
+  }
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
     for (const route of routes.keys()) {
@@ -174,6 +186,16 @@ try {
       await page.evaluate(() => document.fonts.ready)
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.add(`${width}px overflow: ${route}`)
+      for (const id of await page.evaluate(() =>
+        [...document.querySelectorAll('main > .section:not(.hero), footer')]
+          .filter(
+            (el) =>
+              el.firstElementChild.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom ||
+              el.scrollHeight > el.clientHeight + 1,
+          )
+          .map((el) => el.id || el.className),
+      ))
+        errors.add(`${width}px content runs out of ${id}: ${route}`)
       if (width === 1440 || width === 390) await audit(`${width} ${route}`)
       if (
         [

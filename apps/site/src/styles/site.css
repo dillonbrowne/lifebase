@@ -35,6 +35,7 @@ html:root {
   --display-tracking: -0.03em;
   --display-tracking-xl: -0.04em;
   --ly-scale: 0.98;
+  --space-section: 104px;
   --rule: color-mix(in srgb, var(--ink) 16%, transparent);
   scrollbar-color: #849b91 var(--p-surface);
   caret-color: var(--p-accent);
@@ -198,9 +199,6 @@ body .nav__actions .nav__link,
   color: var(--muted);
   letter-spacing: -0.035em;
 }
-.home .ownership-grid {
-  margin-top: 50px;
-}
 .ownership-link {
   display: block;
   border-top: 1px solid #ffffff47;
@@ -212,8 +210,11 @@ body .nav__actions .nav__link,
 .ownership-link h3 {
   margin: 20px 0 12px;
   justify-content: space-between;
+  align-items: flex-start;
 }
 .ownership-link h3 svg {
+  flex: none;
+  margin-top: 0.2em;
   transition: translate 0.2s;
 }
 .ownership-link:hover h3 svg {
@@ -249,6 +250,34 @@ body .nav__actions .nav__link,
 }
 .home .questions {
   align-items: start;
+}
+.nav__version {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The header shows the version from 1024px, so the hero only needs it below that. */
+@media (min-width: 1024px) {
+  .home .hero__c .pill {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body .nav--centre .nav__bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+.home footer.closing > .wrap {
+  row-gap: 96px;
+}
+.closing__links .footer__legal {
+  align-items: center;
+}
+.home .questions .link {
+  width: fit-content;
+}
+.closing__links .footer__col h3 {
+  margin-bottom: 12px;
+  font-size: 18px;
 }
 .subfooter {
   padding-block: 64px 36px;
@@ -341,19 +370,13 @@ body .nav__actions .nav__link,
     display: grid;
     grid-template-columns: 1fr;
     gap: 0;
-    margin-top: 24px;
   }
   .home .ownership-grid .ownership-link {
     grid-column: 1;
     padding: 21px 0;
   }
-  .ownership-link > svg {
-    float: right;
-    width: 24px;
-    height: 24px;
-  }
   .ownership-link h3 {
-    margin: 0 0 8px;
+    margin: 14px 0 8px;
     justify-content: flex-start;
   }
   .ownership-link p {
@@ -370,6 +393,9 @@ body .nav__actions .nav__link,
   }
 }
 @media (max-width: 639px) {
+  html:root {
+    --space-section: 64px;
+  }
   .inventory.grid > * {
     grid-column: 1/-1;
   }
@@ -380,7 +406,13 @@ body .nav__actions .nav__link,
     height: 44px;
   }
   .home .hero__c .btn-row {
-    margin-top: 0;
+    margin-top: 8px;
+  }
+  .home .hero__c .btn--secondary {
+    text-decoration: none;
+  }
+  .home footer.closing > .wrap {
+    row-gap: 56px;
   }
   .home .hero--centred .studio {
     width: calc(100% - 32px);
@@ -425,8 +457,8 @@ body .nav__actions .nav__link,
     font-size: 13px;
   }
   .home .tabs {
-    gap: 0;
-    margin-top: 14px;
+    gap: 6px;
+    margin-top: 20px;
   }
   .home .tab {
     font-size: 14px;
@@ -450,7 +482,7 @@ body .nav__actions .nav__link,
 .highlights {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  column-gap: 40px;
+  column-gap: var(--gutter);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -482,7 +514,7 @@ body .nav__actions .nav__link,
   }
 }
 .phone-sync {
-  align-items: center;
+  align-items: start;
 }
 .phone-sync .section-head p + p {
   margin-top: 14px;
@@ -522,13 +554,12 @@ body .nav__actions .nav__link,
     padding-inline: 20px;
   }
 }
-/* These sections fit their content instead of filling the screen. */
-main > :is(#who, #search, #agents) {
+/* Sections fit their content, so added text can never run into the next one. */
+.home main > .section:not(.hero),
+.home footer.closing {
   height: auto;
-  padding-block: 104px;
-}
-.who {
-  margin-top: 40px;
+  min-height: 0;
+  padding-block: var(--space-section);
 }
 .who > div {
   border-top: 1px solid var(--rule);
@@ -626,9 +657,6 @@ main > :is(#who, #search, #agents) {
   color: #d2ded7;
 }
 @media (max-width: 639px) {
-  main > :is(#who, #search, #agents) {
-    padding-block: 64px;
-  }
   .who > div + div {
     margin-top: 12px;
   }

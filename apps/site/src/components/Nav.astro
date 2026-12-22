@@ -2,13 +2,12 @@
 import Brand from './Brand.astro'
 import Action from './Action.astro'
 import { ArrowUpRight, Menu } from 'lucide-react'
-import { url, doc, repo } from '../lib/product'
+import { url, doc, repo, version } from '../lib/product'
 const links = [
   ['AI', url('ai/')],
   ['Features', url('features/')],
   ['Compare', url('compare/')],
   ['Docs', doc()],
-  ['Changelog', doc('changelog')],
 ] as const
 ---
 
@@ -32,6 +31,14 @@ const links = [
       ))}
     </nav>
     <div class="nav__actions">
+      <a
+        class="nav__link nav__version"
+        href={doc('changelog')}
+        aria-label={`v${version}, latest version and release notes`}
+        aria-current={Astro.url.pathname === doc('changelog') ? 'page' : undefined}
+      >
+        v{version}
+      </a>
       <a class="nav__link" href={repo}>
         GitHub <ArrowUpRight size={15} />
       </a>

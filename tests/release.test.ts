@@ -8,6 +8,7 @@ import { batch } from '../packages/contracts/health'
 import { diagnostics, issue } from '../apps/studio/issues'
 import { Lifebase } from '../packages/sdk'
 import { checkChart, pinChart, pinCompose, promotion, releaseNotes } from '../tools/release'
+import { draftEntry, nextVersion } from '../tools/next-version'
 import manifest from '../package.json'
 
 describe('registry promotion', () => {
@@ -35,34 +36,95 @@ describe('registry promotion', () => {
   })
   const sha = 'f'.repeat(40)
   it('isolates image-only builds from version aliases even after a release', () => {
-    expect(promotion('0.1.0', sha, ['v0.1.0'], true)).toEqual([`sha-${sha}`])
-    expect(() => promotion('0.1.0', 'main', [], true)).toThrow()
+    expect(promotion('2026.12.0', sha, ['v2026.12.0'], true)).toEqual([`sha-${sha}`])
+    expect(() => promotion('2026.12.0', 'main', [], true)).toThrow()
   })
   it('keeps experimental and release candidates out of stable channels', () => {
-    expect(promotion('0.1.0-alpha.1', sha, [])).toEqual(['0.1.0-alpha.1', 'alpha'])
-    expect(promotion('0.1.0-rc.10', sha, ['v0.1.0-rc.9'])).toEqual(['0.1.0-rc.10', 'beta'])
-    expect(promotion('0.1.0', sha, ['v0.1.0-rc.10'])).toEqual(['0.1.0', '0.1', '0', 'latest'])
+    expect(promotion('2026.12.0-alpha.1', sha, [])).toEqual(['2026.12.0-alpha.1', 'alpha'])
+    expect(promotion('2026.12.0-rc.10', sha, ['v2026.12.0-rc.9'])).toEqual(['2026.12.0-rc.10', 'beta'])
+    expect(promotion('2026.12.0', sha, ['v2026.12.0-rc.10'])).toEqual([
+      '2026.12.0',
+      '2026.12',
+      '2026',
+      'latest',
+    ])
   })
   it('rejects duplicates, regressions and invalid tag inputs before pushing', () => {
-    for (const version of ['0.1.0', '0.0.9', '0.1.0-beta.1', '1.0.0-rc.01', '01.0.0', '1.0.0\nlatest']) {
-      expect(() => promotion(version, sha, ['v0.1.0'])).toThrow()
+    for (const version of [
+      '2026.12.0',
+      '2026.11.9',
+      '2026.12.0-beta.1',
+      '2027.1.0-rc.01',
+      '2027.01.0',
+      '2027.1.0\nlatest',
+      '2027.13.0',
+      '2027.0.1',
+      '2027.1.5.1',
+      '1.0.0',
+    ]) {
+      expect(() => promotion(version, sha, ['v2026.12.0'])).toThrow()
     }
   })
   it('publishes only the reviewed entry and rejects mismatches, drafts and duplicates', () => {
     const log =
-      '# Changelog\n\n## [1.0.0](https://example.org/diff) (2026-12-21)\n\n### Changes\n\n* New feature\n\n## 0.9.0\n\n- Older\n'
-    expect(releaseNotes('1.0.0', log)).toBe('### Changes\n\n* New feature\n')
-    expect(releaseNotes('0.9.0', '## 0.9.0\r\n- Older\r\n')).toBe('- Older\n')
-    expect(releaseNotes('1.0.0', '## 1.0.0\n- [Upgrade](docs/UPGRADES.md#install)')).toBe(
-      '- [Upgrade](https://github.com/dillonbrowne/lifebase/blob/v1.0.0/docs/UPGRADES.md#install)\n',
+      '# Changelog\n\n## [2027.1.0](https://example.org/diff) (2026-12-21)\n\n### Changes\n\n* New feature\n\n## 2026.12.0\n\n- Older\n'
+    expect(releaseNotes('2027.1.0', log)).toBe('### Changes\n\n* New feature\n')
+    expect(releaseNotes('2026.12.0', '## 2026.12.0\r\n- Older\r\n')).toBe('- Older\n')
+    expect(releaseNotes('2027.1.0', '## 2027.1.0\n- [Upgrade](docs/UPGRADES.md#install)')).toBe(
+      '- [Upgrade](https://github.com/dillonbrowne/lifebase/blob/v2027.1.0/docs/UPGRADES.md#install)\n',
     )
     for (const invalid of [
       log + log,
       log.replace('New feature', 'TBD'),
       log.replace('* New feature', ''),
-      log.replace('1.0.0', '1.0.1'),
+      log.replace('2027.1.0', '2027.1.1'),
     ])
-      expect(() => releaseNotes('1.0.0', invalid)).toThrow()
+      expect(() => releaseNotes('2027.1.0', invalid)).toThrow()
+  })
+})
+
+describe('calendar versions', () => {
+  const december = new Date('2026-12-31T23:59:59Z')
+  const january = new Date('2027-01-01T00:00:00Z')
+  it('counts within a month and restarts in the next one', () => {
+    expect(nextVersion('2026.12.0', december)).toBe('2026.12.1')
+    expect(nextVersion('2026.12.9', december)).toBe('2026.12.10')
+    expect(nextVersion('2026.12.9', january)).toBe('2027.1.0')
+  })
+  it('keeps the number from candidate to stable within a month', () => {
+    expect(nextVersion('2026.12.0', december, true)).toBe('2026.12.1-rc.1')
+    expect(nextVersion('2026.12.1-rc.1', december, true)).toBe('2026.12.1-rc.2')
+    expect(nextVersion('2026.12.1-beta.4', december, true)).toBe('2026.12.1-rc.1')
+    expect(nextVersion('2026.12.1-rc.2', december)).toBe('2026.12.1')
+    expect(nextVersion('2026.12.1-rc.2', january, true)).toBe('2027.1.0-rc.1')
+  })
+  it('always moves to a version that promotion accepts', () => {
+    let version = '2026.12.0-rc.1'
+    for (const [date, candidate] of [
+      [december, true],
+      [december, false],
+      [december, false],
+      [january, true],
+      [january, false],
+      [new Date('2027-10-05Z'), false],
+      [new Date('2027-11-05Z'), false],
+    ] as const) {
+      const next = nextVersion(version, date, candidate)
+      expect(() => promotion(next, 'f'.repeat(40), ['v' + version])).not.toThrow()
+      version = next
+    }
+    expect(version).toBe('2027.11.0')
+  })
+  it('refuses a clock behind the current version and other version schemes', () => {
+    expect(() => nextVersion('2027.1.0', december)).toThrow(/clock/)
+    expect(() => nextVersion('0.1.0', december)).toThrow()
+  })
+  it('drafts an entry that cannot be published until it is edited', () => {
+    const log = '# Changelog\n\nIntro.\n\n## 2026.12.0\n\n- First\n'
+    const draft = draftEntry(log, '2026.12.1', ['fix: Repair sync'])
+    expect(() => releaseNotes('2026.12.1', draft)).toThrow(/draft notes/)
+    expect(releaseNotes('2026.12.1', draft.replace(/- TODO.*\n/, ''))).toBe('- fix: Repair sync\n')
+    expect(() => draftEntry(draft, '2026.12.1', ['again'])).toThrow()
   })
 })
 

@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0-rc.1
+Versions are `YYYY.M.N`: the year, the month and a count of releases that month. A new number does not say whether an upgrade is breaking, so read the upgrade notes.
+
+## 2026.12.0-rc.1
 
 ### Added
 

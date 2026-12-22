@@ -201,7 +201,7 @@ Bring your data in and take it with you.
 | --- | --- |
 | **Import** | Notion exports, Obsidian vaults, Markdown, CSV, vCard, iCalendar and single pages from the Notion API. |
 | **Export** | One ZIP with Markdown, CSV, JSON, attachments and a readable HTML copy. |
-| **Attachment storage** | Keep files on disk, in PostgreSQL or in S3-compatible storage. Identical files are stored once. |
+| **Attachment storage** | Keep files in PostgreSQL or S3-compatible storage. Identical files are stored once. |
 | **Scheduled backups** | Automatic snapshots with daily, weekly and monthly retention. |
 | **Encrypted S3 copies** | Off-site backups encrypted with your own recovery key. |
 | **Restore drills** | Prove a backup works by restoring it to a temporary database. |
@@ -329,7 +329,7 @@ docker compose up -d --build --wait
 
 ## How it works
 
-Studio is a React app. By default, the Hono API, MCP tools, scheduled work and local embedding model run in one Node process. PostgreSQL with pgvector stores accounts, documents, revisions, search vectors and the job queue. Attachments can live on disk, in PostgreSQL or in S3-compatible storage.
+Studio is a React app. Lifebase runs the same image and PostgreSQL-backed runtime at every size. The default `all` role runs migrations, the Hono API, MCP tools and background jobs in one process. You can split API and worker roles without moving data. PostgreSQL with pgvector stores accounts, documents, revisions, attachments, search vectors and the job queue. S3-compatible attachment storage and Valkey caching are optional.
 
 ## Development
 

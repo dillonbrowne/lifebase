@@ -1,23 +1,29 @@
+import '../../packages/observability/bootstrap'
 import { z } from 'zod'
 import postgres from 'postgres'
-import { db, migrate, connection } from '../../packages/db'
+import { db, migrate, connection, checkCompatibleSchema } from '../../packages/db'
 import { closeControl, current } from '../../packages/db/cluster'
-import { runtime } from '../../packages/db/runtime'
 import { commitDatabase } from '../../packages/db/selection'
 import { migrateAttachments } from '../../packages/storage'
 import { recordSwitch } from '../../packages/jobs/backup-health'
 import { shutdownTelemetry } from '../../packages/observability/bootstrap'
 import { closeIdentity, identity } from './identity'
 import { verifyCredentials } from '../../packages/ai/providers'
-import { importBackupSettings } from '../../packages/jobs/backup-settings'
+import { configuration, importBackupSettings } from '../../packages/jobs/backup-settings'
+
+export async function initialize(bind: () => Promise<void>) {
+  await migrate()
+  await verifyCredentials()
+  await configuration()
+  await identity()
+  await migrateAttachments()
+  await bind()
+}
 
 export async function run(bind?: () => Promise<void>) {
   try {
-    if (runtime.role === 'migrate') {
-      await migrate()
-      await verifyCredentials()
-      await identity()
-      await bind?.()
+    if (bind) {
+      await initialize(bind)
       console.log('Database and identity migrations complete')
     } else {
       const action = z
@@ -42,6 +48,7 @@ export async function run(bind?: () => Promise<void>) {
           const [row] =
             await check`select current_database() as name,vector_dims('[1]'::vector),generation from workspace where id=1`
           if (row?.['name'] !== target) throw Error('Invalid recovery target')
+          await checkCompatibleSchema(check)
           await check.begin(async (tx) => {
             await tx`delete from sessions`
             if ((await tx`select to_regclass('session') as account`)[0]?.['account']) {

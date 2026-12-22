@@ -31,12 +31,15 @@ export async function isolated(run, options = {}) {
     LIFEBASE_SMTP_URL: mail.url,
     ...options,
   })
+  const { openControl, closeControl } = await import('../packages/db/cluster.ts')
   try {
+    const bind = await openControl()
     const { migrate, rootDB } = await import('../packages/db/index.ts')
     const { default: app } = await import('../apps/api/app.ts')
     const { closeIdentity } = await import('../apps/api/identity.ts')
     try {
       await migrate()
+      await bind()
       server.on('request', getRequestListener(app.fetch))
       await run({ origin, mail, sql: rootDB.$client })
     } finally {
@@ -45,6 +48,7 @@ export async function isolated(run, options = {}) {
       await rootDB.$client.end()
     }
   } finally {
+    await closeControl()
     mail.close()
     server.close()
     await admin`drop database ${admin(database)}`

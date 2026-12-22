@@ -1,14 +1,14 @@
 # Lifebase replicas
 
-Use the standard Compose setup for a single server. Use this deployment for replaceable API containers, independent background work and no persistent application volumes. Start with one API and one worker. Scale APIs to five and workers to three based on measured demand. More replicas do not increase PostgreSQL capacity.
+One image and one PostgreSQL-backed runtime serve every installation. Standard Compose runs `all`. Set `LIFEBASE_ROLE` to distribute the same work across processes. Start with one API and one worker if you need independent scaling. Scale APIs to five and workers to three based on measured demand. More replicas do not increase PostgreSQL capacity.
 
 | Role | Responsibility |
 | --- | --- |
-| `all` (default) | Existing single-server migration, HTTP, jobs and local recovery. `LIFEBASE_CLUSTER=true` selects shared state and requires the migration job first. |
+| `all` (default) | Run migrations, then serve HTTP and process jobs together. |
 | `migrate` | Initialize the shared control schema, migrate the selected database and Better Auth, then exit. |
 | `api` | Studio, REST, SDK, MCP, DAV and optional direct IMAP. No scheduler. |
 | `worker` | pg-boss schedules, retries, indexing, backups and maintenance jobs. Only `/ready` and `/health` listen for HTTP. |
-| `maintenance` | Exclusive offline operation. Fails if any clustered API, worker or migration session holds the deployment lock. |
+| `maintenance` | Exclusive offline operation. Requires all serving, migration and backup processes to stop first. |
 
 ## Shared configuration
 
@@ -55,33 +55,24 @@ Use the [Helm chart](../deploy/helm/lifebase/README.md). It runs the migration a
 
 ## Capacity and work ownership
 
-Default cluster pool ceilings: `LIFEBASE_DB_POOL=6`, `LIFEBASE_AUTH_POOL=2`, `LIFEBASE_JOB_POOL=3`. Each process holds one additional control connection. Five APIs need at most 45 connections and three workers up to 30 (identity pool unused on workers). Include surge pods, migrations, backup subprocesses, restore targets, operators and other clients in the PostgreSQL budget. Single-server defaults are 16/6/3. Cluster HTTP admission reserves three application connections for nested work, queues up to four requests per remaining slot for one second, then returns 503 with `Retry-After: 1`. Retry safe reads; use idempotency keys or check write results before replaying.
+Default pool ceilings: `LIFEBASE_DB_POOL=6`, `LIFEBASE_AUTH_POOL=2`, `LIFEBASE_JOB_POOL=3`. Each process holds one additional control connection. Allow 12 connections for `all`, 45 for five APIs and 30 for three workers (identity pool unused on workers). Include surge pods, migrations, backup subprocesses, restore targets, operators and other clients in the PostgreSQL budget. HTTP admission reserves three application connections for nested work, queues up to four requests per remaining slot for one second, then returns 503 with `Retry-After: 1`. Retry safe reads; use idempotency keys or check write results before replaying.
 
 pg-boss coordinates recurring singleton jobs and retries. Workers claim stale indexing rows with transaction-scoped advisory locks. A dead worker releases claims on disconnect; writes check record versions and model generation. External calls may repeat after a crash. Deduplicate webhook deliveries by `Idempotency-Key`. Owner health shows recent worker heartbeats; allow up to 45 seconds for an abruptly killed pod to disappear.
 
 When PostgreSQL restarts or fails over, every replica exits, so that none keeps working against the old server. The orchestrator restarts them, and each waits up to 35 seconds for a writable server before it exits again. Requests fail until the new primary accepts connections and the replicas are ready.
 
-## Convert an installation
+## Scale an installation
 
-1. Verify a backup and record the **active** database name in Settings → Backups. Stop the old application and sandbox. Never run a legacy server concurrently with a cluster. Keep the old volumes, image and environment for rollback.
-2. Point `DATABASE_URL` at that active database, even if a single-server restore previously changed it. Keep `LIFEBASE_PASSWORD`, origin and `BETTER_AUTH_SECRET` unchanged. If identity used `accounts.key`, supply its exact text. Convert the existing binary `ai.key` to 64 hex characters for `LIFEBASE_WRAPPING_KEY` (e.g. `xxd -p -c 32 ai.key` in a private shell). Generate new keys only when the installation has no corresponding key or encrypted data.
-3. Run `docker compose -f deploy/cluster.compose.yaml run --rm migrate`. For local attachments, mount the old files directory read-only and run:
-
-   ```sh
-   docker compose -f deploy/cluster.compose.yaml run --rm --no-deps \
-     -v "$OLD_FILES:/app/.lifebase/files:ro" \
-     -e LIFEBASE_ROLE=maintenance -e LIFEBASE_MAINTENANCE=attachments migrate
-   ```
-
-   Use the existing volume name or absolute directory for `OLD_FILES`. Each checksum is verified before and after insertion. References switch per checksum in one transaction; repeat after fixing any damaged source. Source files are retained. Pods refuse to start with local references. For existing S3 references keep the bucket accessible even if new uploads use PostgreSQL.
-4. For previously saved encrypted S3 settings use the same command with `-v "$OLD_CONFIG:/app/.lifebase/secrets:ro"` and `LIFEBASE_MAINTENANCE=import-settings` instead. Environment-managed settings go in the shared environment. Local-only archives and previous recovery pointers remain with the old installation; retain them separately. Set up an independent encrypted destination for new cluster snapshots.
-5. Start replicas, verify counts, sign-in, a file download and device sync, then test an encrypted restore. Conversion retains sessions and device credentials. Restoring from a snapshot intentionally invalidates them.
+1. If upgrading an older installation, [upgrade in place first](UPGRADES.md#upgrade-an-installation). Verify a backup and record the active database name in Settings → Backups.
+2. Keep `DATABASE_URL` pointed at the **original** database even after a restore. Keep `LIFEBASE_PASSWORD`, origin and both keys unchanged. To replace a secrets volume with injected secrets, use the exact text of `accounts.key` as `BETTER_AUTH_SECRET` and the 64-character hex encoding of the binary `ai.key` as `LIFEBASE_WRAPPING_KEY`. Transfer them privately.
+3. Use the same S3 configuration on all roles. If using a backup directory, mount the same durable directory on all processes and set `LIFEBASE_BACKUPS_DIR`. For ephemeral containers, configure encrypted S3 instead.
+4. Start the desired roles with the same image. The split Compose file and Helm chart run `migrate` before serving. Verify sign-in, a file download, device sync and a restore drill. Scaling does not require exporting or restoring data.
 
 ## Backup, activation and rollback
 
 PostgreSQL alone suffices for live data. For application-managed snapshots configure an independent encrypted S3-compatible destination in Settings → Backups or use server settings. Keep the recovery key, bucket credentials and deployment secrets separately. The archive excludes `lb_control`; a new installation can configure the original destination to read its snapshots. Schedule changes propagate to workers within 30 seconds. Test restores regularly.
 
-**Restore copy** takes a safety snapshot, verifies integrity and stages a new database. Confirm its exact name in Settings. Stop all clustered roles, then run:
+**Restore copy** takes a safety snapshot, verifies integrity and stages a new database. Confirm its exact name in Settings. For standard Compose see [recovery](BACKUPS.md#activate-or-roll-back). For split Compose, stop all roles, then run:
 
 ```sh
 docker compose -f deploy/cluster.compose.yaml down
@@ -95,7 +86,7 @@ For Kubernetes follow [offline maintenance](../deploy/helm/lifebase/README.md#of
 
 ## Cache modes
 
-`off` is the default unless `LIFEBASE_CACHE_URL` is set, which preserves existing Valkey opt-in. Explicit `off` wins. `memory` uses only a bounded per-process LRU (`LIFEBASE_CACHE_MAX_MEMORY_MB`, default 32, range 1–1024). `valkey` uses the configured server. `hybrid` checks memory first and shares remote query vectors and provider catalogs; local-model vectors stay in memory. For shared modes supply a dedicated `LIFEBASE_CACHE_KEY` (64 random hex characters) and a `rediss://` URL. Rotate the cache key to start cold; the cache is disposable.
+`off` is the default unless `LIFEBASE_CACHE_URL` is set. Explicit `off` wins. `memory` uses only a bounded per-process LRU (`LIFEBASE_CACHE_MAX_MEMORY_MB`, default 32, range 1–1024). `valkey` uses the configured server. `hybrid` checks memory first and shares remote query vectors and provider catalogs; local-model vectors stay in memory. Use a `rediss://` URL. The shared cache key is derived from the wrapping key unless you supply `LIFEBASE_CACHE_KEY` (64 random hex characters). Rotate the cache key to start cold; the cache is disposable.
 
 Keys incorporate the deployment epoch, tenant, principal, credential, client and provider inputs. Authenticated encrypted entries expire after five minutes for query vectors and one minute for catalogs. Only identical in-flight reads on the same pod coalesce. Sessions, grants, records, balances, search rankings and projected views are never served from this cache. A Valkey outage falls back to the provider or local tier. Flushing Valkey does not flush unexpired per-pod entries. Relationship indexes are built only over the current permission-filtered rows.
 

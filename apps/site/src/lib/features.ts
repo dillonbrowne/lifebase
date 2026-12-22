@@ -258,7 +258,7 @@ export const features = [
       ['Export', 'One ZIP with Markdown, CSV, JSON, attachments and a readable HTML copy.'],
       [
         'Attachment storage',
-        'Keep files on disk, in PostgreSQL or in S3-compatible storage. Identical files are stored once.',
+        'Keep files in PostgreSQL or S3-compatible storage. Identical files are stored once.',
       ],
       ['Scheduled backups', 'Automatic snapshots with daily, weekly and monthly retention.'],
       ['Encrypted S3 copies', 'Off-site backups encrypted with your own recovery key.'],

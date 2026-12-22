@@ -1,4 +1,8 @@
 import { writeSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { deploymentKeys } from './secrets'
 import { setTimeout as delay } from 'node:timers/promises'
 import { deploymentBinding } from './bindings'
 import postgres from 'postgres'
@@ -10,12 +14,14 @@ import { runtime } from './runtime'
 let fence = false
 let client: ReturnType<typeof postgres> | undefined
 export function control() {
-  if (!client) throw Error('Cluster bootstrap required')
+  if (!client || !fence) throw Error('Deployment bootstrap required')
   return client
 }
 export async function closeControl() {
   fence = false
   await client?.end({ timeout: 3 })
+  client = undefined
+  current = undefined
 }
 type Key = 'config' | 'health' | 'switch' | 'selection'
 export async function readControl(key: Key) {
@@ -29,8 +35,7 @@ export async function writeControl(key: Key, value: string) {
     on conflict(key) do update set value=excluded.value`
 }
 export const target = z.string().regex(/^lifebase_recovery_[0-9a-f]{32}$/)
-export const original = () =>
-  decodeURIComponent(new URL(z.string().parse(process.env['DATABASE_URL'])).pathname.slice(1))
+export const original = () => decodeURIComponent(new URL(runtime.url).pathname.slice(1))
 export const pointer = () =>
   z.strictObject({
     active: z.union([z.literal(original()), target]),
@@ -100,48 +105,86 @@ async function connect(url: string) {
     process.off('SIGTERM', quit).off('SIGINT', quit)
   }
 }
-export async function openControl() {
-  if (!runtime.cluster) return
+async function legacyFile(directory: string, name: string) {
+  try {
+    return await readFile(join(directory, name), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return undefined
+  }
+}
+// Only consult the previous installation's files when creating its first
+// control row. A stale volume must never rewind an existing deployment.
+async function initializeSelection(tx: postgres.TransactionSql) {
+  if ((await tx`select 1 from lb_control.settings where key='selection'`).length) return
+  const dir = process.env['LIFEBASE_BACKUP_CONFIG_DIR'] || '.lifebase/secrets'
+  const backups = process.env['LIFEBASE_BACKUPS_DIR'] || '.lifebase/backups'
+  const instance = createHash('sha256')
+    .update(`${new URL(runtime.url).host}/${original()}`)
+    .digest('hex')
+    .slice(0, 24)
+  const existing = (await tx`select to_regclass('workspace') as name`)[0]?.['name']
+  const raw = existing ? await legacyFile(dir, `database-${instance}.json`) : undefined
+  const prior =
+    raw === undefined ? { active: original() } : pointer().omit({ epoch: true }).parse(JSON.parse(raw))
+  if (existing) {
+    for (const [key, folder, name] of [
+      ['config', dir, 'backup.config'],
+      ['health', backups, '.health.json'],
+      ['switch', backups, '.recovery.json'],
+    ] as const) {
+      const value = await legacyFile(folder, name)
+      if (value !== undefined)
+        await tx`insert into lb_control.settings values(${key},${value}) on conflict do nothing`
+    }
+  }
+  await tx`insert into lb_control.settings values ('selection',${JSON.stringify({ ...prior, epoch: crypto.randomUUID() })})`
+}
+export async function openControl(migrate = runtime.migrate) {
   const env = process.env
-  const sql = (client = await connect(z.string().parse(env['DATABASE_URL'])))
+  if (
+    !env['LIFEBASE_PASSWORD'] &&
+    !['localhost', '127.0.0.1'].includes(new URL(runtime.origin).hostname)
+  )
+    throw Error('Configure a bootstrap password before exposing Lifebase')
+  const sql = (client = await connect(runtime.url))
   const [lock] =
     runtime.role === 'maintenance'
       ? await sql`select pg_try_advisory_lock(27414851) as ok`
       : await sql`select pg_try_advisory_lock_shared(27414851) as ok`
   if (!lock?.['ok']) throw Error('Drain all replicas before maintenance')
   fence = true
-  if (runtime.role === 'migrate') {
+  if (migrate) {
+    // Serialize the entire bootstrap, including key creation and validation,
+    // so a competing process cannot initialize a different identity.
+    await sql`select pg_advisory_lock(27414852)`
     await sql.begin(async (tx) => {
-      await tx`select pg_advisory_xact_lock(27414852)`
       await tx`create schema if not exists lb_control`
       await tx`create table if not exists lb_control.settings(key text primary key,value text not null)`
       await tx`create table if not exists lb_control.nodes(id uuid primary key, role text not null, seen timestamptz not null)`
       await tx`create table if not exists lb_control.failures(peer text primary key, started timestamptz not null, attempts int not null)`
-      await tx`insert into lb_control.settings values ('selection',${JSON.stringify({ active: original(), epoch: crypto.randomUUID() })}) on conflict do nothing`
+      await initializeSelection(tx)
     })
   }
   const [row] = await sql<
     { value: string }[]
   >`select value from lb_control.settings where key='signature'`
+  const keys = await deploymentKeys(migrate && !row)
   const signature = await deploymentBinding(
-    Buffer.from(z.string().parse(env['LIFEBASE_WRAPPING_KEY']), 'hex'),
-    [
-      z.string().parse(env['BETTER_AUTH_SECRET']),
-      z.string().parse(env['LIFEBASE_PASSWORD']),
-      z.string().parse(env['LIFEBASE_URL']),
-    ],
+    keys.wrapping,
+    [keys.account, env['LIFEBASE_PASSWORD'] ?? '', runtime.origin],
     row?.value,
   )
-  if (!signature || (!row && runtime.role !== 'migrate'))
-    throw Error('Inconsistent deployment secrets or public origin')
+  if (!signature || (!row && !migrate)) throw Error('Inconsistent deployment secrets or public origin')
   await refreshSelection()
   // Bind only after verifying an existing installation's encrypted settings.
   // A failed first migration must be retryable with the correct key.
-  if (runtime.role === 'migrate')
+  if (migrate)
     return async () => {
       await sql`insert into lb_control.settings values('signature',${signature}) on conflict do nothing`
       const [saved] = await sql`select value from lb_control.settings where key='signature'`
       if (saved?.['value'] !== signature) throw Error('Concurrent migration used different secrets')
+      await sql`select pg_advisory_unlock(27414852)`
     }
   return undefined
 }

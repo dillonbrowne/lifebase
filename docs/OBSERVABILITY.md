@@ -45,7 +45,7 @@ For gRPC use `http://alloy:4317` and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc`. An exis
 
 ## Check the cache
 
-In [cluster mode](CLUSTER.md), System health reports the API and worker counts from PostgreSQL heartbeats (15 s interval, 45 s expiry). The Overview dashboard uses the maximum of these fleet counts by role; do not sum them across emitters. Resources carry `lifebase.role` and `service.instance.id`. Compare per-instance HTTP rates, RSS, local cache bytes and `lifebase_http_overload_total` with database utilization before scaling. Look for worker loss alongside pending jobs, failed indexing and backup age. API readiness and worker availability are independent.
+System health reports the API and worker counts from PostgreSQL heartbeats (15 s interval, 45 s expiry). One `all` process counts as both an API and a worker. The Overview dashboard uses the maximum of these counts by role; do not sum them across emitters. Resources carry `lifebase.role` and `service.instance.id`. Compare per-instance HTTP rates, RSS, local cache bytes and `lifebase_http_overload_total` with database utilization before [scaling](CLUSTER.md). Look for worker loss alongside pending jobs, failed indexing and backup age. API readiness and worker availability are independent.
 
 **Settings → System health** shows Disabled, Connected or Degraded plus hits, misses and bypasses since worker startup. **Lifebase · Cache** shows the read hit rate, fallbacks, command p95, memory and evictions. Server memory and cumulative evictions cover the whole Valkey instance and require `INFO` access. The cache dashboard is empty when disabled.
 

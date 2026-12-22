@@ -4,12 +4,10 @@ import { eachTenant } from '../permissions'
 import { meter } from '../observability'
 import { backupHealth } from './backup-health'
 import { cache } from '../cache'
-import { runtime } from '../db/runtime'
 import { replicas } from '../db/cluster'
 
 const nodes = meter.createGauge('lifebase.replicas')
 export async function reportFleet() {
-  if (!runtime.cluster) return
   const fleet = await replicas()
   if (fleet) {
     nodes.record(fleet.apis, { role: 'api' })

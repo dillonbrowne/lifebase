@@ -142,11 +142,17 @@ let candidate
 try {
   await Promise.all([onceOnly('migrate'), onceOnly('migrate')])
   // Simulate a prior installation whose storage volume is then detached.
-  const legacy = await start()
+  const legacy = await start('all')
   await login(legacy)
+  assert.deepEqual((await api(legacy, 'system-health')).replicas, { apis: 1, workers: 1 })
+  await onceOnly('maintenance', { LIFEBASE_MAINTENANCE: 'attachments' }, 1)
+  const peerApi = await start('api')
+  assert.deepEqual((await api(peerApi, 'system-health')).replicas, { apis: 2, workers: 1 })
   const upload = new FormData()
   upload.set('file', new File(['persistent bytes'], 'test.txt'))
   const { id } = await api(legacy, 'files', upload)
+  assert.equal(await api(peerApi, 'files/' + id), 'persistent bytes')
+  await stop(peerApi.child)
   const [{ checksum }] = await db`select checksum from attachments where id=${id}`
   await stop(legacy.child)
   await db`update attachments set storage='local' where id=${id}`
@@ -429,7 +435,9 @@ try {
     await stop(replacement.child)
     const fresh = await start('api', { LIFEBASE_CACHE_MODE: 'off' })
     const status = await api(fresh, 'backups')
-    assert(status.cluster && status.encrypted && status.remote.length === 1 && !status.local.length)
+    assert(
+      !status.localDirectory && status.encrypted && status.remote.length === 1 && !status.local.length,
+    )
     assert((await api(fresh, 'system-health')).backup.s3 > 0)
     const restored = await api(fresh, 'backups', {
       action: 'restore',

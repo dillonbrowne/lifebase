@@ -1,4 +1,4 @@
-import { readFile, rename, mkdir, writeFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CronExpressionParser } from 'cron-parser'
 import { seal, unseal } from '../ai/credentials'
@@ -17,12 +17,9 @@ export const managed = !!(
 )
 export async function configuration(): Promise<BackupSettings> {
   if (!managed) {
-    try {
-      const wrapped = runtime.cluster ? await readControl('config') : await readFile(path, 'utf8')
-      if (wrapped) return backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    }
+    const wrapped = await readControl('config')
+    if (wrapped !== undefined)
+      return backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
   }
   return backupSettings.parse({
     destination: env['LIFEBASE_BACKUP_PROVIDER'] || (env['LIFEBASE_BACKUP_S3_BUCKET'] ? 's3' : 'local'),
@@ -59,25 +56,12 @@ export async function resolveSettings(next: BackupSettings) {
   return { ...next, secret, encryptionKey }
 }
 export async function persistSettings(settings: BackupSettings) {
-  if (runtime.cluster)
-    return writeControl('config', await seal(JSON.stringify(settings), 'backup:configuration'))
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  const temp = path + '.' + crypto.randomUUID()
-  try {
-    await writeFile(temp, await seal(JSON.stringify(settings), 'backup:configuration'), {
-      mode: 0o600,
-      flag: 'wx',
-    })
-    await rename(temp, path)
-  } finally {
-    await rm(temp, { force: true })
-  }
+  await writeControl('config', await seal(JSON.stringify(settings), 'backup:configuration'))
 }
 export async function importBackupSettings() {
-  if (!runtime.cluster || runtime.role !== 'maintenance' || managed || (await readControl('config')))
+  if (runtime.role !== 'maintenance' || managed || (await readControl('config')))
     throw Error('Backup configuration already managed')
   const wrapped = await readFile(path, 'utf8')
   const settings = backupSettings.parse(JSON.parse(await unseal(wrapped, 'backup:configuration')))
-  if (settings.destination !== 's3') throw Error('Configure an encrypted external destination first')
   await persistSettings(await resolveSettings(settings))
 }

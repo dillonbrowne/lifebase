@@ -4,11 +4,26 @@ Choose where attachments live, schedule backups and restore safely. A PostgreSQL
 
 ## Attachment storage
 
-`LIFEBASE_STORAGE=local` stores new uploads by SHA-256 in `.lifebase/files` (the Compose `attachments` volume). For native runs set `LIFEBASE_FILES_DIR` to change the path. `postgres` stores bytes in the database. `s3` uses `LIFEBASE_S3_BUCKET`, `AWS_REGION` and AWS credentials, optionally `LIFEBASE_S3_ENDPOINT` for path-style compatible servers. Objects use the `lifebase/` prefix. Keep previous volumes and credentials available after switching. Uploads share one physical blob per checksum and backend while each attachment ID has independent permissions. The daily collector rechecks all workspaces before removing registered blobs older than seven days with no attachment references. Keep a dedicated file root and S3 prefix per installation. Embeddings are reused by content hash and compatible provider/model settings within a workspace.
+`LIFEBASE_STORAGE=postgres` is the default. During an [upgrade](UPGRADES.md#upgrade-an-installation), migrations copy legacy disk attachments into PostgreSQL and verify each checksum. The old `local` value maps to `postgres`. `s3` uses `LIFEBASE_S3_BUCKET`, `AWS_REGION` and AWS credentials, optionally `LIFEBASE_S3_ENDPOINT` for path-style compatible servers. Objects use the `lifebase/` prefix. Keep previous credentials available after switching. Uploads share one physical blob per checksum and backend while each attachment ID has independent permissions. The daily collector rechecks all workspaces before removing registered blobs older than seven days with no attachment references. Keep a dedicated S3 prefix per installation.
 
 ## Back up and restore in Studio
 
-The original instance owner can use **Settings → Backups** to test storage, schedule and create snapshots, verify them by restoring a temporary database, or **Restore copy**. This takes a pre-restore recovery point and builds a separate database. **Activate restored copy** drains the application and restarts on that database. Sign in again and use **Roll back** to return to the previous database. Each database retains its own later edits. Use a single application replica for switching. The active database selection is persisted under `.lifebase/secrets` per database host and original database name. Keep this volume and the Compose environment separately. The backup CLI follows the same selection.
+The original instance owner can use **Settings → Backups** to test storage, schedule and create snapshots, verify them by restoring a temporary database, or **Restore copy**. This takes a pre-restore recovery point and builds a separate database. The original PostgreSQL database stores the active selection, encrypted settings and drill history in `lb_control`. Keep it available and back it up separately. Application snapshots exclude that schema. The backup CLI follows the same selection.
+
+Standard Compose sets `LIFEBASE_BACKUPS_DIR` to the durable `backups` volume. If using a directory with multiple processes, mount the same storage on each. Without a backup directory, configure encrypted S3 before creating snapshots.
+
+## Activate or roll back
+
+Copy the exact restored database name from **Settings → Backups**. Stop all application processes. Keep PostgreSQL running and leave the original database URL unchanged. For standard Compose:
+
+```sh
+docker compose stop lifebase
+docker compose run --rm --no-deps -e LIFEBASE_ROLE=maintenance \
+  -e LIFEBASE_MAINTENANCE=activate -e LIFEBASE_TARGET_DATABASE=NAME_FROM_STUDIO lifebase
+docker compose up -d --wait
+```
+
+Sign in again and verify the data. To return to the previous database, repeat with `rollback` and its exact name. Each database retains its own later edits. The maintenance lock refuses a switch while an application process is running. See [replica recovery](CLUSTER.md#backup-activation-and-rollback) for split Compose or Kubernetes.
 
 Keep the staged and previous databases available until they are replaced. Attachment cleanup checks both before removing shared files or S3 objects. If either database cannot be checked, cleanup leaves the files in place. Keep a verified snapshot for longer-term recovery.
 
@@ -44,4 +59,4 @@ docker compose exec -T lifebase node --import tsx apps/api/backup.ts restore "$B
 docker compose up -d --wait
 ```
 
-Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new** database, retain history and vectors, and materialize external files in the local attachment volume. They clear sessions, pending deliveries, invitations, share links, device and OAuth grants, and passwordless recovery codes. API keys are suspended and scheduled agents disabled. Reissue links, codes and connections after checking the restored instance. Native backup commands require matching `pg_dump` and `pg_restore`, a database role with `CREATEDB` for restore drills and recovery, and an optional `LIFEBASE_BACKUPS_DIR`. The image includes PostgreSQL 17 tools.
+Use `verify-s3` or `restore-s3` for a remote snapshot. Restores create a **new** database, retain history and vectors, and copy external files into PostgreSQL. They clear sessions, pending deliveries, invitations, share links, device and OAuth grants, and passwordless recovery codes. API keys are suspended and scheduled agents disabled. Reissue links, codes and connections after checking the restored instance. Native backup commands require matching `pg_dump` and `pg_restore` and a database role with `CREATEDB` for restore drills and recovery. The image includes PostgreSQL 17 tools.

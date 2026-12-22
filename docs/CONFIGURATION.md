@@ -12,6 +12,8 @@ Open **http://127.0.0.1:4310**. The application port binds to loopback. PostgreS
 
 ## Replicas and Kubernetes
 
+The default `all` role runs migrations and starts both the API and background jobs. Every role uses the same PostgreSQL database selection, deployment lock, sign-in limits and job coordination. The first migration binds the original public origin, bootstrap password, account secret and wrapping key. Keep these values stable. Compose can generate the two keys in the secrets volume. For replaceable containers inject `BETTER_AUTH_SECRET` and `LIFEBASE_WRAPPING_KEY` on every process.
+
 For 1–5 API replicas and separately scaled workers, use the [cluster deployment guide](CLUSTER.md) or, on Kubernetes, the [Helm chart](../deploy/helm/lifebase/README.md) with your own PostgreSQL server. With PostgreSQL attachment storage, all durable application data is in PostgreSQL. Application containers can start with read-only filesystems and disposable scratch space. No sticky sessions or cache service are required. Keep deployment keys and disaster recovery copies independently.
 
 ## Optional cache

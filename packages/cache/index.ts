@@ -61,8 +61,8 @@ function open(endpoint: string) {
   })
 }
 
-// Single-instance keys die with the worker. Replicas use a deployment secret
-// and a PostgreSQL epoch that is replaced at every activation or rollback.
+// Shared entries use a deployment secret and a PostgreSQL epoch that is
+// replaced at every activation or rollback.
 export class Cache {
   private indexKey: Buffer = randomBytes(32)
   private dataKey: Buffer = randomBytes(32)

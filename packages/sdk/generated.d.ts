@@ -14268,7 +14268,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        cluster?: boolean;
+                        localDirectory: boolean;
                         selection?: {
                             active: string;
                             previous?: string;

@@ -1,35 +1,21 @@
-import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { CronExpressionParser } from 'cron-parser'
 import { z } from 'zod'
 import { log, meter } from '../observability'
 import { configuration } from './backup-settings'
-import { runtime } from '../db/runtime'
 import { readControl, writeControl } from '../db/cluster'
 import { snapshotName, type BackupSettings } from '../contracts/backups'
 
-const root = process.env['LIFEBASE_BACKUPS_DIR'] || '.lifebase/backups'
-const path = join(root, '.health.json')
-const switchPath = join(root, '.recovery.json')
+const root = process.env['LIFEBASE_BACKUPS_DIR']
 const recoveryState = z.object({
   event: z.enum(['activated', 'rollback', 'fallback']),
   at: z.int().positive(),
 })
 const recovery = meter.createGauge('lifebase.recovery.last_switch', { unit: 's' })
-// Only the new worker knows whether a requested database switch completed.
-// Keep its outcome separate from snapshots, which a scheduled job may be creating.
 export async function recordSwitch(event: z.infer<typeof recoveryState>['event']) {
-  if (runtime.cluster) return writeControl('switch', JSON.stringify({ event, at: Date.now() }))
-  const temp = switchPath + '.' + crypto.randomUUID()
-  try {
-    await mkdir(root, { recursive: true, mode: 0o700 })
-    await writeFile(temp, JSON.stringify({ event, at: Date.now() }), { mode: 0o600, flag: 'wx' })
-    await rename(temp, switchPath)
-  } catch {
-    log('warn', 'backup.state_error')
-    await rm(temp, { force: true }).catch(() => undefined)
-  }
+  await writeControl('switch', JSON.stringify({ event, at: Date.now() }))
 }
 const state = z.object({
   local: z.int().default(0),
@@ -52,6 +38,7 @@ const stale = meter.createGauge('lifebase.backup.overdue')
 const failed = meter.createGauge('lifebase.backup.failed')
 const scheduled = meter.createGauge('lifebase.backup.scheduled')
 async function existing() {
+  if (!root) return state.parse({})
   const names = await readdir(root).catch(() => [])
   const snapshots = names
     .filter((name) => snapshotName.safeParse(name).success)
@@ -83,18 +70,13 @@ async function existing() {
   return data
 }
 async function read(settings: BackupSettings) {
-  const text = runtime.cluster
-    ? await readControl('health')
-    : await readFile(path, 'utf8').catch((err: NodeJS.ErrnoException) => {
-        if (err.code === 'ENOENT') return ''
-        throw err
-      })
+  const text = await readControl('health')
   let data: State
   try {
-    data = text ? state.parse(JSON.parse(text)) : runtime.cluster ? state.parse({}) : await existing()
+    data = text ? state.parse(JSON.parse(text)) : await existing()
   } catch {
     log('warn', 'backup.state_error')
-    data = runtime.cluster ? state.parse({}) : await existing()
+    data = await existing()
   }
   const target = createHash('sha256')
     .update(JSON.stringify([settings.endpoint, settings.region, settings.bucket, settings.prefix]))
@@ -105,27 +87,16 @@ async function read(settings: BackupSettings) {
   }
   return data
 }
-// Called under the backup advisory lock. Keep this outside the database so an
-// activation can't rewind the last successful drill, and don't fail a backup
-// when the optional status file is unavailable.
+// The original database retains drill history across activation and rollback.
 export async function mark(key: Exclude<keyof State, 'bytes' | 'target'>, bytes?: number) {
-  const temp = path + '.' + crypto.randomUUID()
   try {
-    if (!runtime.cluster) await mkdir(root, { recursive: true, mode: 0o700 })
     const data = await read(await configuration())
     data[key] = Date.now()
     if (bytes !== undefined) data.bytes = bytes
-    if (runtime.cluster) {
-      await writeControl('health', JSON.stringify(data))
-      await backupHealth()
-      return
-    }
-    await writeFile(temp, JSON.stringify(data), { mode: 0o600, flag: 'wx' })
-    await rename(temp, path)
+    await writeControl('health', JSON.stringify(data))
     await backupHealth()
   } catch {
     log('warn', 'backup.state_error')
-    await rm(temp, { force: true }).catch(() => undefined)
   }
 }
 export function overdue(
@@ -144,7 +115,7 @@ export function overdue(
 export async function backupHealth() {
   const settings = await configuration()
   const { target: _target, ...data } = await read(settings)
-  const lastSwitch = await (runtime.cluster ? readControl('switch') : readFile(switchPath, 'utf8'))
+  const lastSwitch = await readControl('switch')
     .then((text) => (text ? recoveryState.parse(JSON.parse(text)) : undefined))
     .catch(() => undefined)
   for (const event of recoveryState.shape.event.options)

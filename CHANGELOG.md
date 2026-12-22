@@ -6,6 +6,8 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 
 ### Added
 
+- One PostgreSQL-backed runtime for every deployment size. `all` runs migration, API and jobs together. The first upgrade imports existing recovery state and disk attachments. Keep the original volumes mounted and follow the [upgrade instructions](docs/UPGRADES.md#upgrade-an-installation). Database activation and rollback now require offline maintenance.
+
 - Custom sync folders (preview): map objects to Exchange folders with selected fields, saved views, filters and separate create, edit and trash permissions. Optional read-only projections use DAV, subscriptions or IMAP. Finish the database migration and replica rollout before configuring custom folders.
 
 - Self-hosted Studio and API with personal and shared workspaces, configurable object types, rich documents, attachments, revisions, local semantic search and optional remote AI providers.

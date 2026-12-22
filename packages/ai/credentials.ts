@@ -1,26 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { wrappingKey } from '../db/secrets'
 import { Problem } from '../core/service'
-
-// Keep the wrapping key outside the database, portable exports and attachment volume.
-async function wrappingKey(create: boolean) {
-  const injected = process.env['LIFEBASE_WRAPPING_KEY']
-  if (injected) {
-    if (!/^[a-f0-9]{64}$/i.test(injected)) throw Error('Invalid wrapping key')
-    return Buffer.from(injected, 'hex')
-  }
-  const dir = process.env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
-  const path = `${dir}/ai.key`
-  if (create) {
-    await mkdir(dir, { recursive: true, mode: 0o700 })
-    try {
-      await writeFile(path, randomBytes(32), { flag: 'wx', mode: 0o600 })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-    }
-  }
-  return readFile(path)
-}
 
 export async function seal(key: string, binding: string) {
   const iv = randomBytes(12)

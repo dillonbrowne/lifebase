@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto'
 import { observe } from '../observability'
 import { createReadStream } from 'node:fs'
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { eq, sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { connection, db, rootDB, files, type Tx } from '../db'
-import { selection } from '../db/selection'
 import { runtime } from '../db/runtime'
 import { refreshSelection } from '../db/cluster'
 import { Problem } from '../core/service'
@@ -15,10 +13,9 @@ import { Problem } from '../core/service'
 type Stored = typeof files.$inferSelect
 export type Attachment = { id: string; name: string; mime: string; bytes: Uint8Array }
 const root = process.env['LIFEBASE_FILES_DIR'] || '.lifebase/files'
-const mode = process.env['LIFEBASE_STORAGE'] || 'local'
+const mode = runtime.storage
 const bucket = process.env['LIFEBASE_S3_BUCKET']
-if (!['local', 'postgres', 's3'].includes(mode) || (mode === 's3' && !bucket))
-  throw Error('Invalid attachment storage configuration')
+if (mode === 's3' && !bucket) throw Error('Invalid attachment storage configuration')
 async function s3() {
   if (!bucket) throw Error('Set LIFEBASE_S3_BUCKET')
   const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } =
@@ -73,16 +70,7 @@ async function persist(tx: Tx, file: Attachment) {
   const [registered] = await tx.execute<{ fresh: boolean }>(
     sql`select lb_store_blob(${hash},${mode},${mode === 'postgres' ? Buffer.from(bytes).toString('base64') : ''}) fresh`,
   )
-  if (registered?.fresh && mode === 'local') {
-    await mkdir(root, { recursive: true })
-    const temp = join(root, '.' + crypto.randomUUID())
-    try {
-      await writeFile(temp, bytes, { flag: 'wx', mode: 0o600 })
-      await rename(temp, join(root, hash))
-    } finally {
-      await rm(temp, { force: true })
-    }
-  } else if (registered?.fresh && mode === 's3') {
+  if (registered?.fresh && mode === 's3') {
     const { client, PutObjectCommand } = await s3()
     await client.send(new PutObjectCommand({ Bucket: bucket, Key: `lifebase/${hash}`, Body: bytes }))
   }
@@ -131,7 +119,7 @@ async function sharedBlobs(batch: { checksum: string; storage: string }[]) {
   if (!hashes.length) return shared
   const url = new URL(connection)
   const current = decodeURIComponent(url.pathname.slice(1))
-  const { active, previous, candidate } = runtime.cluster ? await refreshSelection() : selection()
+  const { active, previous, candidate } = await refreshSelection()
   for (const name of new Set([active, previous, candidate])) {
     if (!name || name === current) continue
     url.pathname = '/' + name
@@ -167,7 +155,6 @@ export async function collectBlobs() {
       // Retire this database's orphan registration, leaving the shared
       // physical object under the other database's lifecycle.
       if (!removed.length || shared.has(`${storage}:${hash}`)) continue
-      if (storage === 'local' && !runtime.cluster) await rm(join(root, hash), { force: true })
       if (storage === 's3') {
         const { client, DeleteObjectCommand } = await s3()
         await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: 'lifebase/' + hash }))

@@ -6,6 +6,8 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 
 ### Added
 
+- Custom sync folders (preview): map objects to Exchange folders with selected fields, saved views, filters and separate create, edit and trash permissions. Optional read-only projections use DAV, subscriptions or IMAP. Finish the database migration and replica rollout before configuring custom folders.
+
 - Self-hosted Studio and API with personal and shared workspaces, configurable object types, rich documents, attachments, revisions, local semantic search and optional remote AI providers.
 - Per-object view selection, optional hierarchy and virtual folders. Personal color themes default to Forest, with custom accents and Monochrome.
 - Scoped REST, SDK, classic MCP, isolated Code Mode and DAV connections. Account security includes passwordless and OIDC sign-in.

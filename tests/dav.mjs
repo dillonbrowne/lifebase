@@ -906,7 +906,44 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
       unified.services.filter((x) => x.write).map((x) => x.service),
       ['Notes'],
     )
-    console.log('Studio subscription creation and accessibility passed')
+    await page.getByLabel('Setup', { exact: true }).click()
+    await page.getByRole('option', { name: /Custom setup/ }).click()
+    await button('Add collection').click()
+    await page.getByLabel('Object', { exact: true }).click()
+    await page.getByRole('option', { name: 'Packing', exact: true }).click()
+    await page.getByLabel('Expose as', { exact: true }).click()
+    await page.getByRole('option', { name: 'Calendar', exact: true }).click()
+    assert.equal(await page.getByLabel('Start date', { exact: true }).textContent(), 'Deadline')
+    await page.getByLabel('Folder name', { exact: true }).fill('Trip deadlines')
+    await button('Preview').click()
+    await page.getByText(/1 matching · 0 skipped · Passport/).waitFor()
+    assert.deepEqual(
+      (await auditPage(page)).violations.map((v) => v.id),
+      [],
+    )
+    assert(await page.locator('.syncMap:visible').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    await button('Use collection').click()
+    await page.getByLabel('Device name', { exact: true }).first().fill('Custom phone')
+    await button('Create iPhone account').click()
+    await page.getByLabel('Email and username').waitFor()
+    await button('Done').click()
+    const custom = (await api('sync')).find((x) => x.label === 'Custom phone')
+    assert.equal(custom.write, false)
+    assert.equal(custom.mappings[0].fields.date, 'deadline')
+    assert.equal(custom.mappings[0].name, 'Trip deadlines')
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.getByText(/Custom phone · 1 connections/).click()
+    await page.getByText('Manage collections', { exact: true }).filter({ visible: true }).press('Enter')
+    const editor = page.locator('details[open] .syncMap:visible')
+    await editor.getByRole('button', { name: 'Edit', exact: true }).click()
+    await editor.getByLabel('Folder name', { exact: true }).fill('Travel dates')
+    await editor.getByRole('button', { name: 'Use collection' }).click()
+    await editor.getByRole('button', { name: 'Save collections' }).click()
+    await page.getByText(/Collections saved/).waitFor()
+    const renamed = (await api('sync')).find((x) => x.id === custom.id)
+    assert.equal(renamed.mappings[0].folderId, custom.mappings[0].folderId)
+    assert.equal(renamed.mappings[0].name, 'Travel dates')
+    console.log('Studio subscription, Quick and Custom setup, keyboard editing and accessibility passed')
   } finally {
     await browser.close()
   }
@@ -955,17 +992,37 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
       write: false,
       services: [{ service: 'Calendar', kind: 'meetings', write: true, trash: false }],
     })
-    const exchangeStatus = async () =>
+    const customMapping = {
+      kind: 'meetings',
+      service: 'Notes',
+      name: 'Agenda',
+      fields: {},
+      update: true,
+    }
+    const projected = await send(editor, 'sync', {
+      label: 'Summaries',
+      kind: 'meetings',
+      protocol: 'exchange',
+      mappings: [customMapping],
+    })
+    await send(
+      owner,
+      'sync/devices',
+      { action: 'mappings', id: projected.id, revision: 0, mappings: [customMapping] },
+      404,
+    )
+    const exchangeStatus = async (account = exchange) =>
       (
-        await fetch(exchange.url, {
+        await fetch(account.url, {
           method: 'OPTIONS',
           headers: {
             authorization:
-              'Basic ' + Buffer.from(`${exchange.id}@localhost:${exchange.password}`).toString('base64'),
+              'Basic ' + Buffer.from(`${account.id}@localhost:${account.password}`).toString('base64'),
           },
         })
       ).status
     assert.equal(await exchangeStatus(), 200)
+    assert.equal(await exchangeStatus(projected), 200)
     const link = await send(editor, 'sync', { ...setup, protocol: 'subscription', write: false })
     const address = folder + 'restricted.ics'
     await dav(device, 'PUT', address, 201, ics.replace('sync-test', 'restricted'))
@@ -985,6 +1042,8 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     await send(editor, 'sync', setup, 403)
     await grant({ readFields: ['$title'] }, partial)
     assert.equal(await exchangeStatus(), 403)
+    assert.equal(await exchangeStatus(projected), 403)
+    await send(editor, 'sync/devices', { action: 'preview', mapping: customMapping }, 403)
     await dav(device, 'GET', address, 403)
     await dav(device, 'REPORT', folder, 404, day, { depth: '1' })
     await send(editor, 'sync/export/meetings', undefined, 403)

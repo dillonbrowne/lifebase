@@ -431,6 +431,26 @@ const migrations = [
       folder text not null, state jsonb not null, primary key(connection,folder));
     alter table exchange_state enable row level security;
     create policy own_exchange on exchange_state using(connection::text=current_setting('lb.credential',true));`,
+  sql`alter table sync_connections add column mapping_revision integer not null default 0;
+    alter table exchange_state add column synced_at timestamptz;
+    create policy inspect_own_sync on exchange_state for select using(exists(select from sync_connections c where c.id=connection));
+    create policy reset_own_sync on exchange_state for delete using(exists(select from sync_connections c where c.id=connection));
+    create table sync_mappings(
+      connection uuid not null references sync_connections on delete cascade,
+      position integer not null check(position between 0 and 31),
+      value jsonb not null check(value ? 'folderId'),
+      primary key(connection,position));
+    create unique index sync_folder on sync_mappings(connection,(value->>'folderId'));
+    alter table sync_mappings enable row level security;
+    create policy own_mapping on sync_mappings using(exists(select from sync_connections c where c.id=connection));
+    -- Existing accounts retain their service array for older replicas. Convert
+    -- lazily on the first edit, keeping numeric IDs and outstanding sync keys.
+    create table exchange_clients(
+      connection uuid not null references sync_connections on delete cascade,
+      client text not null, slot integer not null check(slot between 0 and 15),
+      primary key(connection,client), unique(connection,slot));
+    alter table exchange_clients enable row level security;
+    create policy own_client on exchange_clients using(connection::text=current_setting('lb.credential',true));`,
 ]
 export async function checkSchema() {
   const [row] = await rootDB.$client`select max(version) as version from schema_migrations`

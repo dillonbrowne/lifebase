@@ -136,6 +136,27 @@
           "expr": "sum by(protocol)(increase(lifebase_sync_auth_failures_total[5m]))"
         }
       ]
+    },
+    {
+      "id": 7,
+      "title": "Exchange items / s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lifebase-metrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service,outcome)(rate(lifebase_sync_items_total[5m]))"
+        }
+      ]
     }
   ]
 }

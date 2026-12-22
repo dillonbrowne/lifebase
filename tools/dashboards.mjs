@@ -90,6 +90,7 @@ const panels = {
     'Conflicts in 1 h':
       'sum by(protocol)(increase(lifebase_device_operations_total{outcome="conflict"}[1h]))',
     'Failed logins in 5 min': 'sum by(protocol)(increase(lifebase_sync_auth_failures_total[5m]))',
+    'Exchange items / s': 'sum by(service,outcome)(rate(lifebase_sync_items_total[5m]))',
   },
   Integrations: {
     'DAV requests / s': rate('sync', 'method,status'),

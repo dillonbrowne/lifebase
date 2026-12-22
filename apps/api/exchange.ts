@@ -15,7 +15,7 @@ import {
 import { synchronize } from '../../packages/core/exchange/sync'
 import { app } from './http'
 import { origin } from './identity'
-import { basic, connected, exchangeCollections, loginThrottle } from './sync'
+import { basic, connected, loginThrottle } from './sync'
 
 const endpoint = '/Microsoft-Server-ActiveSync'
 const throttle = loginThrottle('exchange')
@@ -96,7 +96,7 @@ for (const path of [
         token,
         user,
         command,
-        async (_, connection) => {
+        async (validated, connection) => {
           if (options) return c.body(null, 200)
           if (discovery)
             return c.body(discover(new TextDecoder().decode(bytes), user), 200, {
@@ -106,7 +106,7 @@ for (const path of [
             throw new InvalidMessage()
           const root = decode(bytes)
           if (root.id !== commands[command as keyof typeof commands]) throw new InvalidMessage()
-          const folders = (await exchangeCollections(connection.services ?? [])).map((x) => ({
+          const folders = (validated.folders ?? []).map((x) => ({
             ...x,
             write: x.write && connection.write,
           }))

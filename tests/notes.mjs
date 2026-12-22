@@ -107,6 +107,30 @@ try {
         assert.equal(rows.length, 1)
         assert.equal(rows[0].title, 'Edited')
         assert.equal(rows[0].body, 'Hello & world')
+        const projected = await connect(
+          await api('sync', {
+            label: 'Titles',
+            protocol: 'notes',
+            kind: 'notes',
+            mappings: [
+              {
+                kind: 'notes',
+                service: 'Notes',
+                name: 'Titles',
+                fields: {},
+                filters: [{ field: 'title', op: 'is', value: 'Edited' }],
+              },
+            ],
+          }),
+        )
+        assert.equal(projected.mailbox.exists, 1)
+        const titleOnly = await projected.fetchOne('1', { source: true, envelope: true })
+        assert.equal(titleOnly.envelope.subject, 'Edited')
+        assert.doesNotMatch(
+          Buffer.from(titleOnly.source.toString().split('\r\n\r\n')[1], 'base64').toString(),
+          /Hello/,
+        )
+        await assert.rejects(projected.append('Notes', msg('Denied')))
         const reader = await connect(await api('sync', input))
         assert.equal(reader.mailbox.exists, 1)
         await assert.rejects(reader.append('Notes', msg('Forbidden', '', crypto.randomUUID())))

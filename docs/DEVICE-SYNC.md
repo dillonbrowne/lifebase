@@ -2,6 +2,8 @@
 
 Connect calendar and contact clients. For iPhone setup start with [direct iPhone sync](apple-sync.md).
 
+For [custom folders](apple-sync.md#custom-sync-folders-preview), choose one read-only collection in Custom setup. **Connection type** offers CalDAV for events or reminders, CardDAV for contacts, a calendar subscription for events, or IMAP for notes if the gateway is enabled. Each gets its own credential or subscription URL. Custom exports include only selected fields and omit original DAV attachments, alarms and recurrence. For two-way custom editing use Exchange. Existing standalone accounts keep their original capabilities and paths.
+
 ## Connect a device
 
 **Settings → Device sync** issues a separate collection-bound username and app password for each CalDAV or CardDAV device. Use the public HTTPS server URL, forward `/.well-known/caldav`, `/.well-known/carddav`, `/dav/` and `/calendar/`, and allow `OPTIONS`, `PROPFIND`, `REPORT`, `GET`, `HEAD`, `PUT` and `DELETE`. Enable writes only when needed. On iPhone use **Settings → Apps → Calendar or Contacts → Accounts → Add Account → Other**. Full collection export and unrestricted property visibility are required, and photos require file access. Download ICS or VCF in the same panel. Import through **Import & export**.

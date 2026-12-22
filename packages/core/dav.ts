@@ -12,6 +12,7 @@ import { requireAction } from '../permissions/policy'
 import { requireLevel } from '../permissions'
 import { Problem, save } from './service'
 import { personalResources, putTask, writeTask, type SyncDefinition } from './tasks-dav'
+import { projectEntry, eligible, favorite } from './sync/projection'
 import {
   calendarData,
   calendarMatches,
@@ -184,9 +185,16 @@ export async function resources(d: SyncDefinition, sharing = false) {
     uid: string | null
     original: string | null
   }>(sql`
-    select r.value as entry,s.href,s.uid,s.original from records r left join sync_resources s on s.record=r.id and s.kind=r.kind
+    select ${d.projection ? sql`r.value || jsonb_build_object('favorite',${favorite})` : sql`r.value`} as entry,s.href,s.uid,s.original from records r left join sync_resources s on s.record=r.id and s.kind=r.kind
     where r.kind=${d.slug} and r.value->>'trashed'='false' ${sharing ? sql`and lb_level(r.id)>=4` : sql``} order by r.id`)
   return rows.flatMap(({ entry, href, uid, original }): Resource[] => {
+    if (d.projection) {
+      if (!eligible(d.projection, entry)) return []
+      if (sharing && entry.data[d.projection.d.module?.fields['private'] ?? 'private']) return []
+      entry = projectEntry(d.projection, entry)
+      // Stored DAV originals can contain fields outside the projection.
+      original = href = uid = null
+    }
     if (d.todo?.folder != null && (entry.folderPath ?? '') !== d.todo.folder) return []
     if (isCalendar(d) && (!entry.data[key(d, 'date')] || (sharing && entry.data[key(d, 'private')])))
       return []
@@ -366,6 +374,7 @@ async function writeCard(d: Definition, r: Resource, includePhoto = true) {
   }
   replace(c, 'nickname', field('preferred_name'))
   replace(c, 'title', field('job_title'))
+  if (d.fields.some((f) => f.key === 'company') && field('company')) replace(c, 'org', field('company'))
   if (field('website') !== (initial.website ?? '')) replace(c, 'url', field('website'), 'uri')
   if (field('birthday') !== (initial.birthday ?? '')) replace(c, 'bday', field('birthday'), 'date')
   for (const k of ['email', 'phone'] as const) {

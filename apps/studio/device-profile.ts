@@ -38,15 +38,17 @@ export function appleProfile(
     protocol: SyncProtocol
     label: string
     services?: ExchangeService[] | null | undefined
+    mappings?: { service: ExchangeService['service']; paused: boolean }[] | null | undefined
   }[],
 ) {
   const url = new URL(server)
   if (url.protocol !== 'https:') throw Error('Set up HTTPS before downloading a profile.')
-  const payloads = connections.map(({ id, protocol, label, services }) => {
+  const payloads = connections.map(({ id, protocol, label, services, mappings }) => {
     if (protocol === 'exchange') {
-      if (!services?.length || url.port)
+      const folders = mappings?.filter((m) => !m.paused) ?? services
+      if (!folders?.length || url.port)
         throw Error('Exchange profiles need a service and HTTPS on port 443.')
-      const has = (name: ExchangeService['service']) => services.some((x) => x.service === name)
+      const has = (name: ExchangeService['service']) => folders.some((x) => x.service === name)
       const address = exchangeAddress(id, server)
       return `<dict>${dict({
         PayloadType: 'com.apple.eas.account',

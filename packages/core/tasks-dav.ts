@@ -13,6 +13,7 @@ import { Problem, save } from './service'
 import type { Resource } from './dav'
 
 export type SyncDefinition = Definition & {
+  projection?: import('./sync/projection').Projection
   todo?: {
     origin: string
     folder?: string | null | undefined

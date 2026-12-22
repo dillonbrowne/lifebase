@@ -162,6 +162,7 @@ try {
           '',
           'docs/',
           'docs/install/',
+          'ai/',
           'features/',
           'compare/',
           'alternatives/',
@@ -175,9 +176,15 @@ try {
         errors.add(`${width}px overflow: ${route}`)
       if (width === 1440 || width === 390) await audit(`${width} ${route}`)
       if (
-        ['', 'docs/install/', 'features/', 'compare/', 'alternatives/', 'alternatives/notion/'].includes(
-          slug,
-        )
+        [
+          '',
+          'ai/',
+          'docs/install/',
+          'features/',
+          'compare/',
+          'alternatives/',
+          'alternatives/notion/',
+        ].includes(slug)
       )
         await page.screenshot({ path: `${out}/${width}-${slug.replaceAll('/', '-') || 'home'}.png` })
       if (!slug) {

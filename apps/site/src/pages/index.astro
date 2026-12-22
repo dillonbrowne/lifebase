@@ -14,19 +14,24 @@ import {
   ListChecks,
   CalendarDays,
   Users,
+  Search,
+  Bot,
+  UserRound,
+  Handshake,
 } from 'lucide-react'
 import { features } from '../lib/features'
 import { questions } from '../lib/questions'
 import { about, answers } from '../lib/schema'
 import { summary } from '../lib/markdown'
+import { audiences, retrieval, tools } from '../lib/ai'
 import { url, doc, version, objects, layouts, library } from '../lib/product'
 ---
 
 <Site
   home
   schema={[about(summary), answers(questions)]}
-  title="Lifebase · A self-hosted personal workspace"
-  description="An open source personal CRM, notes and task workspace you host yourself. Sync your iPhone through one Exchange account, or use CalDAV and CardDAV."
+  title="Lifebase · AI-native second brain, self-hosted"
+  description="An open source second brain for your life and your AI agents. Search by meaning with pgvector, connect agents over MCP and sync your iPhone, all on your own server."
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap">
@@ -36,22 +41,111 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
             <span>v{version}</span> Release notes <ChevronRight size={14} />
           </a>
           <h1 id="hero-h">
-            A personal workspace
+            An AI-native second brain
             <br />
-            <span>on your own server.</span>
+            <span>for your life.</span>
           </h1>
           <p class="hero__lead">
-            Link your notes, tasks and the people in your life. Sync them with your iPhone through one
-            account, and add any of {library.length} modules, from recipes to personal finance.
+            Keep your notes, people, plans and money in one place, and find anything by what it means.
+            Use it yourself, give it to your AI agents, or share it. It runs on your own server.
           </p>
           <div class="btn-row">
             <Action />
-            <Action secondary href="#tour">See how it works</Action>
+            <Action secondary href={url('ai/')}>How the AI works</Action>
           </div>
         </div>
         <div class="hero__window" data-fx="fluted-glass" data-fx-seed="7" data-fx-still>
           <StudioImage hero />
         </div>
+      </div>
+    </div>
+  </section>
+  <section id="who" class="section" aria-labelledby="who-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="who-h">For you, your agents, or both</h2>
+        <p>One set of notes, people and plans. You decide who works in it.</p>
+      </div>
+      <div class="grid who">
+        {audiences.map(([title, body], i) => {
+          const Icon = [UserRound, Bot, Handshake][i] ?? Bot
+          return (
+            <div class="span-4">
+              <Icon size={28} strokeWidth={1.6} />
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  </section>
+  <section id="search" class="section" aria-labelledby="search-h">
+    <div class="wrap">
+      <div class="grid phone-sync">
+        <div class="section-head span-5">
+          <h2 id="search-h">Ask for it the way you remember it</h2>
+          <p>
+            Lifebase searches by meaning with pgvector, inside the same PostgreSQL database as your
+            records. The model is included and runs on your server.
+          </p>
+          <p>There is no API key, no per-search charge and no separate vector database.</p>
+          <a class="link" href={url('ai/')}>
+            See how search works <ArrowRight size={17} />
+          </a>
+        </div>
+        <figure class="recall span-6 start-7">
+          <figcaption>Example search</figcaption>
+          <p class="recall__query">
+            <Search size={20} />
+            that book about cities a friend told me about
+          </p>
+          <ul>
+            <li>
+              <b>A Pattern Language</b>
+              <span>Book · recommended by Maya</span>
+            </li>
+            <li>
+              <b>Dinner with Maya</b>
+              <span>Note · “how good streets make good neighbors”</span>
+            </li>
+          </ul>
+          <dl>
+            {retrieval.map(([name, text]) => (
+              <div>
+                <dt>{name}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </figure>
+      </div>
+    </div>
+  </section>
+  <section id="agents" class="section ground-inverse" aria-labelledby="agents-h">
+    <div class="wrap">
+      <div class="grid phone-sync">
+        <div class="section-head span-5">
+          <h2 id="agents-h">Long-term memory for your agents</h2>
+          <p>
+            Connect any assistant that supports remote MCP servers. It can look up what you know, save
+            what it learns and link the two together.
+          </p>
+          <p>
+            Each agent gets its own access, down to a single field, and the audit log shows what it did.
+          </p>
+          <a class="link" href={doc('api')}>
+            Connect an agent <ArrowRight size={17} />
+          </a>
+        </div>
+        <ul class="tool-list span-6 start-7">
+          {tools.map(([name, text]) => (
+            <li>
+              <code>{name}</code>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>

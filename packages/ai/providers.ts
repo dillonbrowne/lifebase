@@ -97,7 +97,7 @@ async function credential(p: Profile) {
   return p.secret ? unseal(p.secret, binding(p)) : serverKey(p)
 }
 export function queryIdentity(p: Profile, query: string) {
-  return [identity(p), p.generation, p.secret || serverKey(p), query]
+  return [identity(p), p.generation, cache.providerNamespace(p.secret || serverKey(p)), query]
 }
 export async function profiles(): Promise<Profiles> {
   const env = serverDefaults()
@@ -214,7 +214,7 @@ export async function catalog(input: Connection) {
   return cache.remember(
     'catalog',
     principal(),
-    [p.provider, p.url, p.purpose, effectiveKey],
+    [p.provider, p.url, p.purpose, cache.providerNamespace(effectiveKey)],
     aiModels,
     () =>
       request(async () => {

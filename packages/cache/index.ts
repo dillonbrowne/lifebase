@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { Redis } from 'ioredis'
 import { z } from 'zod'
@@ -197,6 +197,15 @@ export class Cache {
     }
     this.local.set(key, value)
     this.used += value.byteLength + 256
+  }
+
+  // Isolate provider accounts without serializing their tokens alongside
+  // queries. Only the opaque namespace can enter a cache lookup.
+  providerNamespace(token: string) {
+    if (!token || this.mode === 'off') return ''
+    return Buffer.from(hkdfSync('sha256', token, this.indexKey, 'lifebase:provider:v1', 32)).toString(
+      'hex',
+    )
   }
 
   async remember<T>(

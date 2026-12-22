@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { deploymentBinding } from './bindings'
 import postgres from 'postgres'
 import { z } from 'zod'
 import { runtime } from './runtime'
@@ -63,12 +63,6 @@ export async function openControl() {
       : await sql`select pg_try_advisory_lock_shared(27414851) as ok`
   if (!lock?.['ok']) throw Error('Drain all replicas before maintenance')
   fence = true
-  const signature = createHmac(
-    'sha256',
-    Buffer.from(z.string().parse(env['LIFEBASE_WRAPPING_KEY']), 'hex'),
-  )
-    .update(JSON.stringify([env['BETTER_AUTH_SECRET'], env['LIFEBASE_PASSWORD'], env['LIFEBASE_URL']]))
-    .digest('hex')
   if (runtime.role === 'migrate') {
     await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(27414852)`
@@ -79,8 +73,19 @@ export async function openControl() {
       await tx`insert into lb_control.settings values ('selection',${JSON.stringify({ active: original(), epoch: crypto.randomUUID() })}) on conflict do nothing`
     })
   }
-  const [row] = await sql`select value from lb_control.settings where key='signature'`
-  if (row?.['value'] !== signature && (row || runtime.role !== 'migrate'))
+  const [row] = await sql<
+    { value: string }[]
+  >`select value from lb_control.settings where key='signature'`
+  const signature = await deploymentBinding(
+    Buffer.from(z.string().parse(env['LIFEBASE_WRAPPING_KEY']), 'hex'),
+    [
+      z.string().parse(env['BETTER_AUTH_SECRET']),
+      z.string().parse(env['LIFEBASE_PASSWORD']),
+      z.string().parse(env['LIFEBASE_URL']),
+    ],
+    row?.value,
+  )
+  if (!signature || (!row && runtime.role !== 'migrate'))
     throw Error('Inconsistent deployment secrets or public origin')
   await refreshSelection()
   // Bind only after verifying an existing installation's encrypted settings.

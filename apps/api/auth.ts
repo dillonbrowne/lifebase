@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { bootstrapBindings } from '../../packages/db/bindings'
 import { observe } from '../../packages/observability'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
@@ -13,7 +14,15 @@ import {
   primaryTenant,
   type Principal,
 } from '../../packages/db'
-import { account, claimed, identity, identityEndpoints, mcpAccess, origin } from './identity'
+import {
+  account,
+  accountSecret,
+  claimed,
+  identity,
+  identityEndpoints,
+  mcpAccess,
+  origin,
+} from './identity'
 import { member } from '../../packages/permissions'
 import { authorize, freeze, restrictions } from '../../packages/permissions/policy'
 import { keyInfo, keyInput, editCredential } from '../../packages/contracts/permissions'
@@ -22,10 +31,7 @@ import { app, fail, base, body, ok, params, route, success } from './http'
 
 export const password = process.env['LIFEBASE_PASSWORD']
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
-const credential = (s: string) =>
-  createHmac('sha256', s)
-    .update(password ?? '')
-    .digest('hex')
+const bootstrap = bootstrapBindings(password ?? '', accountSecret)
 const token = () => randomBytes(32).toString('hex')
 identityEndpoints()
 export async function legacyAvailable() {
@@ -44,8 +50,7 @@ export async function checkBootstrap(input: string) {
   }>(sql`insert into login_attempts values(${bucket},1)
     on conflict(bucket) do update set attempts=login_attempts.attempts+1 returning attempts`)
   if (row && row.attempts > 10) throw new Problem('Too many attempts. Try again in a minute.', 429)
-  if (!timingSafeEqual(Buffer.from(digest(input)), Buffer.from(digest(password))))
-    throw new Problem('Incorrect password', 401)
+  if (!(await bootstrap.matches(input))) throw new Problem('Incorrect password', 401)
   await rootDB.execute(sql`delete from login_attempts where bucket=${bucket}`)
 }
 app.use('/api/*', async (c, next) => {
@@ -140,7 +145,7 @@ app.use('/api/*', async (c, next) => {
           .select()
           .from(sessions)
           .where(and(eq(sessions.hash, digest(value)), gt(sessions.expires, sql`now()`)))
-        if (!session || session.credential !== credential(value)) {
+        if (!session || !(await bootstrap.valid(value, session.credential))) {
           challenge()
           return fail(c, 401, 'Session expired')
         }
@@ -197,7 +202,7 @@ app.openapi(
     await db.delete(sessions).where(lt(sessions.expires, sql`now()`))
     await db.insert(sessions).values({
       hash: digest(value),
-      credential: credential(value),
+      credential: await bootstrap.issue(value),
       agent: (c.req.header('user-agent') ?? '').slice(0, 300),
       expires: new Date(Date.now() + maxAge * 1000).toISOString(),
     })

@@ -19,4 +19,4 @@ Remove an individual grant in **Share and discuss**. Check groups, primary space
 
 Create a service account and a profile limited to the collections and fields it needs. Share only the intended pages with that identity. Before connecting it, inspect a permitted record and one it should not see. Suspend the service account to stop its key.
 
-For scheduled AI work, choose the profile in **Settings → Agents & review**. Review each proposal before applying it. See the [permission reference](../README.md#permissions-and-programmable-workspaces) for field names and client limits.
+For scheduled AI work, choose the profile in **Settings → Agents & review**. Review each proposal before applying it. See the [permission reference](PERMISSIONS.md) for field names and client limits.

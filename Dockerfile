@@ -25,10 +25,12 @@ FROM wolfi AS pgtools
 RUN apk add --no-cache build-base bison flex perl openssl-3.6-dev zlib-dev lz4-dev zstd-dev krb5-dev openldap-dev
 ADD --checksum=sha256:9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55 https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2 /tmp/postgres.tar.bz2
 WORKDIR /src
+# The client subdirectories recurse into the same library targets. Parallel
+# submakes can run multiple writers on libpgport.a during a clean build.
 RUN tar -xjf /tmp/postgres.tar.bz2 --strip-components=1 && \
     ./configure --prefix=/usr/local --without-icu --without-readline --with-ssl=openssl --with-lz4 --with-zstd --with-gssapi --with-ldap && \
     make -C src/backend generated-headers && \
-    make -j4 -C src/bin/pg_dump && make -j4 -C src/bin/scripts pg_isready && \
+    make -j1 -C src/bin/pg_dump && make -j1 -C src/bin/scripts pg_isready && \
     mkdir -p /tools/bin /tools/lib /tools/share/doc/postgresql && \
     cp src/bin/pg_dump/pg_dump src/bin/pg_dump/pg_restore src/bin/scripts/pg_isready /tools/bin/ && \
     cp -L src/interfaces/libpq/libpq.so.5 /tools/lib/ && \

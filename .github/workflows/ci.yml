@@ -93,6 +93,7 @@ jobs:
           node --import tsx tools/contracts.mjs --export
           node tools/distribution.mjs
           bash tools/release-assets.sh
+          node tools/check-distribution.ts --docker
           docker compose --env-file /dev/null -f dist/release/compose.yaml config -q
           LIFEBASE_CACHE_PASSWORD=abc123 docker compose --env-file /dev/null -f dist/release/compose.yaml -f dist/release/valkey.compose.yaml config -q
           LIFEBASE_CLUSTER_ENV=/dev/null LIFEBASE_IMAGE=lifebase:ci docker compose --env-file /dev/null -f deploy/cluster.compose.yaml config -q

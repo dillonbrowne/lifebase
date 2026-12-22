@@ -63,8 +63,14 @@ docker compose exec -T lifebase node --import tsx apps/api/backup.ts create
 # Set B to the printed folder name.
 B=lifebase-YYYY-MM-DDTHH-MM-SS-mmmZ
 docker compose exec -T lifebase node --import tsx apps/api/backup.ts verify "$B"
-docker compose cp "lifebase:/app/.lifebase/backups/$B" .
+umask 077
+dest="$HOME/lifebase-backups"
+mkdir -p "$dest"
+chmod 700 "$dest"
+docker compose cp "lifebase:/app/.lifebase/backups/$B" "$dest/"
 ```
+
+Choose a destination outside any source checkout. The entire directory is sensitive: even without `workspace.dump`, files named by their checksums can contain unencrypted attachments. Keep an encrypted off-host copy, and store `.env`, the secrets volume and any S3 recovery key separately in protected storage.
 
 `verify` checks the manifest, restores to a temporary database, checks record, revision and file counts and file checksums, then drops the temporary database. Backup, verification and recovery take an exclusive maintenance lock for the source database, so retention cannot remove a folder during a drill. Normal record edits can continue. To recover, place the trusted folder in `/app/.lifebase/backups` on the destination, then run:
 

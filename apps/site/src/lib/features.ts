@@ -372,14 +372,6 @@ export const alternatives = [
       ['Field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
     ],
   },
-  {
-    name: 'Salesforce',
-    fit: 'Choose Salesforce if you run a sales team and need pipelines, forecasting and email tracking.',
-    sources: [
-      ['Activity sync', 'https://help.salesforce.com/s/articleView?id=sales.aac_limitations.htm&type=5'],
-      ['Data export', 'https://help.salesforce.com/apex/HTViewHelpDoc?id=admin_exportdata.htm'],
-    ],
-  },
 ] as const
 type Cells<T extends readonly unknown[]> = { [K in keyof T]: string }
 type Row = readonly [feature: string, guide: string, lifebase: string, ...Cells<typeof alternatives>]
@@ -391,18 +383,9 @@ export const comparison = [
     'Team documents and projects',
     'Personal notes in files',
     'Database tools and apps',
-    'Company sales teams',
   ],
-  [
-    'Hosting',
-    doc('install'),
-    'Your server',
-    'Notion’s cloud',
-    'Your devices',
-    'Cloud or self-hosted',
-    'Salesforce’s cloud',
-  ],
-  ['Open source', doc('license'), 'Yes, AGPL-3.0', 'No', 'No', 'Yes, MIT, with paid features', 'No'],
+  ['Hosting', doc('install'), 'Your server', 'Notion’s cloud', 'Your devices', 'Cloud or self-hosted'],
+  ['Open source', doc('license'), 'Yes, AGPL-3.0', 'No', 'No', 'Yes, MIT, with paid features'],
   [
     'Primary record',
     doc('start'),
@@ -410,7 +393,6 @@ export const comparison = [
     'A page with blocks and properties',
     'A Markdown file with properties',
     'A row with typed fields',
-    'A business record such as a lead or account',
   ],
   [
     'Organizing work',
@@ -419,7 +401,6 @@ export const comparison = [
     'Database views including board, calendar and timeline',
     'Bases over note properties, plus graph view',
     'Grid, gallery, forms, Kanban and calendar',
-    'Lists, reports and sales pipelines',
   ],
   [
     'Personal CRM',
@@ -428,7 +409,6 @@ export const comparison = [
     'Build it yourself',
     'Build it or use plugins',
     'Build it yourself',
-    'Built for business sales',
   ],
   [
     'Calendar and contacts on your phone',
@@ -437,9 +417,8 @@ export const comparison = [
     'Separate calendar app or third-party tools',
     'Community plugins',
     'Not built in',
-    'Business email and calendar integrations',
   ],
-  ['Exchange ActiveSync server', doc('iphone'), 'Built in', 'No', 'No', 'No', 'No'],
+  ['Exchange ActiveSync server', doc('iphone'), 'Built in', 'No', 'No', 'No'],
   [
     'Search by meaning on your server',
     doc('ai'),
@@ -447,7 +426,6 @@ export const comparison = [
     'No',
     'Community plugins',
     'Not built in',
-    'No',
   ],
   [
     'Field-level permissions',
@@ -456,7 +434,6 @@ export const comparison = [
     'Business and Enterprise plans',
     'No',
     'Edit limits on Advanced and Enterprise plans',
-    'Yes',
   ],
   [
     'Across devices',
@@ -465,7 +442,6 @@ export const comparison = [
     'Web, desktop and mobile apps with offline pages',
     'Local apps with optional sync',
     'Browser',
-    'Web and mobile apps',
   ],
   [
     'Moving data out',
@@ -474,6 +450,5 @@ export const comparison = [
     'HTML, Markdown and CSV',
     'Copy the folder',
     'Table and view exports including CSV',
-    'CSV files',
   ],
 ] as const satisfies readonly Row[]

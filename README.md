@@ -16,7 +16,7 @@
 - **Everything connects.** A person links to their company, meetings, trips and the notes behind them. Every record is also a full document.
 - **One account syncs your iPhone.** Lifebase includes its own Microsoft Exchange ActiveSync server, so Notes, Reminders, Calendar and Contacts sync both ways with no extra app. [See how it works](#one-iphone-account-with-exchange-activesync).
 - **It works with other devices too.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts with any compatible app.
-- **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with, without sales pipelines or per-seat pricing.
+- **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with.
 - **AI stays under your control.** Limit what each agent can read or change, approve proposals and check the audit log. Connect a chat model only if you want one.
 - **You own it.** Open source, self-hosted, exportable and backed by PostgreSQL.
 
@@ -255,30 +255,29 @@ Start on one machine and grow when you need to.
 
 ## How it compares
 
-| | Lifebase | Notion | Obsidian | Baserow | Salesforce |
-| --- | --- | --- | --- | --- | --- |
-| **Made for** | Your whole life in one place | Team documents and projects | Personal notes in files | Database tools and apps | Company sales teams |
-| **Hosting** | Your server | Notion’s cloud | Your devices | Cloud or self-hosted | Salesforce’s cloud |
-| **Open source** | Yes, AGPL-3.0 | No | No | Yes, MIT, with paid features | No |
-| **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | A business record such as a lead or account |
-| **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Lists, reports and sales pipelines |
-| **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Built for business sales |
-| **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | Business email and calendar integrations |
-| **Exchange ActiveSync server** | Built in | No | No | No | No |
-| **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | No |
-| **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans | Yes |
-| **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser | Web and mobile apps |
-| **Moving data out** | Markdown, CSV, JSON, HTML and attachments in a ZIP | HTML, Markdown and CSV | Copy the folder | Table and view exports including CSV | CSV files |
+| | Lifebase | Notion | Obsidian | Baserow |
+| --- | --- | --- | --- | --- |
+| **Made for** | Your whole life in one place | Team documents and projects | Personal notes in files | Database tools and apps |
+| **Hosting** | Your server | Notion’s cloud | Your devices | Cloud or self-hosted |
+| **Open source** | Yes, AGPL-3.0 | No | No | Yes, MIT, with paid features |
+| **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields |
+| **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar |
+| **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself |
+| **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in |
+| **Exchange ActiveSync server** | Built in | No | No | No |
+| **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in |
+| **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans |
+| **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser |
+| **Moving data out** | Markdown, CSV, JSON, HTML and attachments in a ZIP | HTML, Markdown and CSV | Copy the folder | Table and view exports including CSV |
 
 **Another tool may suit you better:**
 - **Notion** if you want a polished hosted service with native apps and no server to run.
 - **Obsidian** if you want your notes to be plain files that work fully offline.
 - **Baserow** if you want to build forms and apps around relational tables.
-- **Salesforce** if you run a sales team and need pipelines, forecasting and email tracking.
 
 Lifebase asks more of you: you run the server, keep it updated and look after backups. It's also a release candidate and has no native mobile app. Comparison last checked in December 2026.
 
-Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/), [Baserow](https://www.lifebase.dev/alternatives/baserow/) or [Salesforce](https://www.lifebase.dev/alternatives/salesforce/), including when to stay with each.
+Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/) or [Baserow](https://www.lifebase.dev/alternatives/baserow/), including when to stay with each.
 
 ## Quick start
 

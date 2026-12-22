@@ -41,6 +41,7 @@ import {
   usePreview,
   useWorkspace,
   active,
+  activeById,
   Glyph,
   change,
   history,
@@ -164,10 +165,10 @@ function Studio() {
   )
   const screen = section || 'home',
     all = active(w),
-    r = all.find((x) => x.id === id && screen === 'page')
+    r = screen === 'page' ? activeById(w, id) : undefined
   const view = w.views.find((v) => v.id === id && screen === 'view')
   const def = w.objects.find((x) => x.slug === (view?.kind ?? r?.kind ?? id))
-  const split = all.find((x) => x.id === s.split && x.id !== id)
+  const split = s.split !== id ? activeById(w, s.split) : undefined
   const inbox = all.filter((x) => x.tags.includes('inbox'))
   const list =
     screen === 'inbox'
@@ -341,7 +342,7 @@ function Studio() {
           {r && s.tabs.length > 1 && (
             <div className="row tabs" role="navigation" aria-label="Open pages">
               {s.tabs.map((t) => {
-                const page = all.find((x) => x.id === t)
+                const page = activeById(w, t)
                 return (
                   page && (
                     <span className={cn('row', t === id && 'on')} key={t}>

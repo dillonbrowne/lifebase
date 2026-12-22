@@ -52,6 +52,7 @@ import {
   useWorkspace,
   sortedObjects,
   active,
+  activeById,
   api,
   add,
   close,
@@ -158,21 +159,21 @@ export function FieldInput({
       f.type === 'relation' ? active(w, f.target) : f.options.map((o) => ({ id: o, title: o }))
     return (
       <div className={inline ? 'row wrap cellRelations' : 'row wrap'}>
-        {ids.map((v) => (
-          <span className="pill row" key={v}>
-            <Action
-              type="button"
-              onClick={() => {
-                if (f.type === 'relation') openRecord(v)
-              }}
-            >
-              {opts.find((x) => x.id === v)?.title ?? v}
-            </Action>
-            <Action type="button" aria-label="Remove" onClick={() => set(ids.filter((x) => x !== v))}>
-              <X size={13} />
-            </Action>
-          </span>
-        ))}
+        {ids.map((v) => {
+          const related = f.type === 'relation' && activeById(w, v, f.target)
+          return (
+            <span className="pill row" key={v}>
+              {related ? (
+                <Action onClick={() => openRecord(v)}>{related.title}</Action>
+              ) : (
+                <span>{f.type === 'relation' ? 'Unavailable record' : v}</span>
+              )}
+              <Action type="button" aria-label="Remove" onClick={() => set(ids.filter((x) => x !== v))}>
+                <X size={13} />
+              </Action>
+            </span>
+          )
+        })}
         <SearchPicker
           label={f.label}
           multiple
@@ -275,11 +276,10 @@ export function FieldValue({
       <span>Photo</span>
     )
   if (f.type === 'relation' && Array.isArray(value)) {
-    const rows = active(w, f.target)
     return (
       <div className="row wrap">
         {value.map((id) => {
-          const record = rows.find((r) => r.id === id)
+          const record = activeById(w, id, f.target)
           return (
             record && (
               <Action key={id} className="pill" onClick={() => openRecord(id)}>

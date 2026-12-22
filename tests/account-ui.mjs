@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createOTP } from '@better-auth/utils/otp'
@@ -21,7 +22,7 @@ export async function checkAccounts(
     const page = await context.newPage()
     page.setDefaultTimeout(9000)
     page.on('pageerror', (e) => errors.push(e.message))
-    const button = (name) => page.getByRole('button', { name, exact: true })
+    const { button, choose } = studioControls(page)
     const inspect = async (name) => {
       await page.evaluate(() => document.fonts.ready)
       const overflow = await page
@@ -79,10 +80,6 @@ export async function checkAccounts(
     await button('Settings').first().click()
     await button('Permissions').click()
     await button('Assignments').click()
-    const choose = async (name, option) => {
-      await page.getByRole('combobox', { name, exact: true }).click()
-      await page.getByRole('option', { name: option, exact: true }).click()
-    }
     await choose('Permission profile', 'Shared project reviewer · v1')
     for (const subject of ['Group · Finance', 'Bob']) {
       await choose('Member or group', subject)
@@ -192,7 +189,7 @@ export async function checkAccounts(
     await page.locator('.tiptap[contenteditable=true]').waitFor()
     assert.equal(await button('Edit properties').count(), 0)
     assert.equal(await button('Note').count(), 0)
-    assert.equal(await button('Parent page').count(), 0)
+    assert.equal(await page.getByRole('button', { name: /^Parent page(:|$)/ }).count(), 0)
     await inspect('shared-editor')
     await changeAccess(directory.id, false)
     await page.getByText('This page is missing or in Trash.').waitFor({ timeout: 15000 })
@@ -227,7 +224,7 @@ export async function checkAccounts(
     await enableConversion(directory.id)
     await page.reload()
     await button('Note').waitFor()
-    assert.equal(await button('Parent page').count(), 0)
+    assert.equal(await page.getByRole('button', { name: /^Parent page(:|$)/ }).count(), 0)
     await button('Share and discuss').click()
     const panel = page.locator('.collaboration')
     await panel.waitFor()

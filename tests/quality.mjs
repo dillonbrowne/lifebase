@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 const url = process.env.LIFEBASE_TEST_URL
@@ -32,17 +33,14 @@ page.on('request', (request) => {
   if (request.url().startsWith('http') && new URL(request.url()).origin !== new URL(url).origin)
     errors.push('Unexpected external request: ' + request.url())
 })
-const nav = async (name) => page.locator('aside').getByRole('button', { name, exact: true }).click()
-const button = (name) => page.getByRole('button', { name, exact: true })
-async function choose(label, option) {
-  await page.getByRole('combobox', { name: label, exact: true }).click()
-  await page.getByRole('option', { name: option, exact: true }).click()
-}
+const { nav, button, choose, pick } = studioControls(page)
 async function inspect(name) {
   await page.evaluate(() => document.fonts.ready)
   assert.equal(await page.locator('html').getAttribute('data-theme'), theme)
   const clipped = await page
-    .locator('main,.modal,.settingsWorkspace>section,.dateMenu,.pickerMenu')
+    .locator(
+      'main,.modal,.settingsWorkspace>section,.dateMenu,.pickerMenu,.viewOptions,.viewActions,.filterRow,.filter,.viewColumns',
+    )
     .evaluateAll((nodes) =>
       nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className || n.tagName),
     )
@@ -145,6 +143,21 @@ try {
     await nav('Tasks')
     await page.locator('main table').waitFor()
     await inspect('tasks-' + theme)
+    await button('Filter & sort').click()
+    await button('Filter').click()
+    await choose('Filter property', 'Project')
+    await pick('Project filter', 'Japan trip')
+    await choose('Sort', 'Due time')
+    await inspect('filters-' + theme)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await inspect('phone-filters-' + theme)
+    await choose('Layout', 'Board')
+    await choose('Group by', 'Project')
+    await page.setViewportSize({ width: 320, height: 800 })
+    await inspect('phone-groups-' + theme)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await nav('Home')
+    await nav('Tasks')
     const date = page.locator('.dateTrigger').first()
     await date.click()
     await page.locator('.rdp-root').waitFor()
@@ -194,6 +207,25 @@ try {
         .click()
       if (tab === 'AI & search')
         await page.getByRole('combobox', { name: 'Embedding provider' }).waitFor()
+      if (tab === 'Automations') {
+        await choose('Object type', 'Tasks')
+        await page.getByRole('checkbox', { name: 'Only if' }).check()
+        await choose('Filter property', 'Project')
+        assert(await button('Create automation').isDisabled())
+        await pick('Project filter', 'Japan trip')
+        assert(await button('Create automation').isEnabled())
+        await page.setViewportSize({ width: 320, height: 810 })
+        const condition = page.getByRole('group', { name: 'Filter condition' })
+        await condition.scrollIntoViewIfNeeded()
+        const [property, operator, value] = await condition
+          .locator('.selectTrigger')
+          .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
+        assert.equal(property.y, operator.y)
+        assert.equal(property.x, value.x)
+        assert.equal(operator.right, value.right)
+        await inspect('phone-automation-' + theme)
+        await page.setViewportSize({ width: 1440, height: 900 })
+      }
       if (tab === 'Permissions') {
         await page.getByPlaceholder('Profile name').waitFor()
         await page.getByRole('checkbox', { name: 'Notes: Records read' }).check()

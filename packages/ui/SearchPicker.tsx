@@ -10,6 +10,7 @@ type Props = {
   selected: readonly string[]
   onSelect: (id: string) => void
   trigger?: ReactElement
+  placeholder?: string
   clearLabel?: string
   name?: string
   multiple?: boolean
@@ -22,18 +23,7 @@ export function SearchPicker({ trigger, name, ...props }: Props) {
   return (
     <Popover.Root open={open} onOpenChange={toggle}>
       {name && <Input type="hidden" name={name} value={value} />}
-      <Popover.Trigger asChild>
-        {trigger ?? (
-          <Action className="selectTrigger" aria-label={props.label}>
-            <span>
-              {(value && props.items.find((x) => x.id === value)?.title) ||
-                props.clearLabel ||
-                props.label}
-            </span>
-            <ChevronDown size={15} />
-          </Action>
-        )}
-      </Popover.Trigger>
+      <Popover.Trigger asChild>{trigger ?? defaultTrigger(props, value)}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           aria-label={props.label}
@@ -52,6 +42,18 @@ export function SearchPicker({ trigger, name, ...props }: Props) {
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+function defaultTrigger({ items, placeholder, clearLabel, label }: Props, value: string) {
+  const text = value
+    ? (items.find((x) => x.id === value)?.title ?? 'Unavailable')
+    : (placeholder ?? clearLabel ?? label)
+  return (
+    <Action className="selectTrigger" aria-label={text === label ? label : `${label}: ${text}`}>
+      <span>{text}</span>
+      <ChevronDown size={15} />
+    </Action>
   )
 }
 

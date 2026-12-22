@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { studioControls } from './studio-controls.ts'
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
 import { zipSync, strToU8, unzipSync } from 'fflate'
@@ -23,13 +24,8 @@ p.on('response', (r) => {
   }
   if (r.status() >= 400 && r.status() !== 401) errors.push(r.url() + ' ' + r.status())
 })
-const button = (name) => p.getByRole('button', { name, exact: true })
-async function choose(label, option) {
-  await p.getByRole('combobox', { name: label, exact: true }).click()
-  await p.getByRole('option', { name: option, exact: true }).click()
-}
+const { button, nav, choose, pick } = studioControls(p)
 const text = (name) => p.getByText(name, { exact: true })
-const nav = (name) => p.locator('aside').getByRole('button', { name, exact: true }).click()
 async function checkGraph() {
   // A horizontal or vertical SVG line can have a zero-area bounding box while still visible.
   await p.locator('.map line').first().waitFor({ state: 'attached' })
@@ -149,13 +145,30 @@ try {
     .waitFor()
   await button('Cancel').click()
   console.log('Table selection, persistent widths, date ranges and board defaults')
+  await button('Filter & sort').click()
+  await choose('Group by', 'Project')
+  await button('Filter').click()
+  await choose('Filter property', 'Project')
   await button('Save view').click()
+  assert(await button('Save').isDisabled())
+  await pick('Project filter', 'Japan trip')
   await p.getByLabel('View name').fill('My board ' + stamp)
   await button('Save').click()
   await p
     .locator('aside')
     .getByText('My board ' + stamp)
     .waitFor()
+  await p.getByRole('heading', { name: 'My board ' + stamp, exact: true }).waitFor()
+  await p.reload()
+  await p.locator('.board h2').filter({ hasText: 'Japan trip' }).waitFor()
+  assert.equal(await p.locator('.boardCard').count(), 1)
+  await p.locator('.boardCard').getByText('Book flights to Tokyo').waitFor()
+  assert.equal(await p.locator('.tools small').innerText(), '1 of 6 records')
+  await button('Filter & sort (1)').click()
+  assert.equal(await button('Project filter: Japan trip').innerText(), 'Japan trip')
+  await button('Remove filter').click()
+  assert.equal(await p.locator('.boardCard').count(), 6)
+  console.log('Project picker, saved filter, named board groups and row count after reload')
   await nav('Home')
   const task = p.locator('.taskCheck').first()
   const taskName = await task.getAttribute('aria-label')
@@ -206,9 +219,9 @@ try {
   await button('Filter & sort').click()
   await button('Filter').click()
   await choose('Filter property', 'Servings')
-  await p.getByPlaceholder('Value or @today').fill('4')
+  await p.getByLabel('Filter value').fill('4')
   await p.locator('.empty').filter({ hasText: 'No matching records.' }).waitFor()
-  await p.getByPlaceholder('Value or @today').fill('8')
+  await p.getByLabel('Filter value').fill('8')
   await servings.waitFor()
   console.log('Custom object, typed property, inline update, reload and filtering')
   await p.keyboard.press('Control+k')
@@ -224,10 +237,7 @@ try {
   console.log('Changes made by an API client appeared in Studio')
   await button('Add relation').click()
   await p.getByPlaceholder('Works at').fill('Trip plans')
-  await button('Related record').click()
-  const picker = p.getByRole('combobox', { name: 'Search Related record' })
-  await picker.fill('Japan trip')
-  await picker.press('Enter')
+  await pick('Related record', 'Japan trip')
   await button('Link page').click()
   await button('Saved').waitFor()
   const endpoint = `${url}/api/v1/records/${noteId}`
@@ -321,6 +331,10 @@ try {
   await button('Save to inbox').click()
   await p.getByRole('dialog').waitFor({ state: 'hidden' })
   await p.locator('aside .nav').filter({ hasText: 'Inbox' }).click()
+  await text('A quick thought ' + stamp).waitFor()
+  await button('Mark processed: A quick thought ' + stamp).click()
+  await text('A quick thought ' + stamp).waitFor({ state: 'hidden' })
+  await nav('Notes')
   await text('A quick thought ' + stamp).waitFor()
   await nav('Daily note')
   await editor.waitFor()

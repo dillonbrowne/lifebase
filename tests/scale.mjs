@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
+import { studioControls } from './studio-controls.ts'
 import { preview } from 'vite'
 import { initial } from '../packages/core/seed.ts'
 
@@ -36,8 +37,7 @@ try {
     errors.push(`Unexpected API call: ${path}`)
     return route.abort()
   })
-  const button = (name) => p.getByRole('button', { name, exact: true })
-  const nav = (name) => p.locator('aside').getByRole('button', { name, exact: true }).click()
+  const { button, nav } = studioControls(p)
   await p.goto(server.resolvedUrls.local[0])
   await button('View all').click()
   const recent = p.locator('.listRow')

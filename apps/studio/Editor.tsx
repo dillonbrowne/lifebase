@@ -50,10 +50,11 @@ import {
   Minimize2,
   Columns3,
 } from 'lucide-react'
-import { useWorkspace, active, api, openRecord, add, run } from './store'
+import { useWorkspace, active, activeById, api, openRecord, add, run } from './store'
 import { useCapabilities } from './Capabilities'
 import { enabledLayouts, type Entry, type Patch } from '../../packages/contracts'
-import { DataView, defaultView } from './Views'
+import { DataView } from './Views'
+import { defaultView } from './records/view'
 import { toast } from 'sonner'
 import {
   GripVertical,
@@ -73,7 +74,7 @@ function Embedded({ node, deleteNode }: NodeViewProps) {
     key = String(node.attrs['source'])
   const v = w.views.find((v) => v.id === key)
   const d = w.objects.find((x) => x.slug === (v?.kind ?? key))
-  const r = active(w).find((x) => x.id === key)
+  const r = activeById(w, key)
   return (
     <NodeViewWrapper className="embed" contentEditable={false}>
       <div className="row between">

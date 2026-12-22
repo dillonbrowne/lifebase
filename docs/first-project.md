@@ -12,17 +12,23 @@ A collection defines what you can store. A record is one item in it. Every recor
 
 ## Connect a task
 
-1. In **Tasks**, start a new task called `Reserve train seats`.
-2. Set **Project** to `Weekend in Kyoto`. Use the search box and press Enter to select the project. Choose a due date before departure.
-3. Save the task. Open **Board** and group by **Status**. Move the task to **In progress**, then switch to **Table** to see the same change.
+1. In **Tasks**, choose **New task** and enter `Reserve train seats`.
+2. Next to **Project**, choose **Add**. Type `Kyoto` and select `Weekend in Kyoto`. You can also use the arrow keys and Enter. Set **Due** to a date before departure and choose **Create task**.
+3. Return to **Tasks** in the sidebar. Change the layout from **Table** to **Board**. Under **Filter & sort**, check that **Group by** is set to **Status**.
+4. Drag the task to **In progress** or choose **In progress** from the menu on its card. Switch back to **Table**. The same task now has the new status.
 
 Use a relation like **Project** when you want to filter or group records. Use a link in your writing when you just want to jump between pages.
 
 ## Capture an idea on the way
 
-Press **⌘ J** on Mac or **Ctrl J** on Windows or Linux. Write `Ask Maya about the pottery workshop` and send it to **Inbox**. In the note, type `[[` and select `Weekend in Kyoto`. Open the link and look for the note under **Backlinks**.
+1. Choose **Quick capture** on Home or **Capture** at the bottom of your phone screen. The default shortcut is **⌘ J** on Mac or **Ctrl J** on Windows or Linux.
+2. Choose **Note**, enter `Ask Maya about the pottery workshop` and select **Save to inbox**.
+3. Open **Inbox** and select the note. In its document, type `[[` and select `Weekend in Kyoto`. Wait for **Saved**, then follow the link. Expand **Backlinks** on the project to find your note.
+4. Return to **Inbox**. Choose the checkmark (**Mark processed**) beside the note. This removes its `inbox` tag. The note and its link stay in **Notes**.
 
-Lost the connection? With Studio still open, choose **Save on device**. Return to **Inbox** in the same browser after reconnecting and send the draft. The draft stays on this device until you send it.
+**Lost the connection?** With Studio still open, use **Save on device** in Quick capture. After reconnecting, return to the same workspace and browser. In **Inbox → On this device**, choose **Send to inbox**. Check that the note appears in the regular list. **Discard** deletes the local draft. Clearing browser storage also removes unsent drafts.
+
+Local capture requires access to the whole record and is unavailable for Finance. A local draft won’t appear on your other devices until you send it.
 
 ## Find it tomorrow
 

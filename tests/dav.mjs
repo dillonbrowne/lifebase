@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium, request } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { generateVAPIDKeys, WebPushError } from 'web-push'
@@ -866,7 +867,7 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     const page = await context.newPage()
     page.setDefaultTimeout(9000)
     await page.goto('/')
-    const button = (name) => page.getByRole('button', { name, exact: true })
+    const { button } = studioControls(page)
     await button('Settings').first().click()
     await button('Device sync').click()
     await page.getByLabel('Connection', { exact: true }).click()

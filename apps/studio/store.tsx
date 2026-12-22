@@ -246,8 +246,9 @@ export function active(w: Workspace, kind?: string) {
   const index = visibleRows(w)
   return kind ? (index.byKind.get(kind) ?? []) : index.active
 }
-export function activeById(w: Workspace, id: string) {
-  return visibleRows(w).byId.get(id)
+export function activeById(w: Workspace, id: string, kind?: string) {
+  const row = visibleRows(w).byId.get(id)
+  return !kind || row?.kind === kind ? row : undefined
 }
 export function problem(err: unknown) {
   toast.error(

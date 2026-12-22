@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { reverseData } from '../packages/contracts/finance.ts'
@@ -263,7 +264,7 @@ await isolated(
       await context.addCookies([{ url: origin, name: 'lb', value: cookie.slice(3) }])
       const page = await context.newPage()
       page.setDefaultTimeout(9000)
-      const button = (name) => page.getByRole('button', { name, exact: true })
+      const { button } = studioControls(page)
       const workspace = await api('workspace')
       const definitions = workspace.objects.filter((x) => x.enabled)
       assert.equal(definitions.length, 33)

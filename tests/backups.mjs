@@ -5,6 +5,7 @@ import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import postgres from 'postgres'
 
 const {
@@ -65,7 +66,7 @@ try {
     if (r.url().endsWith('/backups')) console.log(r.request().method(), 'backups', r.status())
   })
   page.setDefaultTimeout(60000)
-  const button = (name) => page.getByRole('button', { name, exact: true })
+  const { button } = studioControls(page)
   await page.goto('/')
   await page.locator('aside').getByRole('button', { name: 'Settings', exact: true }).click()
   await button('Backups').click()

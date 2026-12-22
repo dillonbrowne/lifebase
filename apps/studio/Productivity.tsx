@@ -15,7 +15,7 @@ import {
 import { type Entry, type Definition, type Patch, day, shift } from '../../packages/contracts'
 import { ingredients, mapped, readField } from '../../packages/contracts/productivity'
 import { groupValue, isGroup, structuredSchema } from '../../packages/contracts/structured'
-import { api, run, acceptRecord, openRecord, active, useWorkspace, add } from './store'
+import { api, run, acceptRecord, openRecord, active, activeById, useWorkspace, add } from './store'
 import { useCapabilities } from './Capabilities'
 import { Finance } from './Finance'
 
@@ -231,7 +231,7 @@ function Travel({ r, d, edit }: Props) {
   const templates = w.objects.find(
     (x) => x.module?.id === 'checklists' && x.module.source === 'checklist_templates',
   )
-  const selected = templates ? active(w, templates.slug).find((x) => x.id === source) : undefined
+  const selected = templates ? activeById(w, source, templates.slug) : undefined
   const packing = mapped(d, 'packing')
   const items = r.data[packing]
   const options = templates ? active(w, templates.slug) : []

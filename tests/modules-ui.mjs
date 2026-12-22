@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import sharp from 'sharp'
 const url = process.env.LIFEBASE_TEST_URL
 if (!url) throw Error('Set LIFEBASE_TEST_URL to a disposable seeded instance')
@@ -12,7 +13,7 @@ const context = await browser.newContext({
 })
 const page = await context.newPage()
 page.setDefaultTimeout(9000)
-const button = (name) => page.getByRole('button', { name, exact: true })
+const { button } = studioControls(page)
 const label = (name) => page.getByLabel(name, { exact: true })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -110,13 +111,13 @@ try {
   assert.equal(await button('Typography').count(), 0)
   await button('Expand Design').click()
   await button('Move Design').click()
-  await button('Parent page').click()
+  await button('Parent page: No parent').click()
   await label('Search Parent page').waitFor()
   assert.equal(await page.getByRole('option', { name: 'Typography' }).count(), 0)
   await page.keyboard.press('Escape')
   await button('Cancel').click()
   await button('Move Typography').click()
-  await button('Parent page').click()
+  await button('Parent page: Design').click()
   await page.getByRole('option', { name: 'No parent' }).click()
   await button('Choose folder').click()
   await page.getByRole('option', { name: 'Top level' }).click()
@@ -128,7 +129,7 @@ try {
   assert.equal(moved.folderPath, '')
   await button('New folder').click()
   await label('Folder path').fill('Books/Arts')
-  await button('Choose a record').click()
+  await button('Choose a record: New entry').click()
   await page.getByRole('option', { name: 'Typography' }).click()
   await button('Create folder').click()
   await button('Add to folder Arts').click()

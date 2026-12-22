@@ -20,6 +20,7 @@ import {
   api,
   close,
   active,
+  activeById,
   add,
   openRecord,
   show,
@@ -65,9 +66,8 @@ function SearchPanel() {
       if (rows.length === 50) break
     }
     if (data && q === text.trim()) {
-      const records = new Map(all.map((r) => [r.id, r]))
       for (const hit of data) {
-        const row = records.get(hit.id)
+        const row = activeById(w, hit.id)
         if (row && can.allow(row.kind, 'search.read')) rows.push(row)
       }
     }

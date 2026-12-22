@@ -5,13 +5,14 @@ import Action from '../components/Action.astro'
 import QuestionList from '../components/QuestionList.astro'
 import Tour from '../components/Tour.astro'
 import { ChevronRight, ArrowRight, Database, KeyRound, History } from 'lucide-react'
+import { features } from '../lib/features'
 import { url, doc, version, objects, layouts, library } from '../lib/product'
 ---
 
 <Site
   home
   title="Lifebase · A self-hosted personal workspace"
-  description="Connect your notes, tasks, projects and everyday records in a personal workspace you run with Docker and PostgreSQL."
+  description="An open source personal CRM, notes and task workspace you host yourself, with CalDAV, CardDAV, private AI search and 13 optional modules."
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap">
@@ -26,8 +27,8 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
             <span>on your own server.</span>
           </h1>
           <p class="hero__lead">
-            Link notes, tasks and projects in Lifebase. Add any of {library.length} modules, from recipes
-            to personal finance.
+            Link your notes, tasks and the people in your life. Sync calendars and contacts with your
+            phone, and add any of {library.length} modules, from recipes to personal finance.
           </p>
           <div class="btn-row">
             <Action />
@@ -41,6 +42,30 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
     </div>
   </section>
   <Tour />
+  <section id="highlights" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>What’s in the workspace</h2>
+        <p>Each area works on its own and links to the rest.</p>
+      </div>
+      <ul class="highlights">
+        {features.map(({ name, id, summary }) => (
+          <li>
+            <a href={url(`features/#${id}`)}>
+              <h3>{name}</h3>
+              <p>{summary}</p>
+            </a>
+          </li>
+        ))}
+        <li>
+          <a href={url('features/#modules')}>
+            <h3>{library.length} modules</h3>
+            <p>{library.map((module) => module.name).join(', ')}.</p>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
   <section id="ownership" class="section ground-inverse">
     <div class="wrap">
       <div class="section-head">

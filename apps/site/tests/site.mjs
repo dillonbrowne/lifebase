@@ -63,6 +63,11 @@ for (const font of ['funnel-sans', 'funnel-display'])
   assert(fonts.includes(readFileSync(`node_modules/@fontsource-variable/${font}/LICENSE`, 'utf8')))
 const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
 assert.deepEqual(locations.sort(), [...routes.keys()].map((path) => new URL(path, target).href).sort())
+assert(
+  readFileSync('dist/robots.txt', 'utf8').includes(
+    `Sitemap: ${new URL(base + 'sitemap.xml', target).href}`,
+  ),
+)
 const search = JSON.parse(readFileSync('dist/search.json', 'utf8'))
 assert.deepEqual(
   new Set(search.map((entry) => entry.href)),

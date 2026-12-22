@@ -2,22 +2,75 @@
 import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
 import { ArrowUpRight, Plus } from 'lucide-react'
-import { features } from '../lib/features'
-import { catalog, defaults, layouts, library, objects, doc, url } from '../lib/product'
+import { features, syncColumns, syncMethods } from '../lib/features'
+import { catalog, library, objects, doc, url } from '../lib/product'
 import '../styles/catalog.css'
 const title = 'What you can do with Lifebase'
-const description = `Start with ${defaults.length} collections. Add modules as you need them, or build your own collection with formulas, linked records and saved views.`
+const total = features.reduce((sum, group) => sum + group.items.length, 0)
+const description = `${total} features for notes, people, plans and phone sync, plus ${library.length} optional modules. Run it all on your own server.`
 ---
 
 <Site title="Features and modules · Lifebase" description={description}>
   <div class="wrap catalog">
     <Intro title={title} description={description} href={url('compare/')} label="Compare alternatives" />
     <nav class="jump" aria-label="Feature sections">
-      <a href="#modules">Collections and modules</a>
-      {features.map(([name, slug]) => (
-        <a href={`#${slug}`}>{name}</a>
+      {features.map(({ name, id }) => (
+        <a href={`#${id}`}>{name}</a>
       ))}
+      <a href="#modules">Collections and modules</a>
     </nav>
+    {features.map(({ name, id, guide, summary, items }) => (
+      <section id={id}>
+        <div class="category">
+          <h2>{name}</h2>
+          <p>{summary}</p>
+          <a href={doc(guide)}>
+            Read the guide <ArrowUpRight size={17} />
+          </a>
+        </div>
+        <div>
+          <dl>
+            {items.map(([label, description]) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{description}</dd>
+              </div>
+            ))}
+          </dl>
+          {id === 'sync' && (
+            <div
+              class="table-scroll sync"
+              role="region"
+              aria-label="What each connection syncs"
+              tabindex="0"
+            >
+              <table>
+                <caption>What each connection syncs</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Connection</th>
+                    {syncColumns.map((column) => (
+                      <th scope="col">{column}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {syncMethods.map(([method, ...cells]) => (
+                    <tr>
+                      <th scope="row">{method}</th>
+                      {cells.map((cell) => (
+                        <td>{cell || <span aria-label="Not included">–</span>}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p>The Exchange and IMAP previews still need testing on physical iPhones.</p>
+            </div>
+          )}
+        </div>
+      </section>
+    ))}
     <section id="modules">
       <div class="category">
         <h2>
@@ -51,29 +104,5 @@ const description = `Start with ${defaults.length} collections. Add modules as y
         ))}
       </div>
     </section>
-    {features.map(([name, slug, items]) => (
-      <section id={slug}>
-        <div class="category">
-          <h2>{name}</h2>
-          <a href={doc(slug)}>
-            Read the guide <ArrowUpRight size={17} />
-          </a>
-        </div>
-        <dl>
-          {slug === 'organize' && (
-            <div>
-              <dt>{layouts.length} layouts</dt>
-              <dd>{layouts.join(', ')}. Enable the layouts you need for each collection.</dd>
-            </div>
-          )}
-          {items.map(([label, description]) => (
-            <div>
-              <dt>{label}</dt>
-              <dd>{description}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    ))}
   </div>
 </Site>

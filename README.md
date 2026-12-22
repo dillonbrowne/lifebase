@@ -1,22 +1,245 @@
 # Lifebase
 
-**A self-hosted workspace for your notes, tasks and everything else you keep track of.** Write documents, build your own databases, share pages with people you choose, and give AI tools only the access you allow.
+**Your notes, tasks, people, calendar and money in one private workspace you host yourself.** Lifebase combines a document editor like Notion, linked notes like Obsidian and a personal CRM, then syncs with the calendar, reminder and contact apps on your phone.
 
-[Quick start](#quick-start) · [Features](#features) · [Documentation](#documentation) · [Development](#development) · [License](#license)
+[Why Lifebase](#why-lifebase) · [Features](#features) · [Compare](#how-it-compares) · [Quick start](#quick-start) · [Documentation](#documentation) · [Development](#development) · [License](#license)
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
 > **Release candidate:** Install from source as shown below until a signed [release](https://github.com/dillonbrowne/lifebase/releases) is available.
 
+## Why Lifebase
+
+- **Everything connects.** A person links to their company, meetings, trips and the notes behind them. Every record is also a full document.
+- **It works with the apps you already use.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts. A Microsoft Exchange ActiveSync preview puts notes, reminders, calendar and contacts on an iPhone through one account.
+- **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with, without sales pipelines or per-seat pricing.
+- **AI stays under your control.** Semantic search runs on your server with no API key. Connect a chat model only if you want one, and limit what each AI tool can read or change.
+- **You own it.** Open source, self-hosted, exportable and backed by PostgreSQL.
+
 ## Features
 
-- **Write and organize.** Rich documents, Markdown, page links, folders and full revision history.
-- **Build your own databases.** Custom objects, relations and formulas, shown as a table, list, board, calendar, gallery, timeline, graph or canvas.
-- **Start with modules.** Add contacts, calendar, trips, recipes, habits, checklists and personal finance when you need them.
-- **Search by meaning, offline.** A bundled local model powers semantic search. Chat is optional and works with OpenRouter, OpenAI, Ollama or a compatible service.
-- **Share safely.** Pages start private. Share them with people or groups, and sign in with passkeys, email links, passwords or OIDC.
-- **Connect your tools.** REST API, TypeScript SDK, CLI, MCP, CalDAV, CardDAV and an iPhone sync preview.
-- **Keep your data.** Export to Markdown, CSV and JSON. Schedule backups, test them and restore into a separate copy.
+### Personal CRM
+
+Keep track of the people in your life and what you know about them.
+
+| Feature | What you get |
+| --- | --- |
+| **Rich contacts** | Photos, multiple emails, phones and addresses, birthday, job title, company and website. |
+| **Staying in touch** | Record when you last spoke and set a follow-up date. Home lists follow-ups due in the next 30 days. |
+| **Connected people** | Link people to organizations, meetings, trips, projects and books they recommended. |
+| **Notes on everyone** | Every person is also a full document with attachments, comments and history. |
+| **Personal reminders** | Set one-time or recurring reminders on any person or record. Snooze or dismiss them. |
+| **Custom relationships** | Add your own fields and named relationships with start and end dates. |
+| **Contacts on your phone** | Sync over CardDAV, including photos, or import and export vCard files. |
+
+### Phone, calendar and contact sync
+
+Use the apps already on your phone.
+
+| Feature | What you get |
+| --- | --- |
+| **CalDAV calendars** | Two-way events with recurrence, alarms, time zones and free/busy. |
+| **CalDAV reminders** | Share tasks as reminder lists with due dates, times, priority and completion. One list can cover a single folder. |
+| **CardDAV contacts** | Two-way contacts with photos, labeled numbers and addresses. |
+| **Exchange ActiveSync (preview)** | One iPhone account for notes, reminders, calendar and contacts. No email or recurring events. |
+| **IMAP Notes (preview)** | Plain-text notes over an encrypted connection, or capture only. |
+| **Calendar subscriptions** | A private link to a read-only calendar that you can revoke. |
+| **Calendar and contact feeds** | Pull in outside ICS and vCard feeds every 30 minutes. |
+| **iPhone setup** | QR pairing, Apple profiles without passwords and automatic discovery. |
+| **Siri and Shortcuts** | Recipes to capture and dictate notes, add tasks, save web pages, upload files, search, ask, check in habits and draft expenses. |
+| **Device control** | A separate password per connection. Make it read-only, set an expiry, pause, rotate or revoke it. |
+| **Home Screen app** | Install Studio on your phone, with push reminders. |
+| **Encrypted offline copy** | Save chosen collections in the browser under a passphrase, edit offline and sync later. |
+
+**What each connection syncs**
+
+| | Calendar | Reminders | Contacts | Notes |
+| --- | --- | --- | --- | --- |
+| **CalDAV** | Events, recurrence, alarms and free/busy | Tasks, due times and completion | | |
+| **CardDAV** | | | Details and photos | |
+| **Exchange ActiveSync (preview)** | Single events | Due dates and completion | Basic details | Plain text |
+| **IMAP (preview)** | | | | Plain text |
+| **Subscription link** | Read-only | | | |
+| **File import and export** | ICS | | VCF | Markdown |
+
+> The Exchange and IMAP previews still need testing on physical iPhones. Use CalDAV for recurring events and alarms.
+
+### Notes and writing
+
+Write first and organize later.
+
+| Feature | What you get |
+| --- | --- |
+| **Quick capture** | Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut. |
+| **Photos and voice memos** | Capture from your camera or record up to three minutes of audio. |
+| **Email to Inbox** | Turn forwarded messages into notes with a mail forwarder. |
+| **Daily journal** | Open or create today's entry in one step. |
+| **Rich documents** | Slash commands, Markdown source, attachments, covers, nested pages and embedded views. |
+| **Wiki links** | Link pages, headings and blocks, with aliases and backlinks. |
+| **Knowledge graph** | Explore links, relationships and hierarchy across the workspace. |
+| **Conflict handling** | Compare versions when two edits collide and keep both if you need to. |
+| **History and recovery** | Autosave, local drafts, revision restore and reversible trash. |
+
+### Databases and views
+
+Give anything its own collection.
+
+| Feature | What you get |
+| --- | --- |
+| **Custom collections** | Create your own record types, default content, page sections and layout. |
+| **35 field types** | Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, measurements and more. |
+| **Relations, formulas and rollups** | Link records, calculate values, and count, sum or average linked records. |
+| **Eight layouts** | Table, list, board, calendar, gallery, timeline, graph and canvas. |
+| **Saved views** | Filter, sort and group, use rolling dates, then pin or embed the result. |
+| **Folders and hierarchy** | Nest records and browse folder paths in the collections you choose. |
+| **Bulk editing** | Change up to 100 table rows together, with keyboard navigation. |
+| **Schema history** | Preview, review and revert changes to a collection's structure. |
+
+### Tasks, projects and automation
+
+See what needs doing and let rules handle the routine.
+
+| Feature | What you get |
+| --- | --- |
+| **Tasks** | Status, priority, due date and time, time zone and project. |
+| **Repeating tasks** | Completing a daily, weekly or monthly task creates the next one. |
+| **Projects and goals** | Track progress and deadlines, and connect projects to goals. |
+| **Drag to plan** | Move cards between columns and reschedule on the calendar or timeline. |
+| **Automation rules** | Act when a record is created or changed, or once a day. Set fields, add tags or create linked tasks. |
+| **Home dashboard** | Arrange widgets for tasks, agenda, projects, goals, timeline, checklists, renewals and saved views. |
+| **Themes and shortcuts** | Light and dark modes, seven accents or your own color, density and keyboard shortcuts. |
+
+### Modules for everyday life
+
+Turn on what you need. Everything links together.
+
+| Module | What it does |
+| --- | --- |
+| **Contacts** | Photos, labeled details and follow-ups for people |
+| **Calendar** | Meetings with attendees, locations and time zones |
+| **Personal finance** | Accounts, credit cards, transactions, transfers and budgets |
+| **Trips** | Itineraries, reservations, packing lists and local arrival times |
+| **Recipes** | Scaled ingredients, step timers, meal plans and shopping lists |
+| **Habits** | Weekly targets, daily check-ins and measurements |
+| **Checklists** | Reusable templates with a fresh copy for each run |
+| **Subscriptions** | Prices and renewal dates |
+| **Home inventory** | Belongings, receipts, serial numbers and warranties |
+| **Vehicles** | Make, year and mileage |
+| **Books** | Reading status, ratings and who recommended them |
+| **Homelab** | Hosts, services, domains and renewals |
+| **Codex** | Coding standards, snippets and decisions your AI tools can look up |
+
+You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
+
+### AI and search
+
+Useful without an AI account, and under your control with one.
+
+| Feature | What you get |
+| --- | --- |
+| **Private semantic search** | A bundled model finds pages by meaning on your own server, with no API key. |
+| **Hybrid ranking** | Combines meaning, full text and close spelling with tags and property filters. |
+| **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
+| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
+| **Supervised agents** | Run by hand, daily or weekly with limited access. Approve each proposed change. |
+| **MCP server** | Connect AI assistants with OAuth and choose which collections they can use. |
+| **Code Mode** | An optional sandbox with no network lets an assistant run code against permitted data. |
+| **Codex for coding agents** | Serve approved coding standards by repository, language, framework and file. |
+| **Financial privacy** | Finance records stay out of external AI unless you opt in. |
+
+### Sharing and sign-in
+
+Private until you decide otherwise.
+
+| Feature | What you get |
+| --- | --- |
+| **Workspaces** | A personal workspace for each account, plus shared ones for family or a team. |
+| **Page sharing** | Give people or groups view, comment, edit or manage access. |
+| **Guests and public links** | Invite guests to single pages or create read-only links that expire. |
+| **Spaces** | Pages can inherit access from a space or a parent page. |
+| **Comments and assignments** | Discuss a page, mention people and assign follow-ups. |
+| **Cross-workspace sharing** | Share a page into another workspace, read-only by default. |
+| **Passkeys and email links** | Sign in without a password. Passwords are optional. |
+| **Single sign-on** | OpenID Connect with Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Entra, Google and others. |
+| **Recovery codes** | Eight single-use codes for when you lose a passkey. |
+
+### Permissions and audit
+
+Give each person and tool only what it needs.
+
+| Feature | What you get |
+| --- | --- |
+| **Permission profiles** | Reusable, versioned rules for members, groups, keys and agents. |
+| **Field-level access** | Choose which fields can be read or changed, with explicit denials. |
+| **Service accounts** | Separate identities for integrations. |
+| **Access inspector** | Check what a member or key can do, down to a record and field. |
+| **Audit log** | Review recent decisions, who made them and with which credential. |
+| **Live revocation** | Reduced or revoked access applies to the next request. |
+
+### Import, export and backup
+
+Bring your data in and take it with you.
+
+| Feature | What you get |
+| --- | --- |
+| **Import** | Notion exports, Obsidian vaults, Markdown, CSV, vCard, iCalendar and single pages from the Notion API. |
+| **Export** | One ZIP with Markdown, CSV, JSON, attachments and a readable HTML copy. |
+| **Attachment storage** | Keep files on disk, in PostgreSQL or in S3-compatible storage. Identical files are stored once. |
+| **Scheduled backups** | Automatic snapshots with daily, weekly and monthly retention. |
+| **Encrypted S3 copies** | Off-site backups encrypted with your own recovery key. |
+| **Restore drills** | Prove a backup works by restoring it to a temporary database. |
+| **Safe recovery** | Restore into a separate copy, switch to it and roll back if needed. |
+
+### Developer tools
+
+Build on the same API that Studio uses.
+
+| Feature | What you get |
+| --- | --- |
+| **REST API** | Every operation Studio uses, with an OpenAPI 3.1 contract and a built-in reference. |
+| **TypeScript SDK and CLI** | Typed client, runtime validation and a command-line tool. |
+| **Scoped API keys** | Limit a key by collection, field, interface, expiry and usage. |
+| **Webhooks** | Signed change events with automatic retries. |
+| **Module SDK** | Define your own modules in JSON or TypeScript. |
+
+### Hosting and operations
+
+Start on one machine and grow when you need to.
+
+| Feature | What you get |
+| --- | --- |
+| **Docker Compose** | Run the app and database on one machine. |
+| **Kubernetes** | A Helm chart with ordered migrations and separate API and worker deployments. |
+| **Replicas** | One to five API replicas with independent workers and no sticky sessions. |
+| **PostgreSQL core** | Records, search, permissions and the job queue live in one database. |
+| **Optional cache** | In-memory or Valkey caching. Everything works without it. |
+| **System health** | See backups, indexing, jobs, database and API latency in Studio. |
+| **OpenTelemetry** | Optional metrics, traces and logs with nine Grafana dashboards. |
+
+## How it compares
+
+| | Lifebase | Notion | Obsidian | Baserow | Salesforce |
+| --- | --- | --- | --- | --- | --- |
+| **Made for** | Your whole life in one place | Team documents and projects | Personal notes in files | Database tools and apps | Company sales teams |
+| **Hosting** | Your server | Notion’s cloud | Your devices | Cloud or self-hosted | Salesforce’s cloud |
+| **Open source** | Yes, AGPL-3.0 | No | No | Yes, MIT, with paid features | No |
+| **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | A business record such as a lead or account |
+| **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Lists, reports and sales pipelines |
+| **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Built for business sales |
+| **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | Business email and calendar integrations |
+| **Exchange ActiveSync server** | Preview | No | No | No | No |
+| **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | No |
+| **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans | Yes |
+| **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser | Web and mobile apps |
+| **Moving data out** | Markdown, CSV, JSON, HTML and attachments in a ZIP | HTML, Markdown and CSV | Copy the folder | Table and view exports including CSV | CSV files |
+
+**Another tool may suit you better:**
+- **Notion** if you want a polished hosted service with native apps and no server to run.
+- **Obsidian** if you want your notes to be plain files that work fully offline.
+- **Baserow** if you want to build forms and apps around relational tables.
+- **Salesforce** if you run a sales team and need pipelines, forecasting and email tracking.
+
+Lifebase asks more of you: you run the server, keep it updated and look after backups. It's also a release candidate and has no native mobile app. Comparison last checked in December 2026.
 
 ## Quick start
 

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { match } from '../apps/site/src/lib/search'
-import { objects, library, defaults } from '../apps/site/src/lib/product'
+import { objects, library, defaults, layouts } from '../apps/site/src/lib/product'
+import { features, comparison, syncMethods } from '../apps/site/src/lib/features'
+import { kinds } from '../packages/contracts'
+import { readFileSync } from 'node:fs'
 import { chapters } from '../packages/content/chapters'
 import { excerpt, plainText } from '../packages/content/markdown'
 import { localLink } from '../packages/content/links'
@@ -54,6 +57,23 @@ describe('canonical Markdown', () => {
 })
 
 describe('public feature inventory', () => {
+  it('lists the same features, modules and comparison in the README and on the site', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    for (const { name, items } of features) {
+      expect(readme).toContain(`### ${name}\n`)
+      for (const [label, text] of items) expect(readme).toContain(`| **${label}** | ${text} |`)
+    }
+    for (const kit of library) expect(readme).toContain(`| **${kit.name}** |`)
+    for (const [label, , ...cells] of comparison)
+      expect(readme).toContain(`| **${label}** | ${cells.join(' | ')} |`)
+    for (const [method] of syncMethods) expect(readme).toContain(`| **${method}** |`)
+  })
+  it('states the real number of layouts and field types', () => {
+    const labels = features.flatMap((group) => group.items.map(([label]) => String(label)))
+    expect(layouts).toHaveLength(8)
+    expect(labels).toContain('Eight layouts')
+    expect(labels).toContain(`${kinds.length} field types`)
+  })
   it('counts People once and includes the contacts extension', () => {
     expect(library).toHaveLength(13)
     expect(objects.size).toBe(33)

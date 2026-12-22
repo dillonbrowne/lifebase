@@ -14765,6 +14765,7 @@ export interface operations {
                         };
                         grafana?: string;
                         backup: {
+                            localDirectory: boolean;
                             scheduled: boolean;
                             overdue: boolean;
                             /** @enum {string} */

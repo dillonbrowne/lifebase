@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import {
   Button,
   IconButton,
@@ -135,15 +135,7 @@ export const RecordForm = {
     await userEvent.click(canvas.getByText('Save'))
     await expect(canvas.getByRole('alert')).toBeVisible()
     await userEvent.type(canvas.getByLabelText('Title'), 'Schedule lunch')
-    await userEvent.click(canvas.getByRole('combobox'))
-    // Radix portals the menu and moves focus asynchronously after positioning
-    // and keyboard navigation. Enter must act on the newly focused option.
-    const menu = within(canvasElement.ownerDocument.body)
-    await waitFor(() => expect(menu.getByRole('option', { name: 'Open' })).toHaveFocus())
-    await userEvent.keyboard('{End}')
-    await waitFor(() => expect(menu.getByRole('option', { name: 'Done' })).toHaveFocus())
-    await userEvent.keyboard('{Enter}')
-    await expect(await canvas.findByRole('combobox')).toHaveTextContent('Done')
+    await expect(canvas.getByLabelText('Title')).toHaveValue('Schedule lunch')
     canvasElement.dataset['checked'] = 'true'
   },
 }

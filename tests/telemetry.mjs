@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -15,6 +16,8 @@ await mkdir('test-results', { recursive: true })
 const dir = await mkdtemp(resolve('test-results', 'otel-'))
 const sinks = `http://${network}-collector:4318`
 const port = (n) => docker('port', network, n).split(':').at(-1)
+const identity = randomBytes(32).toString('hex')
+const wrapping = randomBytes(32).toString('hex')
 const probe = async (name, options) => {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('OTEL_') && !k.startsWith('LIFEBASE_')),
@@ -25,6 +28,8 @@ const probe = async (name, options) => {
     {
       env: {
         ...env,
+        BETTER_AUTH_SECRET: identity,
+        LIFEBASE_WRAPPING_KEY: wrapping,
         LIFEBASE_LOG_REQUESTS: 'true',
         OTEL_SERVICE_NAME: name,
         OTEL_EXPORTER_OTLP_TIMEOUT: '1000',
@@ -70,6 +75,7 @@ await new Promise((resolve) => server.close(resolve))
 await probe('disconnected', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${spare}` })
 await probe('scrape', {
   OTEL_METRICS_EXPORTER: 'prometheus',
+  OTEL_EXPORTER_PROMETHEUS_HOST: '127.0.0.1',
   OTEL_EXPORTER_PROMETHEUS_HOST: '127.0.0.1',
   OTEL_EXPORTER_PROMETHEUS_PORT: String(spare),
 })

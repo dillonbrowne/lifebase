@@ -43,6 +43,7 @@ export const health = z.object({
     .optional(),
   grafana: z.string().optional(),
   backup: z.object({
+    localDirectory: z.boolean(),
     scheduled: z.boolean(),
     overdue: z.boolean(),
     destination: z.enum(['local', 's3']),

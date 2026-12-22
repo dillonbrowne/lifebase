@@ -56,6 +56,7 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
     await button('Settings').click()
     await button('System health').click()
     await page.getByText('Local restore drill').waitFor()
+    await page.getByText('API / worker replicas').waitFor()
     await scan('system-health')
     await page.setViewportSize({ width: 375, height: 812 })
     await scan('system-health-mobile')

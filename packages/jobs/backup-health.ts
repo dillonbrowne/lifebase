@@ -134,6 +134,7 @@ export async function backupHealth() {
   size.record(data.bytes)
   return {
     ...data,
+    localDirectory: !!root,
     lastSwitch,
     scheduled: !!settings.schedule,
     destination: settings.destination,

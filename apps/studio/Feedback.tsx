@@ -202,7 +202,7 @@ export function SystemHealth() {
         Schedule: b.overdue ? 'Overdue' : b.scheduled ? 'On schedule' : 'Manual only',
         'Last backup run':
           b.lastFailure > b.lastSuccess ? 'Failed · ' + when(b.lastFailure) : when(b.lastSuccess),
-        ...(!data.replicas && {
+        ...(b.localDirectory && {
           'Local snapshot': when(b.local),
           'Local restore drill': drill(b.localDrill, b.localDrillFailure),
         }),

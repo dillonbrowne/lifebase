@@ -60,7 +60,7 @@ try {
   if (suite === 'integration' || suite === 'productivity') {
     env.ACCOUNT_BROWSER = 'true'
     await run(suite)
-  } else if (['modules', 'dav', 'passwordless', 'performance', 'cache'].includes(suite)) {
+  } else if (['modules', 'dav', 'passwordless', 'performance', 'cache', 'telemetry'].includes(suite)) {
     if (suite === 'performance') env.TEST_CACHE_BENCHMARK = 'true'
     await run(suite)
   } else {

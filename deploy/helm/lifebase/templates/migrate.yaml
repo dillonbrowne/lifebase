@@ -1,4 +1,4 @@
-{{- $migrate := dict "root" . "component" "migrate" "role" "migrate" }}
+{{- $migrate := dict "root" . "component" "migrate" "role" "migrate" "waitForDatabase" true }}
 apiVersion: batch/v1
 kind: Job
 metadata:

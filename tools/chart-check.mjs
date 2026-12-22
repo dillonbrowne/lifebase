@@ -212,7 +212,8 @@ try {
       },
     },
   )
-  kubectl(['rollout', 'status', 'deployment/postgres', '--timeout=180s'])
+  // The current chart waits for a database that is still starting.
+  if (previous) kubectl(['rollout', 'status', 'deployment/postgres', '--timeout=180s'])
 
   if (previous) helm(['install'], { image: locate(args['previous-image']) }, previous)
   else helm(['install'])

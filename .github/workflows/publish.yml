@@ -117,15 +117,7 @@ jobs:
         if: '!inputs.image_only'
         run: |
           mv quality/dist dist
-          cp images/*.spdx.json dist/release/
-          cp -R deploy/helm/lifebase dist/chart
-          cp LICENSE NOTICE dist/chart/
-          node tools/release.ts --pin
-          helm package dist/chart --destination dist/release
-          cd dist/release
-          echo "$IMAGE@$RELEASE_DIGEST" > image.txt
-          sha256sum ./* > SHA256SUMS
-          sha256sum -c SHA256SUMS
+          bash tools/package-release.sh
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         if: '!inputs.image_only'
         with: {subject-path: 'dist/release/*'}
@@ -160,7 +152,8 @@ jobs:
             helm push "dist/release/lifebase-$VERSION.tgz" "oci://${CHART%/*}"
             pull
           fi
-          # Packaging is not byte-reproducible. Accept an existing version only for the same image.
+          # Never sign contents different from the attested release archive.
+          cmp "dist/release/lifebase-$VERSION.tgz" "published/lifebase-$VERSION.tgz"
           tar -xzOf "published/lifebase-$VERSION.tgz" lifebase/values.yaml | grep -Fqx "  digest: $RELEASE_DIGEST"
           digest=$(sed -n 's/^Digest: //p' chart.log)
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]

@@ -81,6 +81,11 @@ export function pinCompose(compose: string, digest: string) {
 // Published charts reference the signed index, never a tag.
 export function pinChart(values: string, digest: string) {
   assert.match(digest, /^sha256:[a-f0-9]{64}$/)
+  assert.match(
+    values,
+    /^  repository: ghcr\.io\/dillonbrowne\/lifebase$/m,
+    'Unexpected image repository',
+  )
   const parts = values.split("\n  digest: ''\n")
   assert.equal(parts.length, 2, 'Expected one empty chart image digest')
   return parts.join(`\n  digest: ${digest}\n`)
@@ -131,6 +136,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const [file, pin] of [
       ['dist/release/compose.yaml', pinCompose],
       ['dist/chart/values.yaml', pinChart],
+      ['dist/release/helm-defaults.yaml', pinChart],
     ] as const)
       writeFileSync(file, pin(readFileSync(file, 'utf8'), digest))
   } else {

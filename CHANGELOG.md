@@ -4,6 +4,14 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 
 ## 2026.12.0-rc.1
 
+This first release candidate is for self-hosters testing installation, upgrades and everyday use. [Verify the checksums and signed image](docs/UPGRADES.md#install-a-published-release) before starting. Use the exact candidate version for Helm. The Compose bundle and chart select the same image by digest.
+
+### Known limitations
+
+- Lifebase has a responsive web app, not a native mobile app. Custom sync folders and IMAP Notes are Preview. Additional iPhone calendars, contact lists, reminder lists and note folders still need physical-device validation. See [iPhone setup](docs/apple-sync.md).
+- Android Exchange ActiveSync is Preview and depends on the client. For calendars and contacts use a compatible CalDAV and CardDAV client such as DAVx⁵.
+- The Kubernetes chart does not provide Code Mode or direct IMAP. Use the Compose sandbox for Code Mode. Configure encrypted S3 backups for ephemeral deployments.
+
 ### Added
 
 - One PostgreSQL-backed runtime for every deployment size. `all` runs migration, API and jobs together. The first upgrade imports existing recovery state and disk attachments. Keep the original volumes mounted and follow the [upgrade instructions](docs/UPGRADES.md#upgrade-an-installation). Database activation and rollback now require offline maintenance.

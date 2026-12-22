@@ -175,11 +175,12 @@ async function clusterCheck(id, checkDevice, cursor) {
     }
   }
 }
-async function start() {
+async function start(retainSession = false) {
   compose('up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '120')
   for (const path of ['/health', '/ready', '/'])
     assert((await fetch(origin + path, { headers: { connection: 'close' } })).ok)
-  await call('login', { password: env.LIFEBASE_PASSWORD })
+  if (!retainSession) await call('login', { password: env.LIFEBASE_PASSWORD })
+  else assert((await api('workspace')).objects.length > 0, 'Original session lost during upgrade')
   assert.equal(compose('exec', '-T', 'lifebase', 'id', '-un'), 'node')
   const id = compose('ps', '-q', 'sandbox')
   assert.equal(
@@ -199,11 +200,11 @@ async function start() {
 }
 const fingerprint = () =>
   sql(`select json_build_array(
-  (select md5(string_agg(value::text,'' order by id)) from records),
-  (select md5(string_agg(snapshot::text,'' order by seq)) from revisions),
-  (select md5(string_agg(checksum,'' order by id)) from attachments),
-  (select md5(string_agg(value::text,'' order by slug)) from object_types),
-  (select md5(string_agg(row_to_json(m)::text,'' order by principal)) from members m)
+  (select md5(jsonb_agg(jsonb_build_array(id,kind,value) order by id)::text) from records),
+  (select md5(jsonb_agg(jsonb_build_array(seq,id,actor,event,snapshot) order by seq)::text) from revisions),
+  (select md5(jsonb_agg(jsonb_build_array(id,name,mime,bytes,checksum) order by id)::text) from attachments),
+  (select md5(jsonb_agg(jsonb_build_array(tenant,slug,value) order by tenant,slug)::text) from object_types),
+  (select md5(jsonb_agg(m order by tenant,principal)::text) from members m)
 )`)
 try {
   await start()
@@ -254,8 +255,10 @@ try {
     caching = true
     compose('pull', '--quiet', 'valkey')
   }
-  await start()
-  assert.equal((await api('release')).version, manifest.version)
+  await start(true)
+  const release = await api('release')
+  assert.equal(release.version, manifest.version)
+  if (process.env.GITHUB_SHA) assert.equal(release.revision, process.env.GITHUB_SHA.slice(0, 12))
   // Existing installations keep their own schema (verified by fingerprint).
   // Only a clean install must match every field advertised in the catalog.
   if (!previous) {

@@ -5,6 +5,9 @@ on:
       version:
         required: true
         type: string
+      image_only:
+        required: true
+        type: boolean
 permissions: {}
 concurrency: lifebase-registry
 jobs:
@@ -23,6 +26,7 @@ jobs:
       IMAGE: ghcr.io/dillonbrowne/lifebase
       CHART: ghcr.io/dillonbrowne/charts/lifebase
       RELEASE_VERSION: ${{ inputs.version }}
+      IMAGE_ONLY: ${{ inputs.image_only }}
     steps:
       - name: Require an actual owner approval for this run before any write
         env:
@@ -97,6 +101,7 @@ jobs:
           push-to-registry: true
           create-storage-record: false
       - name: Pin installation assets to the signed index
+        if: '!inputs.image_only'
         run: |
           mv quality/dist dist
           cp images/*.spdx.json dist/release/
@@ -109,6 +114,7 @@ jobs:
           sha256sum ./* > SHA256SUMS
           sha256sum -c SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        if: '!inputs.image_only'
         with: {subject-path: 'dist/release/*'}
       - name: Promote index and verify aliases
         env:
@@ -117,7 +123,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           read -ra tags <<< "$ALIASES"
           for tag in "${tags[@]}"; do
-            if [[ "$tag" == "$VERSION" ]]; then
+            if [[ "$tag" == "$VERSION" || "$tag" == "sha-$GITHUB_SHA" ]]; then
               if existing=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}' 2>lookup.log); then
                 test "$existing" = "$RELEASE_DIGEST"
                 continue
@@ -128,7 +134,17 @@ jobs:
             docker buildx imagetools create -t "$IMAGE:$tag" "$IMAGE@$RELEASE_DIGEST"
             test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$RELEASE_DIGEST"
           done
+      - name: Verify public image access without registry credentials
+        run: |
+          {
+            echo "Signed image: \`$IMAGE@$RELEASE_DIGEST\`"
+            echo "Tags: \`$ALIASES\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::For the first push, set the lifebase package to Public at https://github.com/users/dillonbrowne/packages/container/lifebase/settings"
+          export PUBLIC_IMAGE_WAIT=600
+          bash tools/check-public-image.sh "${ALIASES%% *}" "$RELEASE_DIGEST"
       - name: Publish and sign the Helm chart
+        if: '!inputs.image_only'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -150,6 +166,7 @@ jobs:
           cosign sign --yes "$CHART@$digest"
           cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$CHART@$digest"
       - name: Publish GitHub Release
+        if: '!inputs.image_only'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -297,12 +297,13 @@ export const answer = z.object({
 })
 export type Answer = z.infer<typeof answer>
 export function slug(s: string) {
-  return s
+  const normalized = s
     .toLowerCase()
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^[_0-9]+|_+$/g, '')
-    .slice(0, 52)
+    .replace(/^[_0-9]+/, '')
+  // Normalization collapses all separators to a single underscore.
+  return normalized.replace(/_$/, '').slice(0, 52)
 }
 
 type EditorKind =
@@ -401,7 +402,8 @@ export function related(r: Entry, def: Definition) {
   ]
 }
 export function mentions(text: string) {
-  return [...text.matchAll(/\[\[([^\]#|]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g)].map(
+  // A new opening bracket ends a malformed candidate. Never rescan its tail.
+  return [...text.matchAll(/\[\[([^[\]#|]+)(?:#[^[\]|]+)?(?:\|[^[\]]+)?\]\]/g)].map(
     (m) => m[1]?.trim().toLowerCase() ?? '',
   )
 }

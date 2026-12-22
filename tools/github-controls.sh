@@ -119,6 +119,7 @@ else
     verify /dependency-graph/sbom '(.sbom.packages | length) > 0'
     verify '/secret-scanning/alerts?state=open&per_page=1' 'length == 0'
     verify '/dependabot/alerts?state=open&severity=high,critical&per_page=1' 'length == 0'
+    verify '/code-scanning/alerts?ref=refs/heads/main&state=open&severity=critical,high,error&per_page=1' 'length == 0'
   fi
   if [[ "$mode" == --verify-public ]]; then
     run=$(api "/actions/workflows/ci.yml/runs?branch=main&event=workflow_dispatch&status=success&head_sha=$revision" --jq '.workflow_runs[0].id // empty')
@@ -128,7 +129,6 @@ else
     fi
     verify "/actions/runs/$run/jobs?per_page=100" '
       [.jobs[] | select(.conclusion == "success") | .name] | contains(["codeql","gate","site","images (amd64)","images (arm64)"])'
-    verify '/code-scanning/alerts?state=open&severity=error&per_page=1' 'length == 0'
     test "$(api /commits/main --jq .sha)" = "$revision"
   fi
   echo 'Public repository controls passed.'

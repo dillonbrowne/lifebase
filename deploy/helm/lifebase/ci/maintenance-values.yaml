@@ -1,0 +1,6 @@
+url: https://life.example.org
+existingSecret: lifebase
+maintenance:
+  action: attachments
+  extraVolumes: [{ name: files, persistentVolumeClaim: { claimName: old-files, readOnly: true } }]
+  extraVolumeMounts: [{ name: files, mountPath: /app/.lifebase/files, readOnly: true }]

@@ -12,7 +12,7 @@ Use the standard Compose setup for a single server. Use this deployment for repl
 
 ## Shared configuration
 
-Provision PostgreSQL 17 with pgvector and pg_trgm, and use a direct **session** connection to the writer. Transaction pooling cannot retain the maintenance fence. The database user needs the normal Lifebase migration privileges and `CREATEDB` for recovery. Keep the original database available after cutover: `lb_control` there holds the active/previous/candidate pointers, cache epoch, wrapped backup configuration, health, heartbeats and device throttles. Treat it as part of your PostgreSQL backup/PITR plan. A lost control connection terminates the affected process so it will re-read the pointer on restart.
+Provision PostgreSQL 17 with pgvector and pg_trgm, and use a direct **session** connection to the writer. Transaction pooling cannot retain the maintenance fence. The database user needs the normal Lifebase migration privileges and `CREATEDB` for recovery; see [database accounts](../deploy/helm/lifebase/README.md#1-prepare-the-database) for a setup without a superuser. Keep the original database available after cutover: `lb_control` there holds the active/previous/candidate pointers, cache epoch, wrapped backup configuration, health, heartbeats and device throttles. Treat it as part of your PostgreSQL backup/PITR plan. A lost control connection terminates the affected process so it will re-read the pointer on restart.
 
 Give all roles the same protected environment file or injected secrets. For a new installation generate separate random values with `openssl rand -hex 32` for each secret below. For existing installations follow the conversion procedure first.
 
@@ -49,18 +49,7 @@ For Code Mode on a single Docker host, append `-f deploy/cluster-code.compose.ya
 
 ## Kubernetes
 
-Replace `lifebase:release` in both manifests with your immutable private image reference. Apply in the intended namespace, with an existing Secret named `lifebase` or one created from the configuration above. The Service has no external ingress by default.
-
-```sh
-kubectl create secret generic lifebase --from-env-file="$LIFEBASE_CLUSTER_ENV"
-job=$(kubectl create -f deploy/kubernetes/migrate.yaml -o name)
-kubectl wait --for=condition=complete --timeout=300s "$job"
-kubectl apply -f deploy/kubernetes/replicas.yaml
-kubectl rollout status deployment/lifebase-api
-kubectl rollout status deployment/lifebase-worker
-kubectl scale deployment/lifebase-api --replicas=5
-kubectl scale deployment/lifebase-worker --replicas=2
-```
+Use the [Helm chart](../deploy/helm/lifebase/README.md). It runs the migration as a pre-install and pre-upgrade hook, then starts the API and worker Deployments from the same settings. Supply an external PostgreSQL server and an existing Secret with the credentials above. Code Mode and direct IMAP Notes sync are unavailable: the sandbox needs a pod without network access, and Notes needs separate TCP routing.
 
 `/health` checks liveness. `/ready` checks the active database and vector support. SIGTERM stops admissions and allows up to 30 seconds for HTTP drain; allow at least 45 seconds before forced termination. Use surge rollouts only for schema-compatible versions. For incompatible migrations, drain first and take a verified recovery point. Keep the previous image and database until validation finishes.
 
@@ -100,7 +89,7 @@ docker compose -f deploy/cluster.compose.yaml run --rm --no-deps \
 docker compose -f deploy/cluster.compose.yaml up -d
 ```
 
-For Kubernetes scale both deployments to zero, wait for termination, and run the migration Job with the same three overrides instead of `LIFEBASE_ROLE=migrate`. Run a normal migration Job before scaling back up. Use `rollback` with the exact previous database name to switch back. Both operations reset sessions and change the cache epoch. Neither merges later edits. A failed target check leaves the active pointer unchanged.
+For Kubernetes follow [offline maintenance](../deploy/helm/lifebase/README.md#offline-maintenance) in the chart guide. Use `rollback` with the exact previous database name to switch back. Both operations reset sessions and change the cache epoch. Neither merges later edits. A failed target check leaves the active pointer unchanged.
 
 ## Cache modes
 

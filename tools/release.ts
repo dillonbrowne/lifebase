@@ -57,9 +57,28 @@ export function pinCompose(compose: string, digest: string) {
   return parts.join(`${image}@${digest}}`)
 }
 
+// Published charts reference the signed index, never a tag.
+export function pinChart(values: string, digest: string) {
+  assert.match(digest, /^sha256:[a-f0-9]{64}$/)
+  const parts = values.split("\n  digest: ''\n")
+  assert.equal(parts.length, 2, 'Expected one empty chart image digest')
+  return parts.join(`\n  digest: ${digest}\n`)
+}
+
+// The promotion runner installs no dependencies, so read the two scalar lines directly.
+export function checkChart(chart: string, version: string) {
+  for (const key of ['version', 'appVersion'])
+    assert.equal(
+      new RegExp(`^${key}: (\\S+)`, 'm').exec(chart)?.[1],
+      version,
+      `Helm chart ${key} is out of sync`,
+    )
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_ENV, GITHUB_SHA, RELEASE_VERSION } = process.env
   assert.equal(manifest.version, releases['.'], 'Release Please manifest is out of sync')
+  checkChart(readFileSync('deploy/helm/lifebase/Chart.yaml', 'utf8'), manifest.version)
   const notes = releaseNotes(manifest.version, readFileSync('CHANGELOG.md', 'utf8'))
   const mode = process.argv[2]
   if (mode === '--publish') {
@@ -70,8 +89,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nALIASES=${aliases.join(' ')}\n`)
     writeFileSync('release-notes.md', notes)
   } else if (mode === '--pin') {
-    const file = 'dist/release/compose.yaml'
-    writeFileSync(file, pinCompose(readFileSync(file, 'utf8'), process.env['RELEASE_DIGEST'] ?? ''))
+    const digest = process.env['RELEASE_DIGEST'] ?? ''
+    for (const [file, pin] of [
+      ['dist/release/compose.yaml', pinCompose],
+      ['dist/chart/values.yaml', pinChart],
+    ] as const)
+      writeFileSync(file, pin(readFileSync(file, 'utf8'), digest))
   } else {
     assert.equal(mode, '--notes')
     process.stdout.write(notes)

@@ -1,0 +1,14 @@
+{{- $worker := dict "root" . "component" "worker" "role" "worker" "server" .Values.worker }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "lifebase.fullname" . }}-worker
+  labels:
+    {{- include "lifebase.labels" $worker | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "lifebase.selector" $worker | nindent 6 }}
+  template:
+    {{- include "lifebase.pod" $worker | nindent 4 }}

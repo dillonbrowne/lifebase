@@ -1,0 +1,182 @@
+{{- define "lifebase.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/* Leaves room for the longest suffix, "-maintenance-" plus a generated ID. */}}
+{{- define "lifebase.fullname" -}}
+{{- $name := include "lifebase.name" . }}
+{{- if .Values.fullnameOverride }}
+{{- .Values.fullnameOverride | trunc 45 | trimSuffix "-" }}
+{{- else if contains $name .Release.Name }}
+{{- .Release.Name | trunc 45 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-%s" .Release.Name $name | trunc 45 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+
+{{/* Takes a dict with root and component. */}}
+{{- define "lifebase.selector" -}}
+app.kubernetes.io/name: {{ include "lifebase.name" .root }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end }}
+
+{{- define "lifebase.labels" -}}
+{{ include "lifebase.selector" . }}
+app.kubernetes.io/version: {{ .root.Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .root.Release.Service }}
+helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "lifebase.image" -}}
+{{- if .Values.image.digest -}}
+{{ .Values.image.repository }}@{{ .Values.image.digest }}
+{{- else -}}
+{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+{{- end }}
+{{- end }}
+
+{{- define "lifebase.host" -}}
+{{- $url := urlParse .Values.url }}
+{{- if or (and (eq $url.scheme "https") (hasSuffix ":443" $url.host)) (and (eq $url.scheme "http") (hasSuffix ":80" $url.host)) }}
+{{- fail "url must omit the default port" }}
+{{- end }}
+{{- regexReplaceAll ":[0-9]+$" $url.host "" }}
+{{- end }}
+
+{{- define "lifebase.securityContext" -}}
+runAsUser: 1000
+runAsNonRoot: true
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities: { drop: [ALL] }
+seccompProfile: { type: RuntimeDefault }
+{{- end }}
+
+{{/* Set by the chart, secret, or unsupported on Kubernetes (Code Mode, IMAP). */}}
+{{- define "lifebase.managed" -}}
+DATABASE_URL LIFEBASE_URL LIFEBASE_STORAGE LIFEBASE_ROLE LIFEBASE_CLUSTER LIFEBASE_INSTANCE_ID LIFEBASE_MAINTENANCE LIFEBASE_TARGET_DATABASE LIFEBASE_SANDBOX LIFEBASE_IMAP_PORT LIFEBASE_PASSWORD BETTER_AUTH_SECRET LIFEBASE_WRAPPING_KEY PORT
+{{- end }}
+
+{{/*
+The one pod definition for every role: all of them must share the same settings
+or the application refuses to start. Takes root, component, role, and optional
+server (component values), env, volumes and mounts.
+*/}}
+{{- define "lifebase.pod" -}}
+{{- $values := .root.Values }}
+{{- $metrics := and .server $values.metrics.enabled }}
+{{- $_ := include "lifebase.host" .root -}}
+metadata:
+  labels:
+    {{- with $values.podLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- include "lifebase.labels" . | nindent 4 }}
+  {{- with $values.podAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  automountServiceAccountToken: false
+  {{- with $values.serviceAccountName }}
+  serviceAccountName: {{ . }}
+  {{- end }}
+  {{- with $values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.priorityClassName }}
+  priorityClassName: {{ . }}
+  {{- end }}
+  {{- if .server }}
+  terminationGracePeriodSeconds: 45
+  {{- else }}
+  restartPolicy: Never
+  {{- end }}
+  containers:
+    - name: {{ .component }}
+      image: {{ include "lifebase.image" .root }}
+      imagePullPolicy: {{ $values.image.pullPolicy }}
+      envFrom:
+        - secretRef: { name: {{ $values.existingSecret }} }
+      env:
+        - { name: LIFEBASE_ROLE, value: {{ .role }} }
+        - name: LIFEBASE_INSTANCE_ID
+          valueFrom: { fieldRef: { fieldPath: metadata.uid } }
+        - { name: LIFEBASE_URL, value: {{ $values.url | quote }} }
+        - { name: LIFEBASE_STORAGE, value: {{ $values.storage }} }
+        - { name: PORT, value: '4310' }
+        {{- with $values.database.existingSecret }}
+        - name: DATABASE_URL
+          valueFrom: { secretKeyRef: { name: {{ . }}, key: {{ $values.database.key }} } }
+        {{- end }}
+        {{- if $metrics }}
+        - { name: OTEL_METRICS_EXPORTER, value: prometheus }
+        - { name: OTEL_EXPORTER_PROMETHEUS_HOST, value: 0.0.0.0 }
+        - { name: OTEL_EXPORTER_PROMETHEUS_PORT, value: {{ $values.metrics.port | quote }} }
+        {{- end }}
+        {{- range $name, $value := $values.config }}
+        {{- if has $name (include "lifebase.managed" $ | splitList " ") }}
+        {{- fail (printf "config.%s is not allowed: use the chart value, or existingSecret for credentials" $name) }}
+        {{- end }}
+        {{- if and $values.metrics.enabled (or (eq $name "OTEL_METRICS_EXPORTER") (hasPrefix "OTEL_EXPORTER_PROMETHEUS_" $name)) }}
+        {{- fail (printf "config.%s conflicts with metrics.enabled" $name) }}
+        {{- end }}
+        - { name: {{ $name }}, value: {{ $value | quote }} }
+        {{- end }}
+        {{- with .env }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with $values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .server }}
+      ports:
+        - { name: http, containerPort: 4310 }
+        {{- if $metrics }}
+        - { name: metrics, containerPort: {{ $values.metrics.port }} }
+        {{- end }}
+      readinessProbe:
+        httpGet: { path: /ready, port: http }
+        periodSeconds: 3
+        timeoutSeconds: 2
+      livenessProbe:
+        httpGet: { path: /health, port: http }
+        initialDelaySeconds: 30
+        timeoutSeconds: 5
+      {{- with .resources }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- end }}
+      securityContext:
+        {{- include "lifebase.securityContext" . | nindent 8 }}
+      volumeMounts:
+        - { name: tmp, mountPath: /tmp }
+        {{- with concat $values.extraVolumeMounts (.mounts | default list) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+  volumes:
+    - name: tmp
+      {{- if $values.tmp.sizeLimit }}
+      emptyDir: { sizeLimit: {{ $values.tmp.sizeLimit }} }
+      {{- else }}
+      emptyDir: {}
+      {{- end }}
+    {{- with concat $values.extraVolumes (.volumes | default list) }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.affinity }}
+  affinity:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

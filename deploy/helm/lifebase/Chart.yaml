@@ -1,0 +1,12 @@
+apiVersion: v2
+name: lifebase
+description: Self-hosted personal database and knowledge workspace. Requires an external PostgreSQL 17 server with pgvector.
+type: application
+version: 0.1.0-rc.1 # x-release-please-version
+appVersion: 0.1.0-rc.1 # x-release-please-version
+kubeVersion: '>=1.27.0-0'
+home: https://github.com/dillonbrowne/lifebase
+sources:
+  - https://github.com/dillonbrowne/lifebase
+annotations:
+  artifacthub.io/license: LicenseRef-Lifebase-Self-Hosting-1.0

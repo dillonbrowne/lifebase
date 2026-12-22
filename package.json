@@ -1,6 +1,6 @@
 {
   "name": "lifebase",
-  "version": "0.1.0-rc.1",
+  "version": "2026.12.0-rc.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -51,6 +51,7 @@
     "test:productivity": "node --import tsx tests/productivity.mjs",
     "verify:release": "node tools/verify-release.mjs",
     "release:notes": "node tools/release.ts --notes",
+    "release:next": "node tools/next-version.ts",
     "verify": "pnpm check && pnpm lint && pnpm format:check && pnpm sdk:check && pnpm test:unit && pnpm test:integration && pnpm build",
     "format": "oxfmt --write .storybook apps packages tests tools *.ts *.json index.html compose.yaml pnpm-workspace.yaml",
     "test": "vitest run --dir tests --hookTimeout 45000 --testTimeout 30000",

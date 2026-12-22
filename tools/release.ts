@@ -3,18 +3,32 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import manifest from '../package.json' with { type: 'json' }
-import releases from '../.github/release-please-manifest.json' with { type: 'json' }
 import { repository } from '../packages/content/project.ts'
 
 const number = '(0|[1-9][0-9]*)'
-const versionPattern = new RegExp(`^${number}\\.${number}\\.${number}(?:-(alpha|beta|rc)\\.${number})?$`)
+// Calendar versions, YYYY.M.N. npm and Helm need three numbers without leading zeros.
+const versionPattern = new RegExp(
+  `^(20[0-9]{2})\\.([1-9]|1[0-2])\\.${number}(?:-(alpha|beta|rc)\\.${number})?$`,
+)
+export function parseVersion(version: string) {
+  const match = versionPattern.exec(version)
+  assert(match, `${version} is not a YYYY.M.N version`)
+  const [, year, month, count, stage, build] = match
+  return {
+    year: Number(year),
+    month: Number(month),
+    count: Number(count),
+    stage,
+    build: Number(build ?? 0),
+  }
+}
 export function promotion(version: string, sha: string, tags: string[], imageOnly = false) {
   const match = versionPattern.exec(version)
   assert(match && version.length <= 128, 'Invalid release version')
   assert.match(sha, /^[a-f0-9]{40}$/)
   if (imageOnly) return [`sha-${sha}`]
-  const [, major, minor, , stage] = match
-  assert(major && minor)
+  const [, year, month, , stage] = match
+  assert(year && month)
   const rank = (parts: RegExpExecArray) => [
     ...parts.slice(1, 4).map((n) => BigInt(n)),
     BigInt(['alpha', 'beta', 'rc', 'stable'].indexOf(parts[4] ?? 'stable')),
@@ -36,10 +50,10 @@ export function promotion(version: string, sha: string, tags: string[], imageOnl
   }
   return stage
     ? [version, stage === 'alpha' ? 'alpha' : 'beta']
-    : [version, `${major}.${minor}`, major, 'latest']
+    : [version, `${year}.${month}`, year, 'latest']
 }
 
-// Accept both plain headings and Release Please's linked, dated headings.
+// Accept plain headings and linked, dated headings.
 export function releaseNotes(version: string, changelog: string) {
   assert.match(version, versionPattern)
   const entries = changelog.replaceAll('\r\n', '\n').split(/^## /m).slice(1)
@@ -88,7 +102,6 @@ export function checkChart(chart: string, version: string) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_ENV, GITHUB_SHA, RELEASE_VERSION } = process.env
-  assert.equal(manifest.version, releases['.'], 'Release Please manifest is out of sync')
   checkChart(readFileSync('deploy/helm/lifebase/Chart.yaml', 'utf8'), manifest.version)
   const notes = releaseNotes(manifest.version, readFileSync('CHANGELOG.md', 'utf8'))
   const mode = process.argv[2]

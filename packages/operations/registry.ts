@@ -74,7 +74,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'saveView',
   ],
   'records.read': ['getRecord', 'listRecords', 'queryRecords', 'resolveCodex'],
-  'records.create': ['createRecord', 'dailyNote', 'runModule'],
+  'records.create': ['createRecord', 'dailyNote', 'runModule', 'addInventory', 'lookupBarcode'],
   'records.archive': ['archiveRecord'],
   'records.restore': ['restoreRecord'],
   'records.duplicate': ['duplicateRecord'],
@@ -90,7 +90,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
   'files.read': ['listFiles', 'downloadFile'],
   'files.upload': ['uploadFile'],
   'search.read': ['search'],
-  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal'],
+  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal', 'readInventoryPhoto'],
 }
 groups.dispatch?.push('stageBlueprint')
 groups['schema.fields.create'] = ['addField']

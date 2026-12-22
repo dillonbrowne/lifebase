@@ -22,7 +22,8 @@ export default defineConfig({
           '/icon-512.png',
           '/valley.webp',
           ...Object.keys(bundle)
-            .filter((f) => f.startsWith('assets/') && !f.endsWith('.map'))
+            // The barcode decoder is large and only needed online, when someone scans.
+            .filter((f) => f.startsWith('assets/') && !/\.(map|wasm)$/.test(f))
             .map((f) => '/' + f),
         ]
         const worker = readFileSync('apps/service-worker.js', 'utf8')

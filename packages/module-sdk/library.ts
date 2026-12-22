@@ -331,7 +331,7 @@ export const library = [
     'inventory',
     'Home',
     'Home inventory',
-    'Keep receipts, serial numbers, warranty terms and renewal dates with each item.',
+    'Scan barcodes, record what is inside each box and keep receipts, serial numbers and warranties together.',
     [
       collection(
         'Inventory',
@@ -345,6 +345,12 @@ export const library = [
           date('Purchased'),
           f('Price', 'money'),
           f('Receipt', 'file'),
+          select('Type', 'Place', 'Box', 'Item'),
+          f('Barcode'),
+          f('Quantity', 'number'),
+          f('Category'),
+          f('Brand'),
+          f('Model'),
         ],
         'Gallery',
       ),
@@ -364,6 +370,7 @@ export const library = [
         ['Calendar'],
       ),
     ],
+    2,
   ),
   kit('habits', 'Health', 'Habits', 'Log recurring routines and measurements over time.', [
     collection('Habits', 'Habit', 'Sprout', green, [f('Weekly target', 'number'), f('Unit')]),

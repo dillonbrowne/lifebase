@@ -2246,3 +2246,156 @@ textarea.source {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.inventoryActions small {
+  margin-left: 4px;
+}
+.scanEntry input {
+  flex: 1;
+  min-width: 0;
+}
+.viewfinder {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  height: min(46dvh, 380px);
+}
+.viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.viewfinder > span {
+  position: absolute;
+  inset: 26% 10%;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax #0006;
+  pointer-events: none;
+}
+.viewfinder > button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+}
+.scanner[hidden] {
+  display: none;
+}
+.inventoryPhoto {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.draftItems .disclosure,
+.itemForm .disclosure {
+  margin: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .takePhoto {
+    display: none;
+  }
+}
+.stack.destination,
+.stack.readPhoto {
+  gap: 6px;
+}
+.draftItems .panel {
+  padding: 10px;
+  gap: 8px;
+}
+.draftItems .quantityField {
+  width: 68px;
+  flex: none;
+}
+.stack.labelChoices {
+  gap: 4px;
+  max-height: 38dvh;
+  overflow: auto;
+}
+.labelChoices .row {
+  min-height: 32px;
+}
+.inventoryLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid #999;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.inventoryLabel img {
+  width: 26mm;
+  height: 26mm;
+  flex: none;
+}
+.inventoryLabel div {
+  min-width: 0;
+}
+.inventoryLabel strong,
+.inventoryLabel span {
+  display: block;
+}
+.inventoryLabel span {
+  font-size: 12px;
+}
+.printSheet {
+  display: none;
+}
+@media (max-width: 700px) {
+  .modal:has(.inventoryTool, .itemForm) {
+    inset: 0;
+    transform: none;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .modal:has(.inventoryTool, .itemForm)
+    :is(.dialogHead button, .btn, .selectTrigger, summary, .filePicker) {
+    min-height: 44px;
+  }
+  .modal:has(.itemForm, .inventoryTool .formFooter, .inventoryTool.recordForm) {
+    padding-bottom: 0;
+  }
+  :is(.itemForm, .inventoryTool) .formFooter {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  /* iPhone zooms the page when a smaller field takes focus. */
+  .modal:has(.inventoryTool, .itemForm) :is(input, textarea) {
+    font-size: 16px;
+  }
+  .modal:has(.inventoryTool, .itemForm) :is(label.row, .labelChoices .row) {
+    min-height: 44px;
+  }
+  .inventoryActions > button {
+    flex: 1 1 40%;
+    min-height: 44px;
+  }
+}
+@media print {
+  body:has(> .printSheet) > :not(.printSheet) {
+    display: none !important;
+  }
+  html:has(.printSheet),
+  body:has(> .printSheet) {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .printSheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80mm, 1fr));
+    gap: 4mm;
+  }
+  .printSheet .inventoryLabel {
+    break-inside: avoid;
+  }
+}

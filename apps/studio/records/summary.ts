@@ -79,7 +79,7 @@ const summaries: Record<string, string[]> = {
   trips: ['destination', 'start', 'end'],
   itinerary: ['date', 'start', 'time_zone'],
   meetings: ['date', 'start', 'time_zone'],
-  inventory: ['room', 'price'],
+  inventory: ['type', 'quantity', 'room', 'price'],
   warranties: ['expires'],
   vehicles: ['make', 'year', 'mileage'],
   subscriptions: ['price', 'renewal'],

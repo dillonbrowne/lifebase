@@ -593,6 +593,52 @@ export function createOnce(input: Input, actor: string, key?: string) {
     return one(r, tx)
   })
 }
+/** Create several records together. With `nest`, the first one contains the rest. */
+export function createBatch(
+  inputs: Input[],
+  actor: string,
+  { key, nest = false }: { key?: string | undefined; nest?: boolean } = {},
+) {
+  if (inputs.length > (principal().bulk ?? 100))
+    throw new Problem('Credential batch limit exceeded', 403)
+  const payload = createHash('sha256')
+    .update(JSON.stringify([inputs, nest]))
+    .digest('hex')
+  const token = JSON.stringify([principal().id, principal().credential ?? actor, 'batch', key])
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(27414811)`)
+    if (key) {
+      await tx.execute(sql`select pg_advisory_xact_lock(27414814,hashtext(${token}))`)
+      await tx.execute(sql`delete from request_keys where created < now()-interval '24 hours'`)
+      const prior = await tx.execute<{ payload: string; value: Entry }>(
+        sql`select payload,value from request_keys k join records r on k.record=r.id
+          where key in (${sql.join(
+            inputs.map((_, i) => sql`${token + i}`),
+            sql`,`,
+          )}) order by substring(key from ${token.length + 1}::int)::int`,
+      )
+      if (prior.length) {
+        if (prior.length !== inputs.length || prior.some((x) => x.payload !== payload))
+          throw new Problem('Idempotency key already used for another request', 409)
+        return present(
+          prior.map((x) => x.value),
+          tx,
+        )
+      }
+    }
+    const result: Entry[] = []
+    for (const [i, input] of inputs.entries()) {
+      const parent = nest && result[0] ? { parent: result[0].id } : {}
+      const r = await saveOne(tx, { ...input, ...parent }, actor)
+      result.push(r)
+      if (key)
+        await tx.execute(
+          sql`insert into request_keys(key,payload,record) values(${token + i},${payload},${r.id})`,
+        )
+    }
+    return present(result, tx)
+  })
+}
 export function dailyNote(date: string, actor: string) {
   requireAction('records.create', 'journal')
   requireAction('records.read', 'journal')

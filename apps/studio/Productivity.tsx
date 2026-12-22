@@ -18,6 +18,8 @@ import { groupValue, isGroup, structuredSchema } from '../../packages/contracts/
 import { api, run, acceptRecord, openRecord, active, activeById, useWorkspace, add } from './store'
 import { useCapabilities } from './Capabilities'
 import { Finance } from './Finance'
+import { InventoryActions } from './Inventory'
+import { isInventory } from '../../packages/contracts/inventory'
 
 type Props = { r: Entry; d: Definition; edit?: (patch: Patch) => void; ready?: boolean }
 function Cook({
@@ -412,6 +414,7 @@ export function Productivity(props: Props) {
   const m = props.d.module
   if (!m) return null
   if (m.id === 'habits' && m.source === 'habits') return <Habit {...props} />
+  if (isInventory(props.d)) return <InventoryActions {...props} />
   if (m.id === 'finance') return <Finance {...props} />
   if (m.id === 'travel' && m.source === 'trips') return <Travel {...props} />
   if (

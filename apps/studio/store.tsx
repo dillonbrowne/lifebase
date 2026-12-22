@@ -176,6 +176,7 @@ type Modal =
   | 'layout'
   | 'bug'
   | 'feature'
+  | 'inventory'
 type Studio = {
   modal: Modal | null
   arg: string

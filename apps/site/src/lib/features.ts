@@ -25,6 +25,10 @@ export const features = [
       ],
       ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
       [
+        'Photo to inventory',
+        'Photograph an open box and review a list of what is inside before saving. Needs a chat model that accepts images.',
+      ],
+      [
         'Your choice of model',
         'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
       ],
@@ -187,6 +191,10 @@ export const features = [
         'Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut.',
       ],
       ['Photos and voice memos', 'Capture from your camera or record up to three minutes of audio.'],
+      [
+        'Barcode scanning',
+        'Add belongings with a phone camera or USB reader, then print QR labels for your boxes.',
+      ],
       ['Email to Inbox', 'Turn forwarded messages into notes with a mail forwarder.'],
       ['Daily journal', "Open or create today's entry in one step."],
       [

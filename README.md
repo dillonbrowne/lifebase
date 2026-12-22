@@ -258,6 +258,8 @@ Start on one machine and grow when you need to.
 
 Lifebase asks more of you: you run the server, keep it updated and look after backups. It's also a release candidate and has no native mobile app. Comparison last checked in December 2026.
 
+Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/), [Baserow](https://www.lifebase.dev/alternatives/baserow/) or [Salesforce](https://www.lifebase.dev/alternatives/salesforce/), including when to stay with each.
+
 ## Quick start
 
 You need Git and a recent version of Docker with Compose and BuildKit.

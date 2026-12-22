@@ -2,6 +2,8 @@
 import Nav from '../components/Nav.astro'
 import Footer from '../components/Footer.astro'
 import { url } from '../lib/product'
+import { markdownPath } from '../lib/markdown'
+import { jsonLd } from '../lib/schema'
 import icon from '../../../../public/mark.svg?url'
 import share from '../../../../docs/images/studio.webp'
 import '../styles/site.css'
@@ -9,8 +11,9 @@ interface Props {
   title: string
   description: string
   home?: boolean
+  schema?: readonly object[]
 }
-const { title, description, home = false } = Astro.props
+const { title, description, home = false, schema = [] } = Astro.props
 const origin = Astro.site ?? Astro.url
 const canonical = new URL(Astro.url.pathname, origin)
 const absolute = origin.hostname !== 'localhost'
@@ -35,12 +38,20 @@ const absolute = origin.hostname !== 'localhost'
     <meta name="site-kind" content="software" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:site_name" content="Lifebase" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content={new URL(share.src, origin).href} />
+    <meta
+      property="og:image:alt"
+      content="Lifebase Studio showing recent notes, a trip project and upcoming tasks"
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href={icon} type="image/svg+xml" />
     {absolute && <link rel="canonical" href={canonical.href} />}
     {absolute && <meta property="og:url" content={canonical.href} />}
+    <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />
+    <link rel="describedby" type="text/markdown" href={url('llms.txt')} />
+    {schema.length > 0 && <script is:inline type="application/ld+json" set:html={jsonLd(schema)} />}
     <link rel="sitemap" href={url('sitemap.xml')} type="application/xml" />
     <link rel="license" href={url('fonts.txt')} title="Font licenses" />
     <link rel="license" href={url('third-party.txt')} title="Icon and frontend licenses" />

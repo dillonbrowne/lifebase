@@ -1,0 +1,23 @@
+// The homepage, its Markdown copy and its structured data share these answers.
+export const questions = [
+  [
+    'Can I run Lifebase at home?',
+    'Yes. Use Docker Compose on a Linux server or Docker Desktop. You manage updates, access and backups.',
+  ],
+  [
+    'Can Lifebase import my notes?',
+    'Import Markdown, a ZIP vault or a Notion Markdown export. CSV, vCard and iCalendar cover structured records.',
+  ],
+  [
+    'Does Lifebase send my notes to an AI provider?',
+    'Search runs locally by default. Remote embeddings and chat require a provider you configure.',
+  ],
+  [
+    'Can Lifebase sync with my iPhone?',
+    'Yes. Add one Exchange account to sync Notes, Reminders, Calendar and Contacts both ways. Add CalDAV for recurring events and alarms, or CardDAV for contact photos.',
+  ],
+  [
+    'Can I use Lifebase at work?',
+    'Yes. The AGPL allows commercial use and hosting. If you modify Lifebase, offer everyone using it over a network the corresponding source for your version at no charge.',
+  ],
+] as const

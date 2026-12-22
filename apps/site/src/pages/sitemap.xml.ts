@@ -1,5 +1,6 @@
 import { pages } from '../lib/docs'
 import { url } from '../lib/product'
+import { alternatives } from '../lib/alternatives'
 
 // Every static page is found at build time. Guides come from the documentation menu.
 const files = Object.keys(import.meta.glob('./**/*.astro')).filter((file) => !file.includes('['))
@@ -10,6 +11,7 @@ export function GET() {
       url(file.replace(/^\.\//, '').replace(/(index)?\.astro$/, (_, index) => (index ? '' : '/'))),
     ),
     ...pages.map((page) => page.href),
+    ...alternatives.map((item) => url(`alternatives/${item.slug}/`)),
   ].sort()
   const entries = paths.map(
     (path) => `<url><loc>${new URL(path, import.meta.env.SITE).href}</loc></url>`,

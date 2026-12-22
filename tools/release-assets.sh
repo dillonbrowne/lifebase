@@ -4,7 +4,7 @@ set -euo pipefail
 version=$(node -p "require('./package.json').version")
 out=dist/release
 test -s "$out/compose.yaml"
-cp openapi.json LICENSE LICENSE-APACHE NOTICE CHANGELOG.md docs/UPGRADES.md docs/OBSERVABILITY.md docs/images/recovery.webp "$out/"
+cp openapi.json LICENSE NOTICE CHANGELOG.md docs/UPGRADES.md docs/OBSERVABILITY.md docs/images/recovery.webp "$out/"
 node tools/release.ts --notes > "$out/RELEASE-NOTES.md"
 git archive --prefix="lifebase-$version/" --format=tar.gz -o "$out/lifebase-$version-source.tar.gz" "${GITHUB_SHA:-HEAD}"
 sed 's|images/recovery.webp|recovery.webp|' docs/OBSERVABILITY.md > "$out/OBSERVABILITY.md"

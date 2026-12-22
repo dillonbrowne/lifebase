@@ -17,7 +17,7 @@
 ### Changed
 
 - Studio uses shared record previews, responsive forms and media controls across built-in objects. Project summaries omit Markdown syntax without altering stored documents.
-- The application is source-available for personal and internal use under the Lifebase Self-Hosting License 1.0. Third-party hosting requires separate written permission from Dillon Browne. The client components listed in NOTICE remain Apache-2.0.
+- Lifebase is licensed under AGPL-3.0-only, including the SDKs, shared contracts, CLI and OpenAPI document. Network users of a modified version must be offered its source.
 
 ### Upgrade notes
 

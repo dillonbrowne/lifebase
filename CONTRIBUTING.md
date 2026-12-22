@@ -1,6 +1,6 @@
 # Contributing to Lifebase
 
-Start with a reproducible issue or a short proposal for the behavior you want to change. Use synthetic data. Report security issues through [SECURITY.md](SECURITY.md). The application uses the [Lifebase Self-Hosting License](LICENSE); the client tooling listed in [NOTICE](NOTICE) uses [Apache-2.0](LICENSE-APACHE).
+Start with a reproducible issue or a short proposal for the behavior you want to change. Use synthetic data. Report security issues through [SECURITY.md](SECURITY.md). The whole project uses [AGPL-3.0-only](LICENSE); third-party components keep the licenses described in [NOTICE](NOTICE).
 
 ## Contribution agreement 1.0
 
@@ -8,9 +8,9 @@ Read this before submitting a pull request. You retain copyright in your origina
 
 - You grant Dillon Browne a perpetual, worldwide, irrevocable, nonexclusive, transferable, sublicensable, royalty-free license to use, reproduce, modify, create derivative works of, publicly display, perform, distribute and otherwise commercialize your contribution under any terms, including proprietary licensing and operation of a hosted service.
 - You grant Dillon Browne a worldwide, perpetual, royalty-free, sublicensable patent license to make, use, sell, offer for sale and import the contribution, covering claims you can license necessarily infringed by the contribution alone or in combination with Lifebase as submitted.
-- You also license your contribution to recipients under the applicable component license. Identify any third-party material, its source and its terms in the pull request. Do not submit material you lack permission to include.
+- You also license your contribution to recipients under AGPL-3.0-only. Identify any third-party material, its source and its terms in the pull request. Do not submit material you lack permission to include.
 
-This agreement covers your intentional contributions to Lifebase, not your other projects or private data. A contribution does not give you the right to host Lifebase for others. If you cannot agree, please discuss the issue without submitting code.
+This agreement covers your intentional contributions to Lifebase, not your other projects or private data. If you cannot agree, please discuss the issue without submitting code.
 
 ## Development
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 import { Lifebase } from '../packages/sdk'
 import { create, patch, definition } from '../packages/contracts'
 const api = new Lifebase(

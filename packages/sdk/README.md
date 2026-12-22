@@ -1,6 +1,6 @@
 # Lifebase client kit
 
-The client kit contains the TypeScript SDK, module SDK, shared contracts, CLI and OpenAPI 3.1 document. These components are Apache-2.0 licensed. The application and hosted-service rights are separate. The kit does not contain a server or Studio.
+The client kit contains the TypeScript SDK, module SDK, shared contracts, CLI and OpenAPI 3.1 document. All are licensed under AGPL-3.0-only. The kit does not contain a server or Studio.
 
 ## Try the standalone archive
 

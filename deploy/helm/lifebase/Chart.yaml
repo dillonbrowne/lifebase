@@ -9,4 +9,4 @@ home: https://github.com/dillonbrowne/lifebase
 sources:
   - https://github.com/dillonbrowne/lifebase
 annotations:
-  artifacthub.io/license: LicenseRef-Lifebase-Self-Hosting-1.0
+  artifacthub.io/license: AGPL-3.0-only

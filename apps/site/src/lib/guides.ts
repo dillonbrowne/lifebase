@@ -38,7 +38,7 @@ export const menu = {
     ['changelog', 'Changelog', 'CHANGELOG.md'],
     ['support', 'Get help', 'SUPPORT.md'],
     ['security', 'Report a vulnerability', 'SECURITY.md'],
-    ['license', 'Self-hosting license', 'LICENSE'],
+    ['license', 'GNU AGPL version 3', 'LICENSE'],
     ['privacy', 'Site privacy', 'docs/site-privacy.md'],
   ],
 } as const

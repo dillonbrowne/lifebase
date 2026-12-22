@@ -4,7 +4,7 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 
 ## Before public distribution
 
-**Do not change the development repository's visibility.** Historical commits include a permissive hosting grant under AGPL. New terms cannot revoke earlier grants. Preserve that repository, including all branches, PRs, runs and artifacts, privately. Get the owner's approval for the exact public snapshot and have counsel check the self-hosting license, contribution rights and any prior distribution. Review the Apache exceptions, third-party license texts, model, fonts, branding, screenshots and source links.
+**Do not change the development repository's visibility.** Its history was not prepared for publication and includes superseded license terms. Preserve that repository, including all branches, PRs, runs and artifacts, privately. Get the owner's approval for the exact public snapshot and have counsel check the license, contribution rights and any prior distribution. Review the third-party license texts, model, fonts, branding, screenshots and source links.
 
 1. After the PR merges, run `bash tools/github-controls.sh --check` from a trusted checkout as the owner. It requires `gh` and `jq` and checks the canonical repository. For the first public tree, export **only** the reviewed files into an empty directory, for example:
 
@@ -33,7 +33,7 @@ No ordinary push, tag, fork, PR, scheduled job or rehearsal publishes. Actions u
 
 ## Rehearse
 
-The quality job builds a separate [Apache-2.0 client kit](../packages/sdk/README.md) from tracked SDK, contract and module TypeScript files plus the CLI and generated OpenAPI. It extracts the archive outside the repository, type-checks it against only its declared direct dependencies and runs the CLI against a loopback fixture. The promotion job compares its license to `LICENSE-APACHE` before signing. This archive does not include the application. Run `pnpm client:check` to rehearse that boundary without Docker.
+The quality job builds a separate [AGPL-3.0-only client kit](../packages/sdk/README.md) from tracked SDK, contract and module TypeScript files plus the CLI and generated OpenAPI. It extracts the archive outside the repository, type-checks it against only its declared direct dependencies and runs the CLI against a loopback fixture. The promotion job compares its license to `LICENSE` before signing. This archive does not include the application. Run `pnpm client:check` to rehearse that boundary without Docker.
 
 Install the frozen workspace, Docker with current BuildKit and Compose, Google Chrome and Playwright Firefox/WebKit. Build a previous local image or pull the prior release by digest. For the first baseline:
 

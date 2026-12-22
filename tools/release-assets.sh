@@ -8,7 +8,7 @@ for dependency in lucide-react @fontsource-variable/inter @fontsource-variable/s
   grep -Fq "## $dependency - " dist/third-party.txt
 done
 cp dist/third-party.txt "$out/studio-third-party.txt"
-cp openapi.json LICENSE LICENSE-APACHE NOTICE docs/apple-sync.md docs/images/recovery.webp "$out/"
+cp openapi.json LICENSE NOTICE docs/apple-sync.md docs/images/recovery.webp "$out/"
 for guide in CLUSTER UPGRADES; do
   sed 's|](\.\./deploy/helm/lifebase/README.md|](HELM.md|g' "docs/$guide.md" > "$out/$guide.md"
 done

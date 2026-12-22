@@ -6,9 +6,7 @@ A self-hosted personal database and knowledge workspace with private accounts, s
 
 **Release candidate.** Use the source installation below until a signed [release](https://github.com/dillonbrowne/lifebase/releases) is available. For published releases, follow the [image installation and upgrade guide](docs/UPGRADES.md).
 
-**Source-available.** The [Lifebase Self-Hosting License](LICENSE) allows personal, household and internal business use, including on infrastructure you control. You can modify the application, share source forks under the same terms, and collaborate on your own work. **Only Dillon Browne may offer or authorize hosted Lifebase services**, including free, paid, managed and white-label versions. Contact [Dillon Browne](https://github.com/dillonbrowne) for separate written permission. This is not an OSI open-source license.
-
-The [client SDK](packages/sdk), [module SDK](packages/module-sdk), [shared contracts](packages/contracts), generated OpenAPI document and [standalone CLI](apps/cli.ts) remain [Apache-2.0](LICENSE-APACHE). See the [standalone client kit](packages/sdk/README.md) and [NOTICE](NOTICE) for scope and third-party components.
+**License:** Lifebase is open source under [AGPL-3.0-only](LICENSE), including the server, Studio, [standalone client kit](packages/sdk/README.md) and Helm chart. You may use, modify, share and host it, including commercially. If people use your modified version over a network, prominently offer them its complete corresponding source at no charge under AGPL section 13. Set `LIFEBASE_SOURCE_URL` to the exact source for your build and verify **Help & feedback → Source code**. See [NOTICE](NOTICE) for third-party components.
 
 **Studio guides:** [Plan a first project](docs/first-project.md) · [Import and organize](docs/organize.md) · [Set up modules](docs/modules.md) · [Share a page](docs/sharing.md) · [Connect an iPhone](docs/apple-sync.md).
 

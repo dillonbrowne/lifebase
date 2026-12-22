@@ -3,21 +3,13 @@ https://github.com/dillonbrowne/lifebase
 
 Copyright 2026 Dillon Browne and respective contributors
 
-Unless otherwise noted, Lifebase is source-available under the Lifebase
-Self-Hosting License 1.0 (LicenseRef-Lifebase-Self-Hosting-1.0); see LICENSE.
-Third-party hosting rights are reserved to Dillon Browne. The exceptions
-below do not grant rights to the application.
+Lifebase, including its server, Studio, SDKs, shared contracts, command-line
+client, API description and deployment files, is licensed under the GNU
+Affero General Public License version 3 only (AGPL-3.0-only); see LICENSE.
+Third-party components listed below keep their own licenses.
 
-The following first-party components are licensed under the Apache License,
-Version 2.0 (Apache-2.0); see LICENSE-APACHE:
-  packages/sdk/ (including the generated TypeScript client declarations)
-  packages/contracts/
-  packages/module-sdk/
-  apps/cli.ts
-  the generated openapi.json API description
-
-This software is provided without warranty. See the applicable license for
-terms, permissions and limitations.
+This software is provided without warranty. See LICENSE for terms,
+permissions and limitations.
 
 The local embedding model is the Xenova ONNX conversion of
 sentence-transformers/all-MiniLM-L6-v2 (Apache-2.0), distributed via

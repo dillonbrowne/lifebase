@@ -14,12 +14,12 @@
 - Optional bounded memory and Valkey caching. Caching defaults to off; application data and access controls remain in PostgreSQL.
 - One-account iPhone Exchange preview for Notes, Reminders, Calendar and Contacts. Separate DAV passwords, QR pairing, Apple profiles and the IMAP Notes preview remain available. Native iPhone behavior still needs device validation.
 - Searchable documentation and a product tour built from the repository guides and built-in collection definitions.
-- Standalone Apache-2.0 client archive with the TypeScript SDK, module SDK, contracts, CLI and OpenAPI specification.
+- Standalone AGPL-3.0-only client archive with the TypeScript SDK, module SDK, contracts, CLI and OpenAPI specification.
 
 ### Changed
 
 - Studio uses shared record previews, responsive forms and media controls across built-in objects. Project summaries omit Markdown syntax without altering stored documents.
-- The application is source-available for personal and internal use under the Lifebase Self-Hosting License 1.0. Third-party hosting requires separate written permission from Dillon Browne. The client components listed in NOTICE remain Apache-2.0.
+- Lifebase is licensed under AGPL-3.0-only, including the SDKs, shared contracts, CLI and OpenAPI document. Network users of a modified version must be offered its source.
 
 ### Upgrade notes
 

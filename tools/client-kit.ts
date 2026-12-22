@@ -1,4 +1,4 @@
-// Stage only the Apache-licensed surface, then test the extracted deliverable
+// Stage only the client surface, then test the extracted deliverable
 // outside the checkout, where imports cannot fall back to application code.
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
@@ -42,15 +42,16 @@ const versions = (names: string[]) =>
 try {
   const spec = read('openapi.json')
   assert.equal(spec.info.version, manifest.version)
-  assert.equal(spec.info.license.name, 'Apache-2.0')
-  copy('LICENSE-APACHE', 'LICENSE')
+  assert.equal(manifest.license, 'AGPL-3.0-only')
+  assert.equal(spec.info.license.name, manifest.license)
+  copy('LICENSE')
   copy('packages/sdk/NOTICE')
   copy('openapi.json')
   copy('apps/cli.ts')
   copy('packages/sdk/README.md', 'README.md')
   for (const pkg of ['contracts', 'module-sdk', 'sdk']) {
     const dir = `packages/${pkg}`
-    assert.equal(read(`${dir}/package.json`).license, 'Apache-2.0')
+    assert.equal(read(`${dir}/package.json`).license, manifest.license)
     const tracked = execFileSync('git', ['ls-files', '-z', '--', dir], { encoding: 'utf8' }).split('\0')
     for (const file of tracked) {
       if (file.endsWith('.ts') || file === `${dir}/package.json`) copy(file)
@@ -67,7 +68,7 @@ try {
   write('package.json', {
     name: '@lifebase/client-kit',
     version: manifest.version,
-    license: 'Apache-2.0',
+    license: manifest.license,
     private: true,
     type: 'module',
     packageManager: manifest.packageManager,
@@ -130,7 +131,7 @@ try {
   } finally {
     server.close()
   }
-  console.log(`Verified standalone Apache-2.0 client kit: ${name}`)
+  console.log(`Verified standalone ${manifest.license} client kit: ${name}`)
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

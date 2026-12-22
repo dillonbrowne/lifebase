@@ -506,4 +506,378 @@ export const alternatives: readonly Alternative[] = [
       ['Baserow field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
     ],
   },
+  {
+    slug: 'khoj',
+    name: 'Khoj',
+    heading: 'A Khoj alternative with a workspace built in',
+    title: 'Self-hosted Khoj alternative · Lifebase',
+    description:
+      'Lifebase is an open source, self-hosted Khoj alternative. Keep the notes, people and tasks themselves in it, search them by meaning and share them with AI agents.',
+    answer:
+      'Lifebase and Khoj are both open source second brains you host yourself, and both search by meaning. Khoj is an AI assistant that reads documents you keep elsewhere and researches the web. Lifebase is where the notes, tasks, people and events live, with search and agent access built in. Khoj’s hosted service closed in April 2026, and the project now describes itself as in maintenance mode.',
+    reasons: [
+      [
+        'A place to keep things, not only ask about them',
+        'Write documents, track tasks and link people in Lifebase. Khoj indexes files, Notion pages and other sources that you manage somewhere else.',
+        'start',
+      ],
+      [
+        'Agents can write as well as read',
+        'Connect an assistant over MCP to create and update typed, linked records, with access limited by collection and field.',
+        'api',
+      ],
+      [
+        'Useful without a chat model',
+        'Search by meaning, tasks, views and phone sync work with no language model or API key.',
+        'ai',
+      ],
+      [
+        'It reaches your phone’s own apps',
+        'One Exchange account syncs Notes, Reminders, Calendar and Contacts on an iPhone.',
+        'iphone',
+      ],
+    ],
+    stay: [
+      'You want an assistant that researches the web as well as your files.',
+      'You want to chat with PDF, Word or Org-mode files where they are.',
+      'You work mainly in Obsidian or Emacs and want AI inside them.',
+    ],
+    rows: [
+      ['Made for', 'Keeping and organizing your life', 'Asking questions across your files and the web'],
+      ['Hosting', 'Your own server', 'Your own server. The hosted service closed in April 2026'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0'],
+      ['Development', 'Active, release candidate', 'Maintenance mode'],
+      ['Search by meaning', 'Built in, runs locally', 'Built in, runs locally by default'],
+      ['Web research', 'No', 'Yes'],
+      ['MCP', 'Is an MCP server that assistants connect to', 'Its agents can use MCP servers'],
+      [
+        'Tasks, calendar and contacts',
+        'Built in, with phone sync',
+        'Not its purpose. It can schedule recurring AI queries',
+      ],
+    ],
+    move: [
+      'Your original files are still where Khoj read them. Gather the Markdown notes you want to keep.',
+      'In Lifebase, open Settings → Import & export and import them as Markdown or a ZIP.',
+      'Ask a few questions you used to ask Khoj, and check that search finds the right notes.',
+    ],
+    questions: [
+      [
+        'Is Khoj Cloud still available?',
+        'No. Khoj closed its hosted service on April 15, 2026. You can still run Khoj on your own server.',
+      ],
+      [
+        'Can Lifebase answer questions like Khoj?',
+        'Yes, from your own records, if you connect a chat model. Without one, Ask AI returns matching excerpts. It does not search the web.',
+      ],
+      [
+        'Can I use both?',
+        'Yes. They are separate programs, so you can keep records in Lifebase and use Khoj for web research. There is no built-in connection between them.',
+      ],
+    ],
+    sources: [
+      ['Khoj project status', 'https://github.com/khoj-ai/khoj#readme'],
+      ['Khoj Cloud closure', 'https://app.khoj.dev/'],
+      ['Khoj search', 'https://docs.khoj.dev/features/search/'],
+      ['Khoj automations', 'https://docs.khoj.dev/features/automations/'],
+    ],
+  },
+  {
+    slug: 'mem0',
+    name: 'Mem0',
+    heading: 'A Mem0 alternative you can read and edit yourself',
+    title: 'Self-hosted Mem0 alternative for personal AI memory · Lifebase',
+    description:
+      'Lifebase is a self-hosted Mem0 alternative for personal use. Give AI agents long-term memory over MCP, stored as notes, tasks and people you can open and edit.',
+    answer:
+      'Lifebase gives AI agents long-term memory in a workspace you use too. Mem0 is a memory layer developers add to their own apps and agents: it extracts facts from conversations and returns the relevant ones. Lifebase stores full, typed records such as notes, people and tasks, which you and your agents can both open, edit and link.',
+    reasons: [
+      [
+        'Memory you can see',
+        'What an agent saves is an ordinary record. Open it, correct it, link it or restore an earlier version in Studio.',
+        'start',
+      ],
+      [
+        'No model needed to remember',
+        'Saving and searching use the bundled search model. Mem0’s self-hosted server uses a language model and an embedding provider, OpenAI by default.',
+        'ai',
+      ],
+      [
+        'An MCP server on your own machine',
+        'Agents connect directly to your server. Mem0’s documented MCP server is hosted by Mem0 and stores memories in your Mem0 account.',
+        'api',
+      ],
+      [
+        'Limits for each agent',
+        'Choose which collections, fields and actions each agent gets, and review what it did in the audit log.',
+        'permissions',
+      ],
+    ],
+    stay: [
+      'You are building a product and need separate memory for each of its users.',
+      'You want facts extracted from conversations automatically.',
+      'You need Python and JavaScript libraries or ready-made agent framework integrations.',
+    ],
+    rows: [
+      ['Made for', 'One person or household and their agents', 'Developers adding memory to AI apps'],
+      ['Hosting', 'Your own server', 'Mem0’s cloud, your server or a library in your app'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, Apache-2.0, with a commercial platform'],
+      ['What is stored', 'Documents with typed fields and links', 'Short memories extracted from text'],
+      ['How memories are saved', 'You or an agent writes the record', 'A language model extracts them'],
+      [
+        'Default search model',
+        'Bundled, runs locally',
+        'OpenAI embeddings, with other providers available',
+      ],
+      ['MCP server', 'Built in, on your server', 'Hosted by Mem0'],
+      ['App for people', 'Full workspace with phone sync', 'Dashboard for managing memories'],
+    ],
+    move: [
+      'List the memories you want to keep using Mem0’s dashboard or API.',
+      'Save them as CSV or Markdown and import them into a notes collection in Lifebase.',
+      'Connect your assistant to Lifebase over MCP and tell it which collection to use for memories.',
+    ],
+    questions: [
+      [
+        'Does Lifebase save memories automatically?',
+        'No. An agent saves a record when it calls a tool, so your assistant’s instructions should say what to remember. Mem0 can extract facts from conversations for you.',
+      ],
+      [
+        'Can several agents share the same memory?',
+        'Yes. Connect each one with its own access. They can share collections or be kept apart.',
+      ],
+      [
+        'Can I use Mem0 without sending data to OpenAI?',
+        'Yes. Mem0 lets you change its language model, embeddings and vector store. Lifebase’s search needs no outside provider by default.',
+      ],
+    ],
+    sources: [
+      ['Mem0 open source', 'https://docs.mem0.ai/open-source/overview'],
+      ['Mem0 self-hosted setup', 'https://docs.mem0.ai/open-source/setup'],
+      ['Mem0 MCP server', 'https://docs.mem0.ai/platform/mem0-mcp'],
+      ['Mem0 license', 'https://github.com/mem0ai/mem0/blob/main/LICENSE'],
+    ],
+  },
+  {
+    slug: 'appflowy',
+    name: 'AppFlowy',
+    heading: 'An AppFlowy alternative for your whole life',
+    title: 'Open source AppFlowy alternative · Lifebase',
+    description:
+      'Lifebase is an open source AppFlowy alternative for personal use. Host the full server yourself, search by meaning and sync your phone’s calendar and contacts.',
+    answer:
+      'Lifebase and AppFlowy are both workspaces with documents and databases that you can host yourself. AppFlowy focuses on projects and wikis, with desktop and mobile apps. Lifebase focuses on personal life, with a CRM, phone sync and memory for AI agents. All of Lifebase is AGPL-3.0, while AppFlowy’s current server is distributed under a commercial license with a free tier.',
+    reasons: [
+      [
+        'The server is open source too',
+        'You can read, change and build all of Lifebase. AppFlowy’s apps are open source, but its open server repository is archived in favor of a commercial version.',
+        'license',
+      ],
+      [
+        'No seat limit on your own server',
+        'Create accounts for your household. AppFlowy’s free self-hosted tier includes one user seat and up to three guest editors.',
+        'accounts',
+      ],
+      [
+        'It works with your phone’s own apps',
+        'Exchange, CalDAV and CardDAV sync events, reminders and contacts without another app.',
+        'iphone',
+      ],
+      [
+        'People and money are included',
+        'Add contacts, finance, recipes and other modules instead of building each database.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You want native desktop and mobile apps.',
+      'Your team needs project management, meeting notes or AI presentations.',
+      'You prefer a hosted service with a free plan.',
+    ],
+    rows: [
+      ['Made for', 'One person, a household or a small group', 'Individuals and teams'],
+      ['Hosting', 'Your own server', 'AppFlowy’s cloud or your own server'],
+      [
+        'Source code',
+        'Open source, AGPL-3.0',
+        'Apps are AGPL-3.0. The current server has a commercial license',
+      ],
+      ['Self-hosted users', 'No seat limit', 'One seat and three guests on the free tier'],
+      ['Apps', 'Browser and installable web app', 'Windows, macOS, Linux, iPhone, Android and web'],
+      ['AI agents', 'Built-in MCP server', 'MCP server included with self-hosting'],
+      ['Personal CRM', 'Built in', 'Build it yourself'],
+    ],
+    move: [
+      'Export documents from AppFlowy as Markdown and databases as CSV.',
+      'In Lifebase, open Settings → Import & export and import a few files first.',
+      'Check links, dates and images, then recreate relations and views.',
+    ],
+    questions: [
+      [
+        'Is AppFlowy fully open source?',
+        'Its apps are. AppFlowy archived its open source server repository and now distributes the current self-hosted server under a commercial license, with a free tier.',
+      ],
+      [
+        'Does Lifebase have a desktop app?',
+        'No. It runs in a browser and can be installed as a web app. AppFlowy is the better choice if you need native apps.',
+      ],
+    ],
+    sources: [
+      ['AppFlowy apps', 'https://github.com/AppFlowy-IO/AppFlowy#readme'],
+      [
+        'AppFlowy self-hosted server',
+        'https://github.com/AppFlowy-IO/AppFlowy-SelfHost-Commercial#readme',
+      ],
+      ['Archived open server', 'https://github.com/AppFlowy-IO/AppFlowy-Cloud#readme'],
+      ['AppFlowy pricing', 'https://appflowy.com/pricing'],
+    ],
+  },
+  {
+    slug: 'capacities',
+    name: 'Capacities',
+    heading: 'A Capacities alternative on your own server',
+    title: 'Open source, self-hosted Capacities alternative · Lifebase',
+    description:
+      'Lifebase is an open source Capacities alternative you host yourself. Keep typed, linked notes about people, books and projects, with local search by meaning.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Capacities. Both organize notes as typed objects, such as people, books and projects, instead of files in folders. Capacities is a polished hosted app with native mobile apps and offline access. Lifebase keeps everything in your own PostgreSQL database and lets you control access field by field.',
+    reasons: [
+      [
+        'Your data stays on your server',
+        'Capacities stores notes on its servers in the EU, without end-to-end encryption. Lifebase stores them in a database you run.',
+        'backups',
+      ],
+      [
+        'Tasks and agent access cost nothing extra',
+        'Capacities puts tasks, its API and AI chat connectors in the Pro plan. They are part of Lifebase, which is free software.',
+        'install',
+      ],
+      [
+        'Search by meaning runs locally',
+        'The bundled model works on your server, so searching sends nothing to an AI company.',
+        'ai',
+      ],
+      [
+        'Contacts and events reach your phone',
+        'Sync people, events and reminders with the apps already on it.',
+        'iphone',
+      ],
+    ],
+    stay: [
+      'You want a finished app with nothing to host.',
+      'You need native iPhone and Android apps that work offline.',
+      'You like its whiteboards, media analysis and capture from WhatsApp or Telegram.',
+    ],
+    rows: [
+      ['Hosting', 'Your own server', 'Capacities’ servers in the EU'],
+      ['Source code', 'Open source, AGPL-3.0', 'Proprietary'],
+      ['Price', 'Free software', 'Free plan, with paid plans for more features'],
+      [
+        'Main building block',
+        'A document with typed fields and relations',
+        'A typed object with properties',
+      ],
+      ['Tasks', 'Included', 'Paid plans'],
+      ['AI agents', 'Built-in MCP server', 'MCP connectors on paid plans'],
+      ['Offline', 'Encrypted browser copy of chosen collections', 'Nearly everything, in native apps'],
+      ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'Markdown, CSV and media files'],
+    ],
+    move: [
+      'In Capacities, open Settings → Full Export on desktop or the web and export your space.',
+      'In Lifebase, create matching collections, then import a few Markdown files or one CSV collection.',
+      'Check properties, links and media before importing the rest.',
+    ],
+    questions: [
+      [
+        'Can I host Capacities myself?',
+        'No. Capacities is a hosted service. Lifebase is an open source option with typed objects that you run yourself.',
+      ],
+      [
+        'Does Lifebase have object types?',
+        'Yes. Create your own collections with typed fields, relations and views. Every record is also a full document.',
+      ],
+    ],
+    sources: [
+      ['Capacities pricing', 'https://capacities.io/pricing'],
+      ['Capacities export', 'https://docs.capacities.io/reference/export'],
+      ['Capacities AI chat connectors', 'https://docs.capacities.io/reference/ai-chat-connectors'],
+      ['Capacities documentation', 'https://docs.capacities.io/llms-full.txt'],
+    ],
+  },
+  {
+    slug: 'dex',
+    name: 'Dex',
+    heading: 'An open source alternative to Dex',
+    title: 'Open source, self-hosted Dex CRM alternative · Lifebase',
+    description:
+      'Lifebase is an open source personal CRM and Dex alternative. Remember people, birthdays and follow-ups on your own server, linked to your notes and plans.',
+    answer:
+      'Lifebase is an open source personal CRM you host yourself. Dex is a paid service that fills in your relationship history from LinkedIn, email, calendars and messaging apps. Lifebase does not collect that activity for you. Instead, it links the people you add to your notes, meetings, tasks and trips, and keeps them on your own server.',
+    reasons: [
+      [
+        'Your relationships stay private',
+        'Contacts and notes live in your own database, not with another company.',
+        'backups',
+      ],
+      [
+        'People connect to everything else',
+        'Link a person to a trip, a project, a meeting or the book they recommended.',
+        'modules',
+      ],
+      [
+        'No subscription',
+        'Lifebase is free software. You pay only for the server you run it on.',
+        'install',
+      ],
+      [
+        'AI assistants without a monthly limit',
+        'The MCP server is included. Dex limits its MCP server on the Premium plan and removes the monthly limit on Professional.',
+        'api',
+      ],
+    ],
+    stay: [
+      'You want contacts and history added automatically from LinkedIn, email and messages.',
+      'You need alerts when someone changes jobs, or briefings before meetings.',
+      'You want native mobile apps and no server to run.',
+    ],
+    rows: [
+      ['Hosting', 'Your own server', 'Dex’s servers in the US'],
+      ['Source code', 'Open source, AGPL-3.0', 'Proprietary'],
+      ['Price', 'Free software', 'Paid, with a free trial'],
+      [
+        'Adding history',
+        'You or your agents write it',
+        'Synced from LinkedIn, email, calendar and messages',
+      ],
+      [
+        'Contacts on your phone',
+        'Two-way sync through Exchange or CardDAV',
+        'Two-way sync through its app',
+      ],
+      ['Follow-ups', 'Reminders and a follow-up date on each person', 'Keep-in-touch reminders'],
+      ['Notes, projects and finance', 'Included', 'Notes about contacts'],
+      ['AI agents', 'Built-in MCP server', 'MCP server, with limits that depend on the plan'],
+    ],
+    move: [
+      'In Dex, open Settings → Workflow → Sync & Import/Export. Contacts and timeline notes download as separate CSV files.',
+      'Install the Contacts module in Lifebase, rename the CSV columns to match its fields, and import a few people first.',
+      'Check names, emails and birthdays, then import the rest.',
+    ],
+    questions: [
+      [
+        'Is there an open source alternative to Dex?',
+        'Yes. Lifebase and Monica are both open source and can be self-hosted. Lifebase adds documents, tasks, phone sync and agent access. Monica concentrates on relationships.',
+      ],
+      [
+        'Does Lifebase sync with LinkedIn?',
+        'No. You can import contacts from a file and sync them with your phone, but Lifebase does not collect LinkedIn, email or message history.',
+      ],
+    ],
+    sources: [
+      ['Dex pricing', 'https://getdex.com/pricing/'],
+      ['Dex MCP server', 'https://getdex.com/docs/ai/mcp-server'],
+      ['Dex contact sync', 'https://getdex.com/integrations/two-way-sync/'],
+      ['Dex data export', 'https://getdex.com/docs/workflows/export'],
+    ],
+  },
 ]

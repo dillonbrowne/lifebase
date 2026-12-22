@@ -554,6 +554,62 @@ body .nav__actions .nav__link,
     padding-inline: 20px;
   }
 }
+.section-head .soon {
+  width: fit-content;
+  margin-top: 18px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--p-surface);
+  color: var(--action);
+  font-size: 15px;
+  font-weight: 500;
+}
+.stash > div {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 0;
+}
+.stash p {
+  margin: 8px 0 24px;
+  max-width: 38ch;
+  color: var(--muted);
+}
+.stash img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow:
+    0 12px 48px #0e35281a,
+    0 0 0 1px #264d351c;
+}
+.home .stash + .link {
+  width: fit-content;
+  margin-top: 28px;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .stash.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .stash.grid > div {
+    grid-column: auto;
+  }
+}
+@media (max-width: 639px) {
+  .stash.grid > div {
+    display: block;
+    grid-column: 1/-1;
+  }
+  .stash > div + div {
+    margin-top: 36px;
+  }
+  .stash img {
+    max-width: 280px;
+  }
+}
 /* Sections fit their content, so added text can never run into the next one. */
 .home main > .section:not(.hero),
 .home footer.closing {

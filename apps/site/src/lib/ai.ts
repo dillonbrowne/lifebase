@@ -81,6 +81,22 @@ export const controls = [
   ['An off switch', 'Set an expiry, limit usage, or suspend and revoke a connection at any time.'],
   ['Money stays separate', 'Finance records are not sent to outside AI providers unless you opt in.'],
 ] as const
+export const photos = [
+  [
+    'A list you check first',
+    'Photograph an open box and a model lists what it sees. Fix names and counts, remove mistakes, then save everything together.',
+  ],
+  [
+    'A model of its own',
+    'Use your chat model, or choose a stronger one just for photos. Lifebase checks that it can see a picture before saving the setting.',
+  ],
+  [
+    'Sent only when you ask',
+    'Your browser shrinks the photo and removes its location first. It then goes to the provider you chose.',
+  ],
+] as const
+export const photosNote =
+  'Coming in the next release. You need a model that accepts images; none is bundled. It can miss or misname things.'
 export const limits = [
   'Written answers need a chat model. Without one, Ask AI returns matching excerpts.',
   'An agent limited to certain fields gets text matching instead of search by meaning, so hidden fields cannot influence its results.',

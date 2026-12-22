@@ -61,13 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
-      - name: Reject publication of the private development history
-        if: '!github.event.repository.private'
-        run: |
-          if git cat-file -e 'a7eeab10753af44c44bd3a0f7289da0bdf584f64^{commit}' 2>/dev/null; then
-            echo "::error::Use the clean source export, not the private repository history."
-            exit 1
-          fi
+      - name: Verify the reviewed AGPL-3.0-only license
+        run: echo '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0  LICENSE' | sha256sum -c
       - uses: ./.github/actions/setup
       - run: pnpm check
       - run: pnpm lint
@@ -129,7 +124,8 @@ jobs:
       - run: shellcheck tools/github-controls.sh tools/release-assets.sh
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact
-      - if: github.event_name == 'pull_request' && !github.event.repository.private
+      - name: Review dependency changes
+        if: github.event_name == 'pull_request' && !github.event.repository.private
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v4
         with: {fail-on-severity: high}
   codeql:

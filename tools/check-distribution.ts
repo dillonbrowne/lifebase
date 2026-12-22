@@ -24,6 +24,38 @@ for (const file of tracked.filter((path) => /(^|\/)package\.json$/.test(path))) 
 const out = 'dist/release'
 const assets = readdirSync(out)
 checkPaths(assets)
+const version = `lifebase-${manifest.version}`
+const expected = [
+  `${version}-source.tar.gz`,
+  `${version}-client.tar.gz`,
+  'cluster.tar.gz',
+  'observability.tar.gz',
+  'LICENSE',
+  'NOTICE',
+  'CHANGELOG.md',
+  'RELEASE-NOTES.md',
+  'openapi.json',
+  'studio-third-party.txt',
+  'compose.yaml',
+  'notes.compose.yaml',
+  'valkey.compose.yaml',
+  'env.example',
+  'helm-defaults.yaml',
+  'CLUSTER.md',
+  'HELM.md',
+  'OBSERVABILITY.md',
+  'UPGRADES.md',
+  'apple-sync.md',
+  'recovery.webp',
+]
+assert.deepEqual(assets.sort(), expected.sort(), 'Missing or unexpected files in release staging')
+const license = readFileSync('LICENSE', 'utf8')
+assert.equal(readFileSync(join(out, 'LICENSE'), 'utf8'), license)
+for (const kind of ['client', 'source']) {
+  const name = `${version}-${kind}`
+  const prefix = kind === 'client' ? name : version
+  assert.equal(run('tar', '-xzOf', join(out, name + '.tar.gz'), prefix + '/LICENSE'), license.trimEnd())
+}
 for (const name of assets.filter((path) => path.endsWith('.tar.gz'))) {
   const entries = list(join(out, name))
   checkPaths(entries)

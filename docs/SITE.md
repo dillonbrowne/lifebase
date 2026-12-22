@@ -34,6 +34,6 @@ Use a trailing slash and keep the same `SITE_URL` for both commands. Unset it fo
 
 The Lifebase workflow tests root and project-path builds and includes the site in the required gate. CI creates a short-lived Pages artifact. A private build never deploys.
 
-After the authorized [public cutover](RELEASE.md), select GitHub Actions as the Pages source and apply the repository controls. Verify the `github-pages` environment allows only `main`, requires Dillon Browne’s review and disables administrator bypass. The default destination is the repository’s GitHub Pages project URL. For a custom domain, change the reviewed CI `SITE_URL` and Pages settings together.
+When website deployment is authorized, select GitHub Actions as the Pages source and [verify repository controls](RELEASE.md). Verify the `github-pages` environment allows only `main`, requires Dillon Browne’s review and disables administrator bypass. The default destination is the repository’s GitHub Pages project URL. For a custom domain, change the reviewed CI `SITE_URL` and Pages settings together.
 
 Run **Lifebase** from protected `main` as the owner. Select **deploy_site** and review the screenshots, source revision and checks before approving the environment. The deployment uses the same run’s tested artifact. If `main` advanced, dispatch a fresh run. To roll back, revert the change through a reviewed pull request and deploy the resulting `main` revision.

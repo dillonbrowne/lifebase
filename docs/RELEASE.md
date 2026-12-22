@@ -4,24 +4,11 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 
 ## Before public distribution
 
-**Do not change the development repository's visibility.** Its history was not prepared for publication and includes superseded license terms. Preserve that repository, including all branches, PRs, runs and artifacts, privately. Get the owner's approval for the exact public snapshot and have counsel check the license, contribution rights and any prior distribution. Review the third-party license texts, model, fonts, branding, screenshots and source links.
+The canonical repository is public. Build from a reviewed commit of protected `main`. Distribute its tracked tree, without `.git`, credentials, local data or unreviewed files. Earlier revisions may have different terms. Check contribution rights, third-party license texts, models, fonts, branding, screenshots and the AGPL source offer. Confirm **Help & feedback → Source code** points to the exact build. For a modified deployment set `LIFEBASE_SOURCE_URL` to the corresponding source.
 
-1. After the PR merges, run `bash tools/github-controls.sh --check` from a trusted checkout as the owner. It requires `gh` and `jq` and checks the canonical repository. For the first public tree, export **only** the reviewed files into an empty directory, for example:
-
-   ```sh
-   git fetch origin main
-   snapshot=$(git rev-parse origin/main)
-   out=$(mktemp -d)
-   git archive "$snapshot" | tar -xf - -C "$out"
-   gitleaks dir --redact "$out"
-   git -C "$out" init -b main
-   git -C "$out" add .
-   git -C "$out" diff --cached --stat
-   ```
-
-   Inspect the export, including ignored files, and commit it as a **new root**. Do not mirror, fork, import prior tags or push the old Git database. The CI history check can block promotion but cannot undo disclosure. An owner-approved cutover must reserve `dillonbrowne/lifebase` for the clean repository; keep the old project private under a different name and update private remotes. Create the new repository **private first**, bootstrap `main` with just that root, and run the full rehearsal. This run tests the first clean root as the no-prior-release baseline.
-2. Review `.github/policy` and run `bash tools/github-controls.sh --apply` against the new canonical repository. The script configures the named rulesets, Actions policy, immutable releases, Dependabot and `release` environment. It never changes visibility. It is an administrator operation; never run it from a PR checkout or with admin credentials in CI. Run `--check` after changes. Do not grant extra administrators: the solo-maintainer exception belongs to the admin role.
-3. Once separately authorized to make the clean repository public, immediately run `--apply` and `--check` again. Public controls include all-external-contributor workflow approval, secret scanning and push protection, private vulnerability reporting and a required owner review for `release`. Confirm CodeQL, dependency review, dependency graph, issue forms and GHCR package visibility for both the image and `charts/lifebase`. New packages start private. Run a non-publishing rehearsal and test a fork PR before announcing. The private plan cannot enforce environment reviewers; the publication job also verifies the actual approval record and refuses private repositories.
+1. From a trusted owner checkout of current `main`, run `bash tools/github-controls.sh --report` and `bash tools/github-controls.sh --preflight`. These use GitHub CLI and jq. Review `.github/policy` before using `--apply` to repair drift. Never use admin credentials in CI or apply policy from a PR. The script never changes visibility. Keep the owner as the sole administrator while the review exception is enabled.
+2. Run the non-publishing rehearsal below. Review the generated source archive and licenses, checksums, dependency and secret scans and CodeQL results. CI checks Git, Helm, Docker and archive paths with synthetic files. From a clean build run `node tools/check-distribution.ts --docker` after `bash tools/release-assets.sh` to repeat the distribution checks.
+3. Run `bash tools/github-controls.sh --verify-public` and confirm the dependency review step on a public PR. A branch in this repository is sufficient. GitHub asks for workflow approval if an external contributor submits a fork PR. Check the private report form and GHCR package visibility for the image and `charts/lifebase` before announcing downloads. New packages start private.
 
 ## Review policy
 

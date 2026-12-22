@@ -4,7 +4,7 @@ Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker De
 
 ## Install a published release
 
-Download all assets for one tag into a new directory. This example uses [RC1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1), GitHub CLI, cosign and GNU coreutils:
+Download all assets for one tag into a new directory. Set `TAG` below to the exact release you are installing, including any `-rc.N` suffix. This example uses GitHub CLI, cosign and GNU coreutils:
 
 ```sh
 repo=dillonbrowne/lifebase

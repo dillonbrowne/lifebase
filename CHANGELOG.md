@@ -2,6 +2,26 @@
 
 Versions are `YYYY.M.N`: the year, the month and a count of releases that month. A new number does not say whether an upgrade is breaking, so read the upgrade notes.
 
+## 2026.12.0-rc.2
+
+### Security
+
+- Updated `domutils` from 3.2.2 to 4.1.0 to address five denial-of-service advisories affecting DOM traversal. Both RC1 image inventories include the older dependency. Review found no calls to the affected helpers in the Exchange and IMAP Notes conversion paths.
+
+### Changes
+
+- Home inventory supports barcode scanning, printable QR labels and optional photo entry. Review suggestions before saving. Photo entry sends the selected image to the configured photo or chat provider. Online product lookup is off by default.
+- The publisher can recover a missing Helm version tag from the verified OCI manifest after an interrupted upload.
+
+### Upgrade from RC1
+
+- [Verify the release files](docs/UPGRADES.md#install-a-published-release) and follow the [upgrade guide](docs/UPGRADES.md#upgrade-an-installation). Keep the same PostgreSQL database, volumes, origin and secrets. No manual schema change is required. To roll back, use the previous image and matching pre-upgrade snapshot.
+- To enable the new inventory fields on an existing collection, update Home inventory in **Settings → Modules**. Existing items and views are retained.
+
+### Known limitations
+
+- Custom sync folders, additional native iPhone folders, IMAP Notes and Android Exchange ActiveSync remain Preview. The Helm chart does not provide Code Mode or direct IMAP. Use encrypted S3 backups for ephemeral deployments.
+
 ## 2026.12.0-rc.1
 
 This first release candidate is for self-hosters testing installation, upgrades and everyday use. [Verify the checksums and signed image](docs/UPGRADES.md#install-a-published-release) before starting. Use the exact candidate version for Helm. The Compose bundle and chart select the same image by digest.

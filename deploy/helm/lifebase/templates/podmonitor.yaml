@@ -19,5 +19,22 @@ spec:
     matchExpressions:
       - { key: app.kubernetes.io/component, operator: In, values: [api, worker] }
   podMetricsEndpoints:
-    - { port: metrics, path: /metrics, interval: {{ .Values.metrics.podMonitor.interval }} }
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.metrics.podMonitor.interval }}
+      # The Prometheus endpoint omits units, which OTLP ingestion adds. Restore
+      # them so the dashboards and alerts in deploy/observability match.
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: (lifebase_.+_duration|http_server_request_duration)(_bucket|_sum|_count)
+          targetLabel: __name__
+          replacement: ${1}_seconds${2}
+        - sourceLabels: [__name__]
+          regex: (lifebase_backup_last_success|lifebase_backup_last_verified|lifebase_recovery_last_switch)
+          targetLabel: __name__
+          replacement: ${1}_seconds
+        - sourceLabels: [__name__]
+          regex: (lifebase_memory|lifebase_backup_size|lifebase_storage_size|lifebase_cache_memory|lifebase_cache_resident)
+          targetLabel: __name__
+          replacement: ${1}_bytes
 {{- end }}

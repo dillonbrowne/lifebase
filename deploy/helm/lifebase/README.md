@@ -106,6 +106,8 @@ The migration waits a few minutes for PostgreSQL to accept connections, so the c
 
 **Connections.** Each API uses up to 9 database connections and each worker up to 10. Allow for one extra API pod during upgrades. See [capacity](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#capacity-and-work-ownership).
 
+**Dashboards.** The PodMonitor adds the unit suffixes that the [bundled dashboards and alerts](https://github.com/dillonbrowne/lifebase/tree/main/deploy/observability) query, such as `lifebase_memory_bytes`. If you scrape port 9464 another way, copy its `metricRelabelings`.
+
 **Not available.** Code Mode needs a sandbox without network access, which containers in one pod cannot have. Direct IMAP Notes sync needs separate TCP routing.
 
 ## Upgrade

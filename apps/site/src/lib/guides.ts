@@ -10,6 +10,7 @@ export const menu = {
   'Use Studio': [
     ['organize', 'Import and organize', 'docs/organize.md'],
     ['modules', 'Personal modules', 'docs/modules.md'],
+    ['inventory', 'Home inventory', 'docs/INVENTORY.md'],
     ['sharing', 'Share a page', 'docs/sharing.md'],
     ['iphone', 'iPhone and mobile', 'docs/apple-sync.md'],
     ['workflows', 'Studio shortcuts and tools', 'docs/STUDIO.md'],

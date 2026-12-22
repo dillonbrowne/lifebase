@@ -13,7 +13,7 @@ app.openapi(
   async (c) => c.json(await profiles(), 200),
 )
 app.openapi(
-  route('aiModels', 'Intelligence', 'Browse provider models for chat or embedding', 'owner', {
+  route('aiModels', 'Intelligence', 'Browse provider models for embedding, chat or photos', 'owner', {
     method: 'post',
     path: `${path}/models`,
     request: body(aiConnection),

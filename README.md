@@ -33,6 +33,7 @@ Find anything by what it means, on your own server.
 | **One database** | Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service. |
 | **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
 | **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
+| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. |
 | **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
 | **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
 
@@ -127,6 +128,7 @@ Write first and organize later.
 | --- | --- |
 | **Quick capture** | Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut. |
 | **Photos and voice memos** | Capture from your camera or record up to three minutes of audio. |
+| **Barcode scanning** | Add belongings with a phone camera or USB reader, then print QR labels for your boxes. |
 | **Email to Inbox** | Turn forwarded messages into notes with a mail forwarder. |
 | **Daily journal** | Open or create today's entry in one step. |
 | **Rich documents** | Slash commands, Markdown source, attachments, covers, nested pages and embedded views. |
@@ -178,7 +180,7 @@ Turn on what you need. Everything links together.
 | **Habits** | Weekly targets, daily check-ins and measurements |
 | **Checklists** | Reusable templates with a fresh copy for each run |
 | **Subscriptions** | Prices and renewal dates |
-| **Home inventory** | Belongings, receipts, serial numbers and warranties |
+| **Home inventory** | Barcode scanning, what is inside each box, QR labels, receipts and warranties |
 | **Vehicles** | Make, year and mileage |
 | **Books** | Reading status, ratings and who recommended them |
 | **Homelab** | Hosts, services, domains and renewals |
@@ -333,6 +335,7 @@ docker compose up -d --build --wait
 | [Your first project](docs/first-project.md) | Create a project, capture tasks and process your Inbox |
 | [Import and organize](docs/organize.md) | Saved views, dashboards, automations and recovery |
 | [Personal modules](docs/modules.md) | Install and customize collections |
+| [Home inventory](docs/INVENTORY.md) | Scan barcodes, fill boxes from photos and print labels |
 | [Share a page](docs/sharing.md) | Invite collaborators and check access |
 | [Using Studio](docs/STUDIO.md) | Capture, writing, views, modules, automations, import and export |
 | [Accounts and sharing](docs/ACCOUNTS.md) | Owner setup, invitations, page sharing, passkeys and single sign-on |

@@ -9,6 +9,7 @@ export * from './prompts'
 export * from './resize'
 export * from './SearchPicker'
 export * from './Media'
+export * from './wake'
 export const cn = (...args: ClassValue[]) => twMerge(clsx(args))
 // Adapted from shadcn/ui New York primitives, shared by modules and Studio.
 const variants = cva(

@@ -2,6 +2,8 @@ import { Grid } from './Grid'
 import { RecordSummary } from './records/RecordSummary'
 import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
+import { InventoryActions } from './Inventory'
+import { isInventory } from '../../packages/contracts/inventory'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
 import { useCapabilities } from './Capabilities'
@@ -103,6 +105,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         )}
       </div>
       {d.module?.id === 'codex' && d.module.source === 'standards' && <Codex />}
+      {isInventory(d) && <InventoryActions d={d} />}
       <div className="row wrap tools">
         <Select
           aria-label="Layout"

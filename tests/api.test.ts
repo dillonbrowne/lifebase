@@ -32,6 +32,10 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       'LIFEBASE_EMBED_DIMENSIONS',
       'LIFEBASE_EMBED_KEY',
       'LIFEBASE_CHAT_KEY',
+      'LIFEBASE_VISION_PROVIDER',
+      'LIFEBASE_VISION_URL',
+      'LIFEBASE_VISION_MODEL',
+      'LIFEBASE_VISION_KEY',
       'OPENROUTER_API_KEY',
       'OPENAI_API_KEY',
     ])
@@ -955,23 +959,29 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       const path = z.string().parse(url)
       if (path.endsWith('/models'))
         return Response.json({
-          data: [{ id: path.includes('/embeddings/') ? 'vector' : 'chat' }],
+          data: path.includes('/embeddings/')
+            ? [{ id: 'vector' }]
+            : [
+                { id: 'chat', architecture: { input_modalities: ['text'] } },
+                { id: 'sees', architecture: { input_modalities: ['text', 'image'] } },
+              ],
         })
       if (z.string().parse(init?.body).includes('denied'))
         return Response.json({ error: { message: secret } }, { status: 401 })
       return Response.json({ data: [{ embedding: Array(3072).fill(0.5) }] })
     })
     try {
-      for (const [purpose, id] of [
-        ['embedding', 'vector'],
-        ['chat', 'chat'],
-      ]) {
-        expect(await (await call(path + '/models', { ...input, purpose })).json()).toEqual([
-          { id, title: id },
-        ])
+      for (const [purpose, ids] of [
+        ['embedding', ['vector']],
+        ['chat', ['chat', 'sees']],
+        ['vision', ['sees']],
+      ] as const) {
+        expect(await (await call(path + '/models', { ...input, purpose })).json()).toEqual(
+          ids.map((id) => ({ id, title: id })),
+        )
       }
       expect(await (await call(path + '/test', input)).json()).toEqual({ size: 3072 })
-      const [url, init] = remote.mock.calls[2] ?? []
+      const [url, init] = remote.mock.calls[3] ?? []
       expect(url).toBe('https://openrouter.ai/api/v1/embeddings')
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${secret}`)
       expect(JSON.parse(z.string().parse(init?.body))).toEqual({

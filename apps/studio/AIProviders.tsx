@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Database, MessageSquare, Search } from 'lucide-react'
+import { Database, ImageIcon, MessageSquare, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   aiProvider,
@@ -24,13 +24,36 @@ import {
 import { api, client } from './store'
 
 const queryKey = ['aiProviders']
+const kinds = {
+  embedding: {
+    label: 'Embedding',
+    title: 'Embeddings',
+    icon: Database,
+    none: 'Built-in · offline',
+    sees: 'This provider receives page text and search queries. Leave dimensions blank for the native size.',
+  },
+  chat: {
+    label: 'Chat',
+    title: 'Chat',
+    icon: MessageSquare,
+    none: 'Off',
+    sees: 'This provider receives your question, instructions, schemas and matching pages when you ask.',
+  },
+  vision: {
+    label: 'Photo',
+    title: 'Photos',
+    icon: ImageIcon,
+    none: 'Same as chat',
+    sees: 'This provider receives a photo when you ask AI to read it. The model must accept images. Testing sends a small sample image.',
+  },
+}
 export function AIProviders() {
   const { data, error } = useQuery({ queryKey, queryFn: () => api.providers() })
   if (error) return <p role="alert">{error.message}</p>
   if (!data) return <small>Loading providers…</small>
   return (
     <>
-      {(['embedding', 'chat'] as const).map((purpose) => (
+      {(['embedding', 'chat', 'vision'] as const).map((purpose) => (
         <ProviderEditor key={JSON.stringify(data[purpose])} purpose={purpose} profiles={data} />
       ))}
     </>
@@ -40,8 +63,9 @@ export function AIProviders() {
 function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Purpose }) {
   const current = profiles[purpose]
   const embedding = purpose === 'embedding'
-  const label = embedding ? 'Embedding' : 'Chat'
-  const other = embedding ? profiles.chat : profiles.embedding
+  const vision = purpose === 'vision'
+  const { label, title, icon: Icon, none, sees } = kinds[purpose]
+  const other = purpose === 'chat' ? profiles.embedding : profiles.chat
   const initial: Connection = {
     purpose,
     provider: current.provider,
@@ -102,7 +126,9 @@ function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Pu
         report(
           size
             ? `Connected · ${size.toLocaleString()} dimensions`
-            : 'Connected · JSON response received',
+            : vision
+              ? 'Connected · The model can read photos'
+              : 'Connected · JSON response received',
         )
         return
       }
@@ -161,12 +187,17 @@ function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Pu
       <div className="providerHeader">
         <div>
           <h3 className="row">
-            {embedding ? <Database /> : <MessageSquare />}
-            {embedding ? 'Embeddings' : 'Chat'}
+            <Icon />
+            {title}
           </h3>
           <small>
             {dirty && 'Active: '}
-            {current.model || 'Search and task extraction only'}
+            {current.model ||
+              (vision
+                ? profiles.chat.model
+                  ? `${profiles.chat.model} (chat model)`
+                  : 'Off until you choose a chat or photo model'
+                : 'Search and task extraction only')}
             {current.size ? ` · ${current.size.toLocaleString()} dimensions` : ''}
           </small>
         </div>
@@ -189,7 +220,7 @@ function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Pu
             )
           }}
         >
-          <Option value="local">{embedding ? 'Built-in · offline' : 'Off'}</Option>
+          <Option value="local">{none}</Option>
           <Option value="openrouter">OpenRouter</Option>
           <Option value="openai">OpenAI</Option>
           <Option value="ollama">Ollama</Option>
@@ -320,9 +351,7 @@ function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Pu
                 {' · '}
               </>
             )}
-            {embedding
-              ? 'This provider receives page text and search queries. Leave dimensions blank for the native size.'
-              : 'This provider receives your question, instructions, schemas and matching pages when you ask.'}
+            {sees}
           </small>
         </>
       )}
@@ -347,7 +376,7 @@ function ProviderEditor({ profiles, purpose }: { profiles: Profiles; purpose: Pu
           )}
           {dirty && (
             <Button disabled={!!busy} size="sm">
-              {busy === 'save' ? 'Checking…' : `Save ${label.toLowerCase()}`}
+              {busy === 'save' ? 'Checking…' : `Save ${label.toLowerCase()}${vision ? ' model' : ''}`}
             </Button>
           )}
           {dirty ? (

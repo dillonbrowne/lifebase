@@ -13,6 +13,7 @@
   ],
   "shortcuts": [
     { "name": "Quick capture", "url": "/#/capture" },
+    { "name": "Scan inventory", "url": "/#/scan" },
     { "name": "Inbox", "url": "/#/inbox" },
     { "name": "Search", "url": "/#/search" }
   ]

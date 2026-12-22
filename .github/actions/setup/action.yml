@@ -5,10 +5,14 @@ runs:
   steps:
     - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      id: node
       with:
         node-version-file: .node-version
         cache: pnpm
     - shell: bash
+      env:
+        CACHE_HIT: ${{ steps.node.outputs.cache-hit }}
       run: |
+        echo "pnpm store ($RUNNER_OS/$RUNNER_ARCH): cache hit = ${CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
         pnpm install --frozen-lockfile
         mkdir -p test-results

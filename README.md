@@ -14,7 +14,7 @@
 - **It's memory for your agents too.** AI assistants connect over MCP to search, read and save typed, linked records.
 - **For you, your agents, or both.** Work in Studio without any AI account, run it only for agents, or share the same records.
 - **Everything connects.** A person links to their company, meetings, trips and the notes behind them. Every record is also a full document.
-- **One account syncs your iPhone.** Lifebase includes its own Microsoft Exchange ActiveSync server, so Notes, Reminders, Calendar and Contacts sync both ways with no extra app. [See how it works](#one-iphone-account-with-exchange-activesync).
+- **One account syncs your phone.** Lifebase includes its own Microsoft Exchange ActiveSync server. On iPhone, Notes, Reminders, Calendar and Contacts sync both ways with no extra app. Android support is a preview. [See how it works](#one-account-for-your-phone-with-exchange-activesync).
 - **It works with other devices too.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts with any compatible app.
 - **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with.
 - **AI stays under your control.** Limit what each agent can read or change, approve proposals and check the audit log. Connect a chat model only if you want one.
@@ -55,22 +55,23 @@ Let agents use the same second brain, or give them one of their own.
 
 [Connect an MCP client](docs/API.md#connect-an-mcp-client) or [set permissions for an agent](docs/PERMISSIONS.md#agents).
 
-### One iPhone account with Exchange ActiveSync
+### One account for your phone with Exchange ActiveSync
 
-Your iPhone’s own Notes, Reminders, Calendar and Contacts apps, synced with your server through a single account.
+Sync the apps already on your phone with your server through a single account. Android support is a preview.
 
 | Feature | What you get |
 | --- | --- |
-| **One account, four apps** | Add Lifebase as a Microsoft Exchange account and use Notes, Reminders, Calendar and Contacts on your iPhone. |
+| **One account, four apps** | Add Lifebase as an Exchange account on iPhone and use Notes, Reminders, Calendar and Contacts. |
+| **Android over Exchange (preview)** | Use the same account in an Android app that supports Exchange ActiveSync, such as Gmail or Samsung Email. Which data syncs depends on the app, and many don’t sync notes. |
 | **Two-way sync** | Create, edit, complete and delete on the phone or in Studio. The other side updates on its next sync. |
-| **Nothing extra to install** | Uses the Exchange support built into iOS. You need no Microsoft account, mailbox or mail server. |
+| **Nothing extra to install** | Uses the Exchange support built into iOS and many Android phones. You need no Microsoft account, mailbox or mail server. |
 | **Access for each app** | Set each app to off, read only, edit, or edit and move to trash. |
 | **Custom sync folders (preview)** | Choose objects, fields and filters for each calendar, contact list, reminder list or notes folder. Start read-only and preview matching records. |
 | **Quick setup** | Pair with a QR code, install an Apple profile, use automatic discovery or enter the details yourself. |
 | **Safe edits** | An outdated phone edit is reported as a conflict instead of overwriting newer work. Retries don’t create duplicates. |
 | **Revocable password** | The account has its own app password. Set an expiry, pause it or revoke it without touching your sign-in. |
 
-It carries plain-text notes, basic contact details and single events. Add CalDAV or CardDAV for recurring events, alarms and contact photos. [Set up your iPhone](docs/apple-sync.md#one-iphone-account-exchange-activesync).
+It carries plain-text notes, basic contact details and single events. Add CalDAV or CardDAV for recurring events, alarms and contact photos. [Set up your iPhone](docs/apple-sync.md#one-iphone-account-exchange-activesync) or [Android phone](docs/DEVICE-SYNC.md#android).
 
 ### Personal CRM
 
@@ -99,6 +100,7 @@ Open standards for every other device, and for recurring events, alarms and cont
 | **Calendar subscriptions** | A private link to a read-only calendar that you can revoke. |
 | **Calendar and contact feeds** | Pull in outside ICS and vCard feeds every 30 minutes. |
 | **iPhone setup** | QR pairing, Apple profiles without passwords and automatic discovery. |
+| **Android with CalDAV and CardDAV** | Use CalDAV and CardDAV through a sync app such as DAVx⁵ for calendars, tasks and contacts. |
 | **Siri and Shortcuts** | Recipes to capture and dictate notes, add tasks, save web pages, upload files, search, ask, check in habits and draft expenses. |
 | **Device control** | A separate password per connection. Make it read-only, set an expiry, pause, rotate or revoke it. |
 | **Home Screen app** | Install Studio on your phone, with push reminders. |

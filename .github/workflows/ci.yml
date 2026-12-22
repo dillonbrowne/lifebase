@@ -30,6 +30,41 @@ concurrency:
   group: lifebase-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.changes.outputs.scope }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - if: github.event_name == 'pull_request'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version-file: .node-version, package-manager-cache: false}
+      - id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node tools/ci-scope.ts "$BASE" >> "$GITHUB_OUTPUT"
+          else
+            echo 'scope=full' >> "$GITHUB_OUTPUT"
+          fi
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
   site:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -62,6 +97,7 @@ jobs:
           path: apps/site/dist
           retention-days: 3
   quality:
+    needs: studio
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -90,7 +126,8 @@ jobs:
           test "$IMAGE_ONLY" != "$FULL_RELEASE"
           node tools/release.ts --publish
       - run: pnpm test:unit --coverage
-      - run: pnpm build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {name: studio, path: dist}
       - run: |
           pnpm dashboards
           git diff --exit-code -- deploy/observability/dashboards
@@ -160,6 +197,8 @@ jobs:
             jq -e -f tools/codeql-gate.jq "$report"
           done
   tests:
+    needs: [plan, studio]
+    if: needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -194,8 +233,11 @@ jobs:
           done
           TEST_DATABASE_URL="${TEST_DATABASE_URL/:5432/:15432}" node --import tsx tests/runtime-role.ts
       - if: matrix.suite == 'browsers'
-        run: pnpm exec playwright install --with-deps firefox webkit
-      - run: pnpm build
+        run: pnpm exec playwright install-deps firefox webkit
+      - if: matrix.suite == 'browsers'
+        run: pnpm exec playwright install firefox webkit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: {name: studio, path: dist}
       - if: matrix.suite == 'backups' || matrix.suite == 'replicas'
         run: |
           docker run -d --name rustfs -p 127.0.0.1:19400:9000 -e RUSTFS_ACCESS_KEY=lifebaseCI -e RUSTFS_SECRET_KEY=disposable-lifebase-key rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
@@ -223,6 +265,8 @@ jobs:
             test-results/axe.json
             test-results/*.log
   components:
+    needs: plan
+    if: needs.plan.outputs.scope == 'full'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -236,6 +280,8 @@ jobs:
           name: component-diffs
           path: test-results/*.png
   observability:
+    needs: plan
+    if: needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -258,6 +304,8 @@ jobs:
           docker run --rm -v "$PWD/deploy/observability:/etc/prometheus:ro" --entrypoint=/bin/promtool "$(jq -er .services.prometheus.image <<< "$stack")" check config /etc/prometheus/prometheus.yml
           docker run --rm -v "$PWD/deploy/observability/tempo.yaml:/etc/tempo.yaml:ro" "$(jq -er .services.tempo.image <<< "$stack")" -config.file=/etc/tempo.yaml -config.verify=true
   images:
+    needs: plan
+    if: needs.plan.outputs.scope == 'full'
     strategy:
       fail-fast: false
       matrix:
@@ -265,61 +313,30 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     steps:
-      - name: Reserve space for native models, image export and scanning on the hosted runner
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
-          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - name: Build once and test the runtime image
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          docker pull pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
-          docker buildx build --load --provenance=false --build-arg REVISION="$GITHUB_SHA" --build-arg VERSION="$(node -p "require('./package.json').version")" -t "lifebase:$ARCH" .
-          node --import tsx tools/image-check.mjs "lifebase:$ARCH"
-      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        name: Upgrade and roll back from previous stable or pre-release baseline
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          base=$(node tools/release.ts --baseline)
-          echo "BASELINE=$base" >> "$GITHUB_ENV"
-          git archive "$base" | docker buildx build --load --provenance=false -t lifebase:previous -
-          node --import tsx tools/image-check.mjs "lifebase:$ARCH" lifebase:previous
-      - if: matrix.arch == 'amd64'
-        name: Install and upgrade the Helm chart in a disposable cluster
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kind" https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
-          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  $RUNNER_TEMP/kind" | sha256sum -c
-          chmod +x "$RUNNER_TEMP/kind"
-          kind() { "$RUNNER_TEMP/kind" "$@" --name chart; }
-          kind create cluster --wait 120s --image kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
-          kind load docker-image lifebase:amd64
-          node tools/chart-check.mjs --context kind-chart --image lifebase:amd64
-          # Scheduled and manual runs also upgrade the baseline chart, if it has one.
-          if [ -n "$BASELINE" ] && git cat-file -e "$BASELINE:deploy/helm/lifebase" 2>/dev/null; then
-            mkdir "$RUNNER_TEMP/previous"
-            git archive "$BASELINE" deploy/helm/lifebase | tar -x -C "$RUNNER_TEMP/previous"
-            kind load docker-image lifebase:previous
-            node tools/chart-check.mjs --context kind-chart --image lifebase:amd64 --previous-chart "$RUNNER_TEMP/previous/deploy/helm/lifebase" --previous-image lifebase:previous
-          fi
-          kind delete cluster
-          docker image ls -q kindest/node | xargs -r docker image rm -f
-      - name: Release build cache before exporting the tested image
-        run: |
-          docker image ls -q lifebase:previous | xargs -r docker image rm -f
-          docker buildx prune --all --force
-          df -h /
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: lifebase:${{ matrix.arch }}
-          timeout: 10m
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: '1'
+          # GitHub discards the entire VM. Removing the builder can take a minute.
+          cleanup: false
+      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with: {version: v0.70.0, cache: true}
+      - id: day
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy/db
+          key: lifebase-trivy-db-${{ steps.day.outputs.date }}
+          restore-keys: lifebase-trivy-db-
+      # A JavaScript action receives the short-lived Actions runtime token
+      # and results URL required by BuildKit's gha v2 backend. Keep them local.
+      - name: Build, scan and rehearse the runtime image
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ARCH: ${{ matrix.arch }}
+        with:
+          script: await exec.exec('bash', ['tools/ci-images.sh'])
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: lifebase:${{ matrix.arch }}
@@ -341,18 +358,22 @@ jobs:
             sbom-${{ matrix.arch }}.spdx.json
           retention-days: 3
   gate:
-    needs: [quality, security, codeql, tests, components, observability, images, site]
+    needs: [plan, studio, quality, security, codeql, tests, components, observability, images, site]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
+      contents: read
+      actions: read
       pull-requests: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false, sparse-checkout: tools/ci-gate.jq, sparse-checkout-cone-mode: false}
       - name: Require all applicable checks
         env:
           CHECKS: ${{ toJSON(needs) }}
           PRIVATE: ${{ github.event.repository.private }}
         run: |
-          jq -e 'to_entries | all(.value.result == "success" or (.key == "codeql" and env.PRIVATE == "true" and .value.result == "skipped"))' <<< "$CHECKS"
+          jq -e -f tools/ci-gate.jq <<< "$CHECKS"
       - name: Require contributor rights confirmation
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dillonbrowne' && github.event.pull_request.user.login != 'dependabot[bot]'
         env:
@@ -362,6 +383,20 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .body | tr -d '\r' |
             grep -Fxi -- '- [x] I agree to the Lifebase contribution agreement 1.0 in CONTRIBUTING.md and have the right to submit this work.' ||
             { echo "::error::Check the contribution agreement in the PR description, then re-run this job."; exit 1; }
+      - name: Report job durations
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: |
+          {
+            echo "### CI timings ($SCOPE)"
+            echo '| Job | Seconds | Result |'
+            echo '| --- | ---: | --- |'
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.completed_at != null) | "| \(.name) | \((.completed_at|fromdate) - (.started_at|fromdate)) | \(.conclusion) |"'
+          } >> "$GITHUB_STEP_SUMMARY"
   deploy-site:
     needs: gate
     if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_site)) && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private

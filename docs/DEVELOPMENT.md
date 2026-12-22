@@ -17,6 +17,20 @@ Vite serves Studio on http://127.0.0.1:5173, proxying the API on port 4310. With
 
 ## Checks
 
+CI builds Studio once per run and shares that artifact with the test matrix and release packaging. A PR limited to the README, guides, guide images or site content runs the website, quality (including unit tests), dependency, security and CodeQL checks. The gate also verifies contributor rights. Mixed changes, tooling, manifests, merge queues and every `main` build take the full path. Scheduled and manual runs add browser, scale, performance, backup and upgrade drills.
+
+### CI performance
+
+Use the Actions summary to compare job durations, pnpm cache hits, cached Docker steps and Compose and Helm timings. The browser job reports OS setup separately from Firefox and WebKit downloads. The latter took about seven seconds in the initial measurement, so we leave space for image layers instead of caching browser binaries.
+
+BuildKit imports GitHub Actions caches by architecture. Only protected `main` exports them, with separate scopes for the current runtime and each previous-version commit. The scheduled run refreshes the runtime OS packages. Compose and Helm exercise the same image in parallel; scanning and publication still use that tested image. On hosted runners, disk cleanup runs only under space pressure.
+
+The daily **Reclaim inactive Actions caches** workflow removes caches attached to deleted branches and closed PRs by ID. Preview its selection with `node tools/ci-cleanup.ts` using GitHub CLI. To run cleanup early, dispatch that workflow on protected `main`.
+
+### Local verification
+
+The CI gate tests use `jq`, the same interpreter as the hosted gate.
+
 ```sh
 pnpm check
 pnpm lint

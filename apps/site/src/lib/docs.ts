@@ -97,5 +97,22 @@ function render([slug, title, path]: Guide) {
       : new Marked({ renderer }).parse(raw, { async: false })
   return { slug, title, file, toc, html, heading: headings[0]?.id ?? slug, href: doc(slug), raw }
 }
+// Rewrite links outside code so a guide's Markdown works away from the repository.
+export function linked(
+  { file, raw }: { file: string; raw: string },
+  absolute: (href: string) => string,
+) {
+  if (file === 'LICENSE') return raw
+  return raw.replace(
+    /```[\s\S]*?```|`[^`\n]+`|(!?)\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (match, image: string | undefined, text: string, href: string | undefined) => {
+      if (href === undefined) return match
+      if (!image) return `[${text}](${absolute(resolve(file, href).replace(/\/(?=#|$)/, '/index.md'))})`
+      const source = images[root + localLink(file, href)?.file]
+      if (!source) throw Error(`Unmapped image: ${href}`)
+      return `![${text}](${absolute(source.src)})`
+    },
+  )
+}
 export const groups = Object.entries(menu).map(([name, items]) => ({ name, pages: items.map(render) }))
 export const pages = groups.flatMap((group) => group.pages)

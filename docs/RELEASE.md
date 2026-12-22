@@ -4,7 +4,7 @@ The root package version is shared by the API, MCP, Studio and image metadata. U
 
 ## Before public distribution
 
-**Do not change the development repository's visibility.** Historical commits include a permissive hosting grant under AGPL. New terms cannot revoke earlier grants. Preserve that repository, including all branches, PRs, runs and artifacts, privately. Get the owner's approval for the exact public snapshot and have counsel check the self-hosting license, contribution rights and any prior distribution. Review the Apache exceptions, third-party license texts, model, fonts, branding, screenshots and source links.
+**Do not change the development repository's visibility.** Its history was not prepared for publication and includes superseded license terms. Preserve that repository, including all branches, PRs, runs and artifacts, privately. Get the owner's approval for the exact public snapshot and have counsel check the license, contribution rights and any prior distribution. Review the third-party license texts, model, fonts, branding, screenshots and source links.
 
 1. After the PR merges, run `bash tools/github-controls.sh --check` from a trusted checkout as the owner. It requires `gh` and `jq` and checks the canonical repository. For the first public tree, export **only** the reviewed files into an empty directory, for example:
 

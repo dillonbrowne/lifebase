@@ -145,3 +145,7 @@ Actions are `activate`, `rollback`, `backup`, `attachments` and `import-settings
 ## Uninstall
 
 `helm uninstall` removes the workloads. Your database, bucket and Secret stay. Delete the leftover migration Job with `kubectl -n lifebase delete job lifebase-migrate`.
+
+## License
+
+[AGPL-3.0-only](https://github.com/dillonbrowne/lifebase/blob/main/LICENSE). If you run a modified version for other people, offer them its source and set `config.LIFEBASE_SOURCE_URL` to it.

@@ -54,7 +54,7 @@ export function Help() {
       </div>
       <div className="healthList">
         <TextLink href={source} {...external} className="row between">
-          Source code · Self-hosting license <ArrowUpRight size={16} />
+          Source code · AGPL-3.0 <ArrowUpRight size={16} />
         </TextLink>
         {Object.entries({
           'Browse existing issues': '/issues',

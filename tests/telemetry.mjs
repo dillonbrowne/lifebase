@@ -76,7 +76,6 @@ await probe('disconnected', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${s
 await probe('scrape', {
   OTEL_METRICS_EXPORTER: 'prometheus',
   OTEL_EXPORTER_PROMETHEUS_HOST: '127.0.0.1',
-  OTEL_EXPORTER_PROMETHEUS_HOST: '127.0.0.1',
   OTEL_EXPORTER_PROMETHEUS_PORT: String(spare),
 })
 console.log('No disabled traffic; disconnected collector and Prometheus scrape passed')

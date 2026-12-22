@@ -566,7 +566,7 @@ export function Sync() {
                 setService(v)
               }}
             >
-              <Option value="exchange">One iPhone account · Exchange preview</Option>
+              <Option value="exchange">One iPhone account · Exchange</Option>
               <Option value="dav">Calendars & contacts</Option>
               <Option value="reminders">Reminders · Tasks</Option>
               <Option value="personal">Personal record reminders</Option>

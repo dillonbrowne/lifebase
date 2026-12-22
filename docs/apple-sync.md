@@ -2,7 +2,7 @@
 
 Connect your iPhone directly to Lifebase. Select the Lifebase account when creating items you want to sync. Existing iCloud items stay in iCloud.
 
-## One iPhone account (Exchange preview)
+## One iPhone account (Exchange ActiveSync)
 
 Use one password for Notes, Reminders (Tasks), Calendar and Contacts, or select just a subset. You can also add a separate CalDAV or CardDAV password to the same device. Avoid enabling the same collection twice if you do not want duplicate entries on the phone.
 
@@ -13,7 +13,7 @@ Use one password for Notes, Reminders (Tasks), Calendar and Contacts, or select 
    - **Automatic discovery:** In **Settings → Apps → Mail → Mail Accounts → Add Account → Microsoft Exchange**, enter the generated address and use the app password when prompted. If iOS redirects to a Microsoft sign-in, use manual setup instead.
    - **Manual:** Choose **Configure Manually**, enter the displayed hostname, leave Domain blank, use the generated address for both Email and Username, and enable SSL. Enable only the services you selected in Studio. Keep Mail off.
 
-The server implements a polling subset of ActiveSync 14.0/14.1. It handles text notes, simple contacts, task completion and due dates, and individual calendar events. HTML note input becomes plain text. Use Studio for rich documents and standalone DAV for contact photos, recurrence and alarms. There is no mail delivery, device management or remote wipe. Physical iPhone setup and bidirectional behavior still require validation; try disposable records first.
+The server implements a polling subset of ActiveSync 14.0/14.1. It handles text notes, simple contacts, task completion and due dates, and individual calendar events. HTML note input becomes plain text. Use Studio for rich documents and standalone DAV for contact photos, recurrence and alarms. There is no mail delivery, device management or remote wipe. The phone checks for changes on its own schedule; there is no instant push.
 
 The password is scoped to one connection. Every request checks live workspace, record and field access. If a selected collection becomes inaccessible, the connection fails closed. Issue a replacement to change the selected services. The server stores cursor versions and retry receipts in PostgreSQL. It serializes requests for that connection across pods and re-reads records on retries. Revoking the connection removes its cursors. A stale edit returns a conflict; refresh the account before editing again.
 

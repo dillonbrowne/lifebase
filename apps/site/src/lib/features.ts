@@ -2,6 +2,40 @@ import { doc } from './product'
 // The README lists the same groups and features. tests/site.test.ts keeps them in step.
 export const features = [
   {
+    name: 'One iPhone account with Exchange ActiveSync',
+    id: 'activesync',
+    guide: 'iphone',
+    summary:
+      'Your iPhone’s own Notes, Reminders, Calendar and Contacts apps, synced with your server through a single account.',
+    items: [
+      [
+        'One account, four apps',
+        'Add Lifebase as a Microsoft Exchange account and use Notes, Reminders, Calendar and Contacts on your iPhone.',
+      ],
+      [
+        'Two-way sync',
+        'Create, edit, complete and delete on the phone or in Studio. The other side updates on its next sync.',
+      ],
+      [
+        'Nothing extra to install',
+        'Uses the Exchange support built into iOS. You need no Microsoft account, mailbox or mail server.',
+      ],
+      ['Access for each app', 'Set each app to off, read only, edit, or edit and move to trash.'],
+      [
+        'Quick setup',
+        'Pair with a QR code, install an Apple profile, use automatic discovery or enter the details yourself.',
+      ],
+      [
+        'Safe edits',
+        'An outdated phone edit is reported as a conflict instead of overwriting newer work. Retries don’t create duplicates.',
+      ],
+      [
+        'Revocable password',
+        'The account has its own app password. Set an expiry, pause it or revoke it without touching your sign-in.',
+      ],
+    ],
+  },
+  {
     name: 'Personal CRM',
     id: 'crm',
     guide: 'modules',
@@ -38,7 +72,8 @@ export const features = [
     name: 'Phone, calendar and contact sync',
     id: 'sync',
     guide: 'iphone',
-    summary: 'Use the apps already on your phone.',
+    summary:
+      'Open standards for every other device, and for recurring events, alarms and contact photos.',
     items: [
       ['CalDAV calendars', 'Two-way events with recurrence, alarms, time zones and free/busy.'],
       [
@@ -46,10 +81,6 @@ export const features = [
         'Share tasks as reminder lists with due dates, times, priority and completion. One list can cover a single folder.',
       ],
       ['CardDAV contacts', 'Two-way contacts with photos, labeled numbers and addresses.'],
-      [
-        'Exchange ActiveSync (preview)',
-        'One iPhone account for notes, reminders, calendar and contacts. No email or recurring events.',
-      ],
       ['IMAP Notes (preview)', 'Plain-text notes over an encrypted connection, or capture only.'],
       ['Calendar subscriptions', 'A private link to a read-only calendar that you can revoke.'],
       ['Calendar and contact feeds', 'Pull in outside ICS and vCard feeds every 30 minutes.'],
@@ -265,15 +296,15 @@ export const features = [
 ] as const
 export const syncColumns = ['Calendar', 'Reminders', 'Contacts', 'Notes'] as const
 export const syncMethods = [
-  ['CalDAV', 'Events, recurrence, alarms and free/busy', 'Tasks, due times and completion', '', ''],
-  ['CardDAV', '', '', 'Details and photos', ''],
   [
-    'Exchange ActiveSync (preview)',
+    'Exchange ActiveSync',
     'Single events',
-    'Due dates and completion',
-    'Basic details',
+    'Due dates, priority and completion',
+    'Name, email, phone, job title and birthday',
     'Plain text',
   ],
+  ['CalDAV', 'Events, recurrence, alarms and free/busy', 'Tasks, due times and completion', '', ''],
+  ['CardDAV', '', '', 'Details and photos', ''],
   ['IMAP (preview)', '', '', '', 'Plain text'],
   ['Subscription link', 'Read-only', '', '', ''],
   ['File import and export', 'ICS', '', 'VCF', 'Markdown'],
@@ -375,7 +406,7 @@ export const comparison = [
     'Not built in',
     'Business email and calendar integrations',
   ],
-  ['Exchange ActiveSync server', doc('iphone'), 'Preview', 'No', 'No', 'No', 'No'],
+  ['Exchange ActiveSync server', doc('iphone'), 'Built in', 'No', 'No', 'No', 'No'],
   [
     'Search by meaning on your server',
     doc('ai'),

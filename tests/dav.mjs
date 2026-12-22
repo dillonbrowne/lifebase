@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { chromium, request } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { generateVAPIDKeys, WebPushError } from 'web-push'
 import { isolated } from './isolated.mjs'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { object, property } from '../packages/module-sdk/index.ts'
 
 const vapid = generateVAPIDKeys()
@@ -32,8 +32,7 @@ await isolated(async ({ origin, sql }) => {
     return result
   }
   for (const kit of library.filter((x) => ['contacts', 'calendar'].includes(x.id))) {
-    const bindings = suggestedBindings(kit, (await api('workspace')).objects)
-    await api('modules', { ...kit.manifest, package: { ...kit.manifest.package, bindings } })
+    await api('modules', moduleFor(kit, (await api('workspace')).objects))
   }
   const cal = await api('sync', { label: 'Phone', kind: 'meetings', protocol: 'caldav', write: true })
   const card = await api('sync', { label: 'Contacts', kind: 'people', protocol: 'carddav', write: true })
@@ -890,9 +889,7 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     await page.getByText('Check server setup', { exact: true }).click()
     await button('Run connection check').click()
     await page.getByText(/Autodiscover: ready · ActiveSync: ready/).waitFor()
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze()
+    const { violations } = await auditPage(page)
     assert.deepEqual(
       violations.map((x) => x.id),
       [],

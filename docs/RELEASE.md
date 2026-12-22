@@ -33,13 +33,16 @@ No ordinary push, tag, fork, PR, scheduled job or rehearsal publishes. Actions u
 
 ## Rehearse
 
+The quality job builds a separate [Apache-2.0 client kit](../packages/sdk/README.md) from tracked SDK, contract and module TypeScript files plus the CLI and generated OpenAPI. It extracts the archive outside the repository, type-checks it against only its declared direct dependencies and runs the CLI against a loopback fixture. The promotion job compares its license to `LICENSE-APACHE` before signing. This archive does not include the application. Run `pnpm client:check` to rehearse that boundary without Docker.
+
 Install the frozen workspace, Docker with current BuildKit and Compose, Google Chrome and Playwright Firefox/WebKit. Build a previous local image or pull the prior release by digest. For the first baseline:
 
 ```sh
-git archive 98624b1ab0717b8f97220754c17bea6d695f53e3 | docker buildx build --load --provenance=false -t lifebase:previous -
+baseline=$(node tools/release.ts --baseline)
+git archive "$baseline" | docker buildx build --load --provenance=false -t lifebase:previous -
 pnpm exec playwright install firefox webkit
 PREVIOUS_IMAGE=lifebase:previous pnpm verify:release
-pnpm audit --prod --audit-level high
+pnpm audit --audit-level moderate
 actionlint
 gitleaks git --redact
 ```

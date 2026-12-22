@@ -12,7 +12,15 @@ const forbidden = new Set([
   'summary',
   'table',
 ])
-const files = readdirSync('apps/studio', { recursive: true }).filter((f) => /\.[jt]sx?$/.test(f))
+function sources(dir = '') {
+  return readdirSync('apps/studio/' + dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = dir + entry.name
+    if (entry.name === 'node_modules') return []
+    if (entry.isDirectory()) return sources(path + '/')
+    return entry.isFile() && /\.[jt]sx?$/.test(entry.name) ? [path] : []
+  })
+}
+const files = sources()
 const issues = []
 for (const name of files) {
   const source = ts.createSourceFile(

@@ -421,6 +421,16 @@ export const library = [
 ]
 export type Kit = (typeof library)[number]
 export type Bindings = NonNullable<Module['package']>['bindings']
+/** Prepare the same install request for Studio previews, automation and the catalog. */
+export function moduleFor(
+  kit: Kit,
+  existing: Definition[],
+  bindings = suggestedBindings(kit, existing),
+): Module {
+  const spec = kit.manifest.package
+  if (!spec || spec.id !== kit.id) throw Error(`Invalid module identity: ${kit.id}`)
+  return { ...kit.manifest, package: { ...spec, bindings } }
+}
 export function suggestedBindings(kit: Kit, existing: Definition[]): Bindings {
   const bindings: Bindings = {}
   for (const source of kit.manifest.objects) {

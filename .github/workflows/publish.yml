@@ -53,6 +53,8 @@ jobs:
         run: |
           cmp release-notes.md quality/dist/release/RELEASE-NOTES.md
           cmp LICENSE quality/dist/release/LICENSE
+          cmp LICENSE-APACHE quality/dist/release/LICENSE-APACHE
+          tar -xOf "quality/dist/release/lifebase-$VERSION-client.tar.gz" "lifebase-$VERSION-client/LICENSE" | cmp LICENSE-APACHE -
           cd images
           for arch in amd64 arm64; do
             sha256sum -c "$arch.sha256"

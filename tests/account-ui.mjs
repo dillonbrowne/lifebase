@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createOTP } from '@better-auth/utils/otp'
@@ -45,7 +45,7 @@ export async function checkAccounts(
           ),
         ])
       await page.screenshot({ path: `test-results/account-${name}.png`, animations: 'disabled' })
-      const report = await new AxeBuilder({ page }).analyze()
+      const report = await auditPage(page, 'all')
       for (const v of report.violations) errors.push([name, v.id, v.nodes[0].target])
       console.log(
         name,

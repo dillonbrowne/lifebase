@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import postgres from 'postgres'
 
 const {
@@ -149,9 +149,7 @@ try {
     assert(health.backup[field] > 0, field)
   assert.equal(health.backup.scheduled, true)
   assert(!JSON.stringify(health).includes(secret) && !JSON.stringify(health).includes(key))
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze()
+  const { violations } = await auditPage(page)
   assert.deepEqual(
     violations.map((x) => x.id),
     [],

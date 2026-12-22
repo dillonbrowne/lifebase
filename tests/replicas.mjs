@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import postgres from 'postgres'
 import { withValkey } from './valkey.mjs'
 import { mailbox } from './recovery.mjs'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { child, decode, encode, field, node as n, tag as t } from '../packages/core/exchange/wbxml.ts'
 import { exchangeAddress } from '../packages/contracts/sync.ts'
 
@@ -244,11 +244,7 @@ try {
     assert.equal((await db`select id from records where value->>'title'='interrupted'`).length, 0)
     console.log('Distributed Code Mode limits and in-flight revocation passed')
     const calendar = library.find((m) => m.id === 'calendar')
-    const bindings = suggestedBindings(calendar, (await api(a, 'workspace')).objects)
-    await api(a, 'modules', {
-      ...calendar.manifest,
-      package: { ...calendar.manifest.package, bindings },
-    })
+    await api(a, 'modules', moduleFor(calendar, (await api(a, 'workspace')).objects))
     const grant = await api(b, 'sync', { kind: 'meetings', protocol: 'caldav', label: 'Phone' })
     const phone = await api(a, 'sync', {
       kind: 'notes',

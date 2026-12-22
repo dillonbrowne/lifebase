@@ -1,5 +1,6 @@
 ---
 import Site from './Site.astro'
+import { excerpt } from '@lifebase/content/markdown'
 import DocsSearch from '../components/DocsSearch.astro'
 import { groups, pages } from '../lib/docs'
 import { doc, repo } from '../lib/product'
@@ -14,12 +15,7 @@ const prev = pages[index - 1],
   next = pages[index + 1]
 const title = page?.title ?? 'Documentation'
 const description =
-  page?.raw
-    .replace(/^#+ .+\n/, '')
-    .replace(/[`*#]/g, '')
-    .trim()
-    .split('\n')[0]
-    ?.slice(0, 160) ||
+  (page && excerpt(page.raw.replace(/^#+ .+\n/, ''), 160)) ||
   'Install Lifebase, build your first project, connect devices and operate your own workspace.'
 ---
 

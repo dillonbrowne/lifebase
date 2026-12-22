@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { Check, ChevronRight, ArrowLeft } from 'lucide-react'
-import { library, suggestedBindings, type Bindings, type Kit } from '../../packages/module-sdk/library'
+import {
+  library,
+  moduleFor,
+  suggestedBindings,
+  type Bindings,
+  type Kit,
+} from '../../packages/module-sdk/library'
 import { planModule, type Module } from '../../packages/module-sdk'
 import { Button, Input, Option, Select, Disclosure, DisclosureTitle } from '../../packages/ui'
 import { Glyph, run, useWorkspace } from './store'
@@ -73,10 +79,7 @@ function Preview({ kit, back, install }: { kit: Kit; back: () => void; install: 
   const can = useCapabilities()
   const [bindings, bind] = useState<Bindings>(() => suggestedBindings(kit, objects))
   const [busy, setBusy] = useState(false)
-  const manifest = {
-    ...kit.manifest,
-    package: { id: kit.id, revision: kit.manifest.package?.revision ?? 1, bindings },
-  }
+  const manifest = moduleFor(kit, objects, bindings)
   let reason = ''
   try {
     planModule(manifest, objects)

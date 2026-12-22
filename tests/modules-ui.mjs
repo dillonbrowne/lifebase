@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from './accessibility.ts'
 import sharp from 'sharp'
 const url = process.env.LIFEBASE_TEST_URL
 if (!url) throw Error('Set LIFEBASE_TEST_URL to a disposable seeded instance')
@@ -18,9 +18,7 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 async function inspect(name) {
   await page.screenshot({ path: `test-results/modules-${name}.png`, animations: 'disabled' })
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze()
+  const { violations } = await auditPage(page)
   errors.push(...violations.map((v) => [name, v.id, v.nodes.map((n) => n.target)]))
   console.log(name, violations.length, 'violations')
 }

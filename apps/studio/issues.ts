@@ -1,4 +1,5 @@
-export const repository = 'https://github.com/dillonbrowne/lifebase'
+import { repository } from '@lifebase/content/project'
+export { repository }
 export type Kind = 'bug' | 'feature'
 export function diagnostics(
   build: { version: string; revision: string } | undefined,

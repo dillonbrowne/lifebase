@@ -3,19 +3,10 @@ import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { features } from '../lib/features'
-import { defaults, layouts, library, objects, doc, url } from '../lib/product'
+import { catalog, defaults, layouts, library, objects, doc, url } from '../lib/product'
 import '../styles/catalog.css'
 const title = 'What you can do with Lifebase'
 const description = `Start with ${defaults.length} collections. Add modules as you need them, or build your own collection with formulas, linked records and saved views.`
-const catalog = [
-  {
-    name: 'Core workspace',
-    summary: 'Ready when you first sign in.',
-    id: 'core',
-    manifest: { objects: defaults },
-  },
-  ...library,
-]
 ---
 
 <Site title="Features and modules · Lifebase" description={description}>

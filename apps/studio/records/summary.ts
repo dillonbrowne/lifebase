@@ -1,56 +1,8 @@
-import { Lexer, type Token } from 'marked'
+import { excerpt } from '@lifebase/content/markdown'
+export { excerpt }
 import type { Definition, Entry, Field, Value } from '../../../packages/contracts'
 import { mapped } from '../../../packages/contracts/productivity'
 import { isGroup, type Row, type RowType } from '../../../packages/contracts/structured'
-
-function text(tokens: Token[]): string {
-  return tokens
-    .map((t): string => {
-      switch (t.type) {
-        case 'html':
-        case 'image':
-        case 'def':
-          return ''
-        case 'heading': {
-          const heading = text(t.tokens ?? []).trim()
-          return heading + (/[.:?!]$/.test(heading) ? ' ' : ' · ')
-        }
-        case 'list':
-          return t.items.map((item: { tokens: Token[] }) => text(item.tokens)).join(' ') + ' '
-        case 'table':
-          return t.header.map((c: { text: string }) => c.text).join(' ')
-        case 'space':
-        case 'br':
-        case 'hr':
-          return ' '
-        default:
-          return (
-            ('tokens' in t && t.tokens ? text(t.tokens) : 'text' in t ? String(t.text) : '') +
-            (['paragraph', 'blockquote', 'list_item', 'code'].includes(t.type) ? ' ' : '')
-          )
-      }
-    })
-    .join('')
-}
-
-export function excerpt(body: string, limit = 140) {
-  if (!body) return ''
-  const source = body
-    .slice(0, 4096)
-    .replace(/\{\{view:[^}\n]*\}\}/g, ' ')
-    .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
-  let plain = ''
-  try {
-    plain = text(Lexer.lex(source)).replace(/\s+/g, ' ').trim().replace(/ ·$/, '')
-  } catch {
-    return ''
-  }
-  const chars = Array.from(plain)
-  if (chars.length <= limit) return plain
-  const part = chars.slice(0, limit - 1).join('')
-  const boundary = part.lastIndexOf(' ')
-  return (boundary > limit * 0.65 ? part.slice(0, boundary) : part).trimEnd() + '…'
-}
 
 export function rowText(type: RowType, row: Row) {
   const join = (keys: string[], sep = ' ') =>

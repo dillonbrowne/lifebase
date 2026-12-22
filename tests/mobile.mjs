@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { isolated } from './isolated.mjs'
 import { shortcutRecipes } from '../apps/studio/shortcuts.ts'
 import { Lifebase } from '../packages/sdk/index.ts'
-import { library, suggestedBindings } from '../packages/module-sdk/library.ts'
+import { library, moduleFor } from '../packages/module-sdk/library.ts'
 
 await isolated(async ({ origin }) => {
   const browser = await chromium.launch({
@@ -27,8 +27,7 @@ await isolated(async ({ origin }) => {
       return response.json()
     }
     for (const kit of library.filter((x) => ['habits', 'finance'].includes(x.id))) {
-      const bindings = suggestedBindings(kit, (await api('workspace')).objects)
-      await api('modules', { ...kit.manifest, package: { ...kit.manifest.package, bindings } })
+      await api('modules', moduleFor(kit, (await api('workspace')).objects))
     }
     const recipes = shortcutRecipes((await api('workspace')).objects)
     assert.equal(recipes.length, 10)

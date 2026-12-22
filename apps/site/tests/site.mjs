@@ -4,7 +4,8 @@ import { readdirSync, readFileSync, mkdirSync } from 'node:fs'
 import { extname } from 'node:path'
 import { Parser } from 'htmlparser2'
 import { chromium } from 'playwright'
-import { AxeBuilder } from '@axe-core/playwright'
+import { auditPage } from '../../../tests/accessibility.ts'
+import { objects, library } from '@lifebase/core/catalog'
 
 const target = new URL(process.env.SITE_URL ?? 'http://localhost:4321/')
 const base = target.pathname
@@ -29,7 +30,8 @@ for (const file of filenames) {
         assert(!ids.has(attrs.id), `Duplicate ID ${attrs.id} on ${route}`)
         ids.add(attrs.id)
       }
-      for (const href of [attrs.href, attrs.src]) {
+      const sources = attrs.srcset?.split(',').map((candidate) => candidate.trim().split(/\s+/)[0]) ?? []
+      for (const href of [attrs.href, attrs.src, ...sources, attrs['data-src']]) {
         if (!href || href.startsWith('data:')) continue
         const url = new URL(href, new URL(route, target))
         if (url.origin === target.origin) links.push({ route, url })
@@ -63,10 +65,11 @@ assert.deepEqual(
   ),
 )
 const catalog = readFileSync('dist/features/index.html', 'utf8')
-assert.equal(
-  new Set([...catalog.matchAll(/data-collection="([^"]+)"/g)].map((match) => match[1])).size,
-  33,
+assert.deepEqual(
+  new Set([...catalog.matchAll(/data-collection="([^"]+)"/g)].map((match) => match[1])),
+  new Set(objects.keys()),
 )
+for (const kit of library) assert(routes.get(base + 'features/').has('module-' + kit.id), kit.name)
 const types = {
   '.js': 'text/javascript',
   '.css': 'text/css',
@@ -101,9 +104,7 @@ try {
     if (/^https?:/.test(req.url()) && !req.url().startsWith(host + '/')) errors.add(req.url())
   })
   async function audit(label) {
-    const result = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze()
+    const result = await auditPage(page)
     for (const v of result.violations)
       errors.add(`${label} ${v.id}: ${String(v.nodes[0].target)} ${v.nodes[0].failureSummary}`)
   }
@@ -149,7 +150,18 @@ try {
     }
   }
   await page.goto(host + base + 'docs/')
-  await page.getByRole('searchbox').fill('CalDAV')
+  const searchbox = page.getByRole('searchbox')
+  // A missing index should leave guides usable and allow a new request.
+  await page.route(host + base + 'search.json', (route) => route.abort(), { times: 1 })
+  await searchbox.fill('Notes')
+  await page.getByText('Search unavailable.', { exact: false }).waitFor()
+  await searchbox.fill('unmatched term <<&>>')
+  await page.getByText('No matches.', { exact: false }).waitFor()
+  await searchbox.press('Escape')
+  assert.equal(await searchbox.inputValue(), '')
+  await searchbox.fill('CalDAV')
+  await page.locator('.results a').first().waitFor()
+  await audit('Mobile search results')
   await page.locator('.results').getByText('iPhone and mobile').click()
   await page.waitForURL(host + base + 'docs/iphone/')
   await page.getByRole('link', { name: 'Separate service passwords' }).click()
@@ -162,6 +174,21 @@ try {
   await page.goto(host + base + '#ownership')
   await page.locator('.mo-cr.is-on').first().waitFor()
   await audit('Animated product tour')
+  const staticPage = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  })
+  staticPage.setDefaultTimeout(5000)
+  await staticPage.goto(host + base + 'docs/')
+  assert(await staticPage.locator('.doc-search').isHidden())
+  await staticPage
+    .getByRole('navigation', { name: 'Guides', exact: true })
+    .getByText('Standalone client kit')
+    .click()
+  await staticPage.getByRole('heading', { name: 'Try the standalone archive' }).waitFor()
+  await staticPage.getByRole('link', { name: 'Use the SDK', exact: true }).click()
+  assert(staticPage.url().endsWith('/docs/client/#use-the-sdk'))
+  await staticPage.close()
   assert.deepEqual([...errors], [])
   console.log(
     `${routes.size} pages, ${links.length} internal links, responsive layouts, axe, tour, navigation and search passed at ${base}`,

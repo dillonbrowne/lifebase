@@ -1,0 +1,597 @@
+import type { Slug } from './guides'
+
+// Check each source before changing a claim about another product.
+export const checked = 'December 2026'
+type Alternative = {
+  slug: string
+  name: string
+  heading: string
+  title: string
+  description: string
+  answer: string
+  reasons: readonly (readonly [title: string, body: string, guide: Slug])[]
+  stay: readonly string[]
+  rows: readonly (readonly [feature: string, lifebase: string, other: string])[]
+  move: readonly string[]
+  questions: readonly (readonly [question: string, answer: string])[]
+  sources: readonly (readonly [label: string, href: string])[]
+}
+export const alternatives: readonly Alternative[] = [
+  {
+    slug: 'notion',
+    name: 'Notion',
+    heading: 'An open source Notion alternative you host yourself',
+    title: 'Open source, self-hosted Notion alternative · Lifebase',
+    description:
+      'Lifebase is an open source Notion alternative for personal use. Keep documents and databases on your own server, and sync tasks, events and contacts with your phone.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Notion for one person or a household. Like Notion, every record is a page with typed properties, relations and several views. Unlike Notion, it runs on your server and syncs calendars, reminders and contacts with the apps on your phone.',
+    reasons: [
+      [
+        'Your pages stay on your server',
+        'Records, attachments and the search index live in your PostgreSQL database. You decide who can reach it and how it is backed up.',
+        'backups',
+      ],
+      [
+        'It works with your phone’s own apps',
+        'One Exchange account syncs Notes, Reminders, Calendar and Contacts on an iPhone. CalDAV and CardDAV cover other devices.',
+        'iphone',
+      ],
+      [
+        'People, money and meals are ready to use',
+        'Add modules such as contacts, finance and recipes instead of building each database from an empty page.',
+        'modules',
+      ],
+      [
+        'Search by meaning without an AI plan',
+        'Semantic search runs locally with no API key. Connect a chat model only if you want one.',
+        'ai',
+      ],
+    ],
+    stay: [
+      'You want a managed service with no server to look after.',
+      'Your team already writes and plans together in Notion.',
+      'You rely on Notion’s desktop and mobile apps, templates or integrations.',
+    ],
+    rows: [
+      ['Hosting', 'Your own server', 'Notion’s cloud'],
+      ['Source code', 'Open source, AGPL-3.0', 'Proprietary'],
+      [
+        'Pages and databases',
+        'Every record is a document with typed fields',
+        'Pages with blocks and databases',
+      ],
+      [
+        'Calendar on your phone',
+        'Two-way sync with the phone’s calendar app',
+        'Notion Calendar app, which connects to Google, iCloud and Outlook',
+      ],
+      [
+        'Contacts and reminders',
+        'Sync through Exchange, CardDAV and CalDAV',
+        'Build a database or connect another tool',
+      ],
+      [
+        'Offline',
+        'Encrypted browser copy of chosen collections',
+        'Download pages one at a time, or automatically for recent pages on paid plans',
+      ],
+      ['AI agents', 'Built-in MCP server with scoped access', 'Hosted Notion MCP'],
+      ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'Markdown, CSV and HTML'],
+    ],
+    move: [
+      'In Notion, export your pages as Markdown & CSV and include subpages.',
+      'In Lifebase, open Settings → Import & export and choose the Notion format.',
+      'Try a few pages first. Check links, images and dates, then recreate any database relations the export left out.',
+    ],
+    questions: [
+      [
+        'Is there a free, self-hosted version of Notion?',
+        'Notion does not offer one. Lifebase is free, open source software with documents, databases and views that you run on your own server.',
+      ],
+      [
+        'Can I import my Notion workspace?',
+        'Yes. Lifebase imports Notion’s Markdown and CSV export. Some database behavior is not in the export, so check relations afterward.',
+      ],
+      [
+        'Can a team use Lifebase instead of Notion?',
+        'Lifebase has shared workspaces, page sharing and permissions, but it is designed for personal and household use. A large team that wants a managed wiki is better served by Notion.',
+      ],
+    ],
+    sources: [
+      ['Notion export', 'https://www.notion.com/help/export-your-content'],
+      ['Notion offline pages', 'https://www.notion.com/help/use-pages-offline'],
+      ['Notion Calendar', 'https://www.notion.com/help/manage-your-calendars-and-events'],
+      ['Notion MCP', 'https://www.notion.com/help/notion-mcp'],
+    ],
+  },
+  {
+    slug: 'obsidian',
+    name: 'Obsidian',
+    heading: 'An open source Obsidian alternative with a real database',
+    title: 'Open source Obsidian alternative with a database · Lifebase',
+    description:
+      'Lifebase is an open source, self-hosted Obsidian alternative. Keep linked notes and a graph, add typed records, and use them from any browser or your phone’s own apps.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Obsidian for people whose notes have become a database. It keeps wiki links, backlinks and a graph, and adds typed fields, relations, permissions and phone sync. Obsidian stores Markdown files on your device. Lifebase stores records in PostgreSQL on your server and exports Markdown.',
+    reasons: [
+      [
+        'Links and structure in one record',
+        'Type [[ to link a note, then add dates, people, money or status as real fields that you can filter, sort and total.',
+        'organize',
+      ],
+      [
+        'Open it anywhere without setting up sync',
+        'Your server holds the workspace. Use a browser or install Studio on a phone’s Home Screen.',
+        'iphone',
+      ],
+      [
+        'Core features don’t depend on plugins',
+        'Tasks, calendar, contacts, search by meaning and automations are built in and tested together.',
+        'workflows',
+      ],
+      [
+        'Share one page safely',
+        'Give another person or an AI assistant access to a page, a collection or only certain fields.',
+        'permissions',
+      ],
+    ],
+    stay: [
+      'You want your notes to be ordinary files that any editor can open.',
+      'You work offline most of the time.',
+      'You don’t want to run a server, or you depend on particular community plugins.',
+    ],
+    rows: [
+      ['Where notes live', 'PostgreSQL on your server', 'Markdown files on your device'],
+      ['Source code', 'Open source, AGPL-3.0', 'Proprietary app, free for personal and work use'],
+      ['Links and graph', 'Wiki links, backlinks and graph', 'Wiki links, backlinks and graph'],
+      ['Structured data', 'Typed fields, relations, formulas and rollups', 'Note properties and Bases'],
+      [
+        'Using several devices',
+        'Browser and installable web app',
+        'Obsidian Sync from $4 a month, or your own file sync',
+      ],
+      [
+        'Calendar, reminders and contacts',
+        'Built-in Exchange, CalDAV and CardDAV servers',
+        'Community plugins',
+      ],
+      ['Permissions', 'By workspace, page, collection and field', 'Shared vaults through Sync'],
+      ['Offline', 'Encrypted copy of chosen collections, plain-text edits', 'Everything, always'],
+    ],
+    move: [
+      'ZIP your vault, including its attachments.',
+      'In Lifebase, open Settings → Import & export and import the Markdown vault.',
+      'Check an internal link, an image and a nested note. Keep the original vault until you are happy with the result.',
+    ],
+    questions: [
+      [
+        'Is Obsidian open source?',
+        'No. Obsidian is free to use and stores notes in open Markdown files, but the app itself is proprietary. Lifebase is licensed under AGPL-3.0.',
+      ],
+      [
+        'Will I lose my Markdown?',
+        'No. You can write in Markdown and export the workspace as Markdown with attachments at any time.',
+      ],
+      [
+        'Does Lifebase support Obsidian plugins?',
+        'No. Lifebase has its own modules, automations, API and SDK.',
+      ],
+    ],
+    sources: [
+      [
+        'How Obsidian stores data',
+        'https://obsidian.md/help/Files+and+folders/How+Obsidian+stores+data',
+      ],
+      ['Obsidian pricing', 'https://obsidian.md/pricing'],
+      ['Obsidian Bases', 'https://obsidian.md/help/bases'],
+      ['Free for work', 'https://obsidian.md/blog/free-for-work/'],
+    ],
+  },
+  {
+    slug: 'airtable',
+    name: 'Airtable',
+    heading: 'A self-hosted Airtable alternative for your personal life',
+    title: 'Self-hosted, open source Airtable alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted Airtable alternative with typed fields, relations and eight layouts. There is no per-user price or record limit, and every row is a full document.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Airtable for personal databases. It has typed fields, linked records, formulas, rollups and board, calendar and timeline layouts. It has no per-user price or built-in record limit, and every record is also a document. Airtable is the stronger choice for building team apps and interfaces.',
+    reasons: [
+      [
+        'No plan limits on your records',
+        'Your server’s capacity is the limit. Airtable’s Free plan allows 1,000 records in each base.',
+        'scaling',
+      ],
+      [
+        'Every row is a document',
+        'Write notes, embed files and link pages inside a record instead of squeezing text into a cell.',
+        'start',
+      ],
+      [
+        'Useful collections from the start',
+        'Install modules for contacts, books, trips, recipes and finance, then change the fields to suit you.',
+        'modules',
+      ],
+      [
+        'Your phone’s apps stay in step',
+        'Tasks, events and people sync with your phone instead of living only in a table.',
+        'devices',
+      ],
+    ],
+    stay: [
+      'You are building shared apps, forms or client portals for a team.',
+      'You want a managed service with commercial support.',
+      'You depend on Airtable’s integrations, extensions or scripting.',
+    ],
+    rows: [
+      ['Hosting', 'Your own server', 'Airtable’s cloud'],
+      [
+        'Price',
+        'Free software. You pay for your server',
+        'Free plan. Team is $20 a month per collaborator, billed yearly',
+      ],
+      ['Records', 'No built-in limit', '1,000 per base on Free, 50,000 on Team'],
+      [
+        'Layouts',
+        'Eight, including table, board, calendar, timeline, graph and canvas',
+        'Grid, form, calendar, gallery, kanban, timeline, list and Gantt. Timeline and Gantt need a paid plan',
+      ],
+      ['Inside a record', 'A full document with links and history', 'Fields, comments and attachments'],
+      [
+        'Calendar and contacts on your phone',
+        'Exchange, CalDAV and CardDAV servers',
+        'Airtable mobile app',
+      ],
+      ['AI agents', 'Built-in MCP server with scoped access', 'Hosted Airtable MCP server'],
+      ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'CSV from each grid view'],
+    ],
+    move: [
+      'In Airtable, open each table’s grid view and download it as CSV.',
+      'In Lifebase, create or install a matching collection, then import the CSV.',
+      'Check dates, amounts and the destination collection on a small file first. Recreate linked records and formulas after the import.',
+    ],
+    questions: [
+      [
+        'Can I self-host Airtable?',
+        'Airtable is a cloud service. Lifebase is an open source alternative you can run with Docker Compose or Kubernetes.',
+      ],
+      [
+        'Does Lifebase have forms and interfaces like Airtable?',
+        'Lifebase focuses on personal records, views and documents. For public forms and custom team apps, Airtable or Baserow fits better.',
+      ],
+      [
+        'How many records can Lifebase hold?',
+        'There is no built-in limit. Capacity depends on your PostgreSQL server and storage.',
+      ],
+    ],
+    sources: [
+      ['Airtable plans', 'https://support.airtable.com/docs/airtable-plans'],
+      ['Airtable views', 'https://support.airtable.com/docs/getting-started-with-airtable-views'],
+      ['Airtable MCP server', 'https://support.airtable.com/docs/using-the-airtable-mcp-server'],
+    ],
+  },
+  {
+    slug: 'monica',
+    name: 'Monica',
+    heading: 'A Monica alternative that connects people to everything else',
+    title: 'Self-hosted Monica CRM alternative · Lifebase',
+    description:
+      'Lifebase is an open source personal CRM and Monica alternative. Track people and follow-ups, then link them to notes, tasks, trips and events in one self-hosted workspace.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Monica. Both are personal CRMs under the AGPL. Monica focuses on relationships and the things you want to remember about people. Lifebase treats people as one part of a wider workspace with documents, tasks, projects, calendars and your own custom collections.',
+    reasons: [
+      [
+        'People link to the rest of your life',
+        'Connect someone to a company, meeting, trip, project or the book they recommended.',
+        'modules',
+      ],
+      [
+        'Follow-ups sit beside your tasks',
+        'Record when you last spoke and set the next date. Home lists follow-ups due in the next 30 days.',
+        'workflows',
+      ],
+      [
+        'One iPhone account for four apps',
+        'Contacts sync alongside Notes, Reminders and Calendar, or use CardDAV when you need photos.',
+        'iphone',
+      ],
+      [
+        'Change it without waiting for a feature',
+        'Add fields, named relationships, collections and automations in Studio.',
+        'organize',
+      ],
+    ],
+    stay: [
+      'You want an app that does one job: remembering people.',
+      'You prefer a hosted option run by the people who make it.',
+      'Your history is already in Monica and it covers what you need.',
+    ],
+    rows: [
+      [
+        'Focus',
+        'A connected workspace that includes a personal CRM',
+        'People, relationships and what you want to remember',
+      ],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0'],
+      ['Hosting', 'Your own server', 'Your own server or Monica’s cloud'],
+      [
+        'Reminders',
+        'One-time and recurring, on any record',
+        'Important dates by email or another channel',
+      ],
+      ['Contact sync', 'CardDAV and Exchange ActiveSync', 'CardDAV'],
+      [
+        'Notes and documents',
+        'Every record is a rich document with history',
+        'Notes and journal entries about people',
+      ],
+      ['Custom data', 'Your own collections, fields and layouts', 'Built around its contact model'],
+      ['AI agents', 'Built-in MCP server and optional local search', 'Built-in MCP server'],
+    ],
+    move: [
+      'Export your contacts from Monica as vCard files.',
+      'Install the Contacts module in Lifebase, then import the files under Settings → Import & export.',
+      'Check names, birthdays and photos. Notes, reminders and relationships are not part of a vCard, so copy the ones you need.',
+    ],
+    questions: [
+      [
+        'What is a personal CRM?',
+        'A personal CRM helps you remember the people in your life: how you know them, when you last spoke, important dates and who to contact next.',
+      ],
+      [
+        'Is Lifebase a free personal CRM?',
+        'Yes. Lifebase is free, open source software. You provide the server it runs on.',
+      ],
+      [
+        'Can Lifebase sync contacts with my phone?',
+        'Yes. Use one Exchange account on an iPhone, or CardDAV for full contact details and photos.',
+      ],
+    ],
+    sources: [
+      ['Monica website', 'https://www.monicahq.com/'],
+      ['Monica source code', 'https://github.com/monicahq/monica'],
+    ],
+  },
+  {
+    slug: 'anytype',
+    name: 'Anytype',
+    heading: 'An Anytype alternative that runs on your server',
+    title: 'Self-hosted Anytype alternative, open source · Lifebase',
+    description:
+      'Lifebase is an open source, self-hosted Anytype alternative. Use typed, linked records from a browser, sync your phone’s calendar and contacts, and connect scripts through one API.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Anytype. Both organize life as typed, linked objects. Anytype is local-first: encrypted data lives on each device and syncs between them. Lifebase is server-first: one PostgreSQL database that you open in a browser and connect to phones, scripts and AI assistants.',
+    reasons: [
+      [
+        'Nothing to install on each computer',
+        'Open Studio in a browser, or add it to your phone’s Home Screen.',
+        'install',
+      ],
+      [
+        'It syncs with standard calendar and contact apps',
+        'Built-in Exchange, CalDAV and CardDAV servers work with the apps you already use.',
+        'devices',
+      ],
+      [
+        'Standard parts underneath',
+        'PostgreSQL holds the data. A REST API, SDK, webhooks and MCP server reach it from anywhere you allow.',
+        'api',
+      ],
+      [
+        'An open source license',
+        'All of Lifebase is AGPL-3.0, which permits commercial use. Anytype’s apps use a source-available license with commercial limits.',
+        'license',
+      ],
+    ],
+    stay: [
+      'You want end-to-end encryption, where even the server cannot read your data.',
+      'You work offline and want native desktop and mobile apps.',
+      'You don’t want to run a server.',
+    ],
+    rows: [
+      ['Where data lives', 'PostgreSQL on your server', 'On each device, with encrypted sync'],
+      ['End-to-end encryption', 'No. The server can read your records', 'Yes'],
+      ['License', 'Open source, AGPL-3.0', 'Source-available apps, open source sync protocol'],
+      ['Apps', 'Browser and installable web app', 'Native desktop and mobile apps'],
+      [
+        'Layouts',
+        'Eight, including table, board, calendar, timeline, graph and canvas',
+        'List, grid, calendar, kanban, gallery and graph',
+      ],
+      ['Self-hosting', 'Docker Compose or Kubernetes', 'Optional self-hosted sync network'],
+      ['API', 'REST, SDK, webhooks and MCP on the server', 'Local API through the desktop app'],
+      ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'Markdown or Any-Block, from desktop'],
+    ],
+    move: [
+      'In the Anytype desktop app, open Channel Settings → Export and choose Markdown.',
+      'ZIP the exported folder with its files.',
+      'Import it into Lifebase under Settings → Import & export. Check links, then set up properties as fields.',
+    ],
+    questions: [
+      [
+        'Is Anytype open source?',
+        'Partly. Its sync protocol is open source. The apps use the Any Source Available License, which limits commercial use to approved networks.',
+      ],
+      [
+        'Is Lifebase end-to-end encrypted?',
+        'No. Connections use HTTPS and backups can be encrypted, but your server can read your records. That is what makes server search, sharing and phone sync possible.',
+      ],
+      [
+        'Can I use Lifebase offline?',
+        'Partly. You can keep an encrypted browser copy of chosen collections and edit plain text offline. Anytype is stronger for fully offline work.',
+      ],
+    ],
+    sources: [
+      ['Anytype views', 'https://doc.anytype.io/anytype/organize/views'],
+      ['Anytype license', 'https://github.com/anyproto/anytype-ts/blob/main/LICENSE.md'],
+      ['Anytype self-hosting', 'https://doc.anytype.io/anytype/data/sync-and-backup/self-host'],
+      ['Anytype import and export', 'https://doc.anytype.io/anytype/data/import-and-export'],
+      ['Anytype encryption', 'https://doc.anytype.io/anytype/data/privacy-and-encryption'],
+    ],
+  },
+  {
+    slug: 'baserow',
+    name: 'Baserow',
+    heading: 'A Baserow alternative for personal records and notes',
+    title: 'Baserow alternative for personal use · Lifebase',
+    description:
+      'Lifebase is a self-hosted Baserow alternative for personal use. Combine typed records with full documents, private search and phone sync instead of starting from empty tables.',
+    answer:
+      'Lifebase is an open source, self-hosted alternative to Baserow for personal use. Baserow is a general database builder with tables, forms and applications. Lifebase starts with ready-made collections for notes, tasks and people, makes every record a document and syncs with your phone.',
+    reasons: [
+      [
+        'Start with a workspace, not a blank table',
+        'Notes, tasks, projects and people are ready. Add only the modules you need.',
+        'modules',
+      ],
+      [
+        'Write inside every record',
+        'Each record has a rich document, links, comments and version history.',
+        'start',
+      ],
+      [
+        'Search by meaning on your server',
+        'Find a note by what it says, not only by matching words. No API key is needed.',
+        'ai',
+      ],
+      [
+        'Sync with your phone',
+        'Use the built-in Exchange, CalDAV and CardDAV servers for tasks, events and people.',
+        'devices',
+      ],
+    ],
+    stay: [
+      'You want to build forms, dashboards or applications on top of tables.',
+      'You need a managed cloud option.',
+      'Your work is mostly tables and rarely needs long documents.',
+    ],
+    rows: [
+      ['Built for', 'Your notes, plans and people', 'Databases and apps for any purpose'],
+      ['Hosting', 'Your own server', 'Your own server or Baserow’s cloud'],
+      [
+        'Source code',
+        'Open source, AGPL-3.0. Every feature included',
+        'Open source core, MIT, with paid features',
+      ],
+      ['Primary record', 'A document with typed fields and relations', 'A row with typed fields'],
+      [
+        'Layouts',
+        'Eight, including timeline, graph and canvas',
+        'Grid, gallery, form, Kanban and calendar',
+      ],
+      ['Field permissions', 'Included', 'Edit limits on Advanced and Enterprise plans'],
+      ['Phone sync', 'Exchange, CalDAV and CardDAV', 'Not built in'],
+      ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'Table and view exports, including CSV'],
+    ],
+    move: [
+      'Export each Baserow table as CSV.',
+      'Create or install a matching collection in Lifebase, then import the CSV.',
+      'Check a few records, then recreate relations, formulas and saved views.',
+    ],
+    questions: [
+      [
+        'Are both Lifebase and Baserow open source?',
+        'Yes. Lifebase is AGPL-3.0 with every feature included. Baserow’s core is MIT, with separately licensed paid features.',
+      ],
+      [
+        'Which is better for a personal database?',
+        'Choose Lifebase if your records need notes, links and phone sync. Choose Baserow if you want to design tables, forms and apps.',
+      ],
+    ],
+    sources: [
+      ['Baserow self-hosting', 'https://baserow.io/docs/installation/install-with-docker'],
+      ['Baserow views', 'https://baserow.io/user-docs/overview-of-baserow-views'],
+      ['Baserow exports', 'https://baserow.io/user-docs/export-tables'],
+      ['Baserow field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
+    ],
+  },
+  {
+    slug: 'salesforce',
+    name: 'Salesforce',
+    heading: 'A personal CRM alternative to Salesforce',
+    title: 'Personal CRM alternative to Salesforce · Lifebase',
+    description:
+      'Lifebase is an open source personal CRM for people who don’t need Salesforce. Track relationships, follow-ups and notes on your own server, without per-seat pricing.',
+    answer:
+      'Lifebase is an open source personal CRM for people who want to keep track of relationships but don’t run a sales team. It records people, companies, meetings, follow-ups and notes on your own server. It has no lead scoring, forecasting or sales pipeline automation, which is where Salesforce belongs.',
+    reasons: [
+      [
+        'Built around people, not deals',
+        'Remember birthdays, when you last spoke, how you met and what you promised to send.',
+        'modules',
+      ],
+      [
+        'No per-seat price',
+        'Lifebase is free software. You pay only for the server you run it on.',
+        'install',
+      ],
+      [
+        'Notes that keep the whole story',
+        'Every person and company is a document linked to meetings, tasks and projects.',
+        'start',
+      ],
+      [
+        'Contacts on the phone you already use',
+        'Sync people, events and reminders with your phone’s own apps.',
+        'iphone',
+      ],
+    ],
+    stay: [
+      'You run a sales team with pipelines, quotas and forecasts.',
+      'You need email tracking, marketing automation or customer support tools.',
+      'Your company needs vendor support and compliance agreements.',
+    ],
+    rows: [
+      [
+        'Made for',
+        'One person, a household or a small group',
+        'Company sales, service and marketing teams',
+      ],
+      ['Hosting', 'Your own server', 'Salesforce’s cloud'],
+      ['Price', 'Free software', 'Paid per user'],
+      ['Source code', 'Open source, AGPL-3.0', 'Proprietary'],
+      [
+        'Contacts and companies',
+        'Included, with documents and custom fields',
+        'Included, with leads and opportunities',
+      ],
+      [
+        'Follow-ups',
+        'Reminders and a follow-up date on each person',
+        'Tasks, sequences and sales activity',
+      ],
+      ['Forecasts and pipeline reports', 'No', 'Yes'],
+      [
+        'Phone',
+        'Syncs with the phone’s contacts and calendar',
+        'Salesforce mobile app and business email sync',
+      ],
+    ],
+    move: [
+      'Export contacts and accounts from Salesforce as CSV.',
+      'Install the Contacts module in Lifebase and import a small file first.',
+      'Check that companies, emails and dates landed in the right fields, then import the rest.',
+    ],
+    questions: [
+      [
+        'Is Lifebase a full Salesforce replacement?',
+        'No. It replaces Salesforce only if you used it to remember people and follow up. It does not manage sales teams, forecasts or marketing.',
+      ],
+      [
+        'Can a freelancer use Lifebase as a CRM?',
+        'Yes. Track clients, projects, meetings and follow-ups together. Commercial use is allowed under the AGPL.',
+      ],
+    ],
+    sources: [
+      [
+        'Salesforce activity sync',
+        'https://help.salesforce.com/s/articleView?id=sales.aac_limitations.htm&type=5',
+      ],
+      [
+        'Salesforce data export',
+        'https://help.salesforce.com/apex/HTViewHelpDoc?id=admin_exportdata.htm',
+      ],
+    ],
+  },
+]

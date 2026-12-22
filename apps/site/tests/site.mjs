@@ -68,6 +68,37 @@ assert(
     `Sitemap: ${new URL(base + 'sitemap.xml', target).href}`,
   ),
 )
+// Agents read a Markdown copy of each page, found through the page or llms.txt.
+const origins = (text) => [...text.matchAll(/\]\((https?:[^)\s]+)\)/g)].map((match) => new URL(match[1]))
+for (const [route, ids] of routes) {
+  const html = assets.get(route).bytes.toString()
+  assert(html.includes(`type="text/markdown" href="${route}index.md"`), `${route} Markdown link`)
+  assert(
+    assets
+      .get(route + 'index.md')
+      ?.bytes.toString()
+      .startsWith('# '),
+    `${route}index.md missing`,
+  )
+  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs))
+    assert.equal(JSON.parse(json)['@context'], 'https://schema.org')
+  assert(ids)
+}
+for (const file of [
+  'llms.txt',
+  'llms-full.txt',
+  ...[...routes.keys()].map((r) => r.slice(base.length) + 'index.md'),
+])
+  for (const url of origins(readFileSync('dist/' + file, 'utf8')))
+    if (url.origin === target.origin) {
+      assert(assets.has(url.pathname), `${file} → ${url.href} missing`)
+      const page = routes.get(url.pathname.replace(/index\.md$/, ''))
+      if (url.hash) assert(page?.has(decodeURIComponent(url.hash.slice(1))), `${file} → ${url.href}`)
+    }
+const guide = readFileSync('dist/llms.txt', 'utf8')
+for (const route of routes.keys())
+  if (route !== base + 'docs/')
+    assert(guide.includes(new URL(route + 'index.md', target).href), `${route} missing from llms.txt`)
 const search = JSON.parse(readFileSync('dist/search.json', 'utf8'))
 assert.deepEqual(
   new Set(search.map((entry) => entry.href)),
@@ -90,6 +121,7 @@ const types = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain',
+  '.md': 'text/markdown',
   '.xml': 'application/xml',
 }
 const server = createServer((req, res) => {
@@ -126,7 +158,15 @@ try {
       if (
         width !== 1440 &&
         width !== 320 &&
-        !['', 'docs/', 'docs/install/', 'features/', 'compare/'].includes(slug)
+        ![
+          '',
+          'docs/',
+          'docs/install/',
+          'features/',
+          'compare/',
+          'alternatives/',
+          'alternatives/notion/',
+        ].includes(slug)
       )
         continue
       await page.goto(host + route)
@@ -134,7 +174,11 @@ try {
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.add(`${width}px overflow: ${route}`)
       if (width === 1440 || width === 390) await audit(`${width} ${route}`)
-      if (['', 'docs/install/', 'features/', 'compare/'].includes(slug))
+      if (
+        ['', 'docs/install/', 'features/', 'compare/', 'alternatives/', 'alternatives/notion/'].includes(
+          slug,
+        )
+      )
         await page.screenshot({ path: `${out}/${width}-${slug.replaceAll('/', '-') || 'home'}.png` })
       if (!slug) {
         assert(

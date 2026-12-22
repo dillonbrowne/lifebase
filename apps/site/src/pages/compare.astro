@@ -60,6 +60,7 @@ const description =
         <section>
           <h3>{item.name}</h3>
           <p>{item.fit}</p>
+          <a href={url(`alternatives/${item.name.toLowerCase()}/`)}>{item.name} alternative</a>
           {item.sources.map(([label, href]) => (
             <a href={href}>{label}</a>
           ))}

@@ -1,0 +1,119 @@
+---
+import Site from '../../layouts/Site.astro'
+import Intro from '../../components/Intro.astro'
+import { alternatives, checked } from '../../lib/alternatives'
+import { answers, breadcrumbs } from '../../lib/schema'
+import { doc, url } from '../../lib/product'
+import '../../styles/catalog.css'
+export function getStaticPaths() {
+  return alternatives.map((item) => ({ params: { slug: item.slug }, props: { item } }))
+}
+const { item } = Astro.props
+const others = alternatives.filter((other) => other !== item)
+---
+
+<Site
+  title={item.title}
+  description={item.description}
+  schema={[
+    breadcrumbs([
+      ['Lifebase', url()],
+      ['Alternatives', url('alternatives/')],
+      [item.name, url(`alternatives/${item.slug}/`)],
+    ]),
+    answers(item.questions),
+  ]}
+>
+  <div class="wrap compare versus">
+    <Intro title={item.heading} description={item.answer} href={url('features/')} label="All features" />
+    <section>
+      <h2>Why choose Lifebase over {item.name}</h2>
+      <div class="choices">
+        {item.reasons.map(([title, body, guide]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+            <a href={doc(guide)} aria-label={`Read the guide: ${title}`}>
+              Read the guide
+            </a>
+          </section>
+        ))}
+      </div>
+    </section>
+    <section>
+      <h2>Lifebase and {item.name} compared</h2>
+      <div
+        class="table-scroll"
+        role="region"
+        aria-label={`Compare Lifebase and ${item.name}`}
+        tabindex="0"
+      >
+        <table>
+          <caption>Checked in {checked}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col">Lifebase</th>
+              <th scope="col">{item.name}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {item.rows.map((cells) => (
+              <tr>
+                <th scope="row">{cells[0]}</th>
+                <td>{cells[1]}</td>
+                <td>{cells[2]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">
+        Sources:{' '}
+        {item.sources.map(([label, href], i) => (
+          <>
+            {i > 0 && ', '}
+            <a href={href}>{label}</a>
+          </>
+        ))}
+        . {item.name} is a trademark of its owner. Lifebase is not affiliated with it.
+      </p>
+    </section>
+    <section class="pair">
+      <div>
+        <h2>When to stay with {item.name}</h2>
+        <ul>
+          {item.stay.map((text) => (
+            <li>{text}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h2>Move from {item.name}</h2>
+        <ol>
+          {item.move.map((text) => (
+            <li>{text}</li>
+          ))}
+        </ol>
+        <a href={doc('organize')}>Import guide</a>
+      </div>
+    </section>
+    <section>
+      <h2>Questions</h2>
+      <div class="choices">
+        {item.questions.map(([question, answer]) => (
+          <section>
+            <h3>{question}</h3>
+            <p>{answer}</p>
+          </section>
+        ))}
+      </div>
+    </section>
+    <nav class="jump" aria-label="Other alternatives">
+      {others.map((other) => (
+        <a href={url(`alternatives/${other.slug}/`)}>{other.name} alternative</a>
+      ))}
+      <a href={url('compare/')}>Compare in one table</a>
+    </nav>
+  </div>
+</Site>

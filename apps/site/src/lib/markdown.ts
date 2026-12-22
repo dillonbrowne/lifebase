@@ -1,0 +1,183 @@
+import { alternatives, checked } from './alternatives'
+import { catalog, doc, library, repo, url } from './product'
+import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
+import { groups, linked, pages } from './docs'
+import { questions } from './questions'
+
+// Every page has a Markdown copy beside it. tests/site.mjs checks that none is missing.
+const origin = import.meta.env.SITE
+const absolute = (path: string) => new URL(path, origin).href
+export const markdownPath = (path: string) => path + 'index.md'
+const link = (label: string, path: string) =>
+  `[${label}](${path.startsWith(url()) ? absolute(path.replace(/\/(?=#|$)/, '/index.md')) : path})`
+const cell = (text: string) => text.replaceAll('|', '\\|')
+const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`
+const table = (head: readonly string[], rows: readonly (readonly string[])[]) =>
+  [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n')
+const list = (items: readonly string[]) => items.map((item) => `- ${item}`).join('\n')
+const faq = (items: readonly (readonly [string, string])[]) =>
+  items.map(([question, answer]) => `### ${question}\n\n${answer}`).join('\n\n')
+
+export const summary =
+  'Lifebase is a free, open source (AGPL-3.0) personal workspace you host yourself. It combines linked documents, typed databases, tasks and a personal CRM, and syncs Notes, Reminders, Calendar and Contacts with an iPhone through one Exchange account, or with other devices over CalDAV and CardDAV.'
+type Page = { path: string; title: string; note: string; body: string }
+
+const product: Page[] = [
+  {
+    path: url(),
+    title: 'Lifebase',
+    note: 'What Lifebase is and common questions.',
+    body: [
+      summary,
+      `- Source code: ${repo}`,
+      `- ${link('Install with Docker', doc('install'))}`,
+      `- ${link('Kubernetes with Helm', doc('helm'))}`,
+      '## What it includes',
+      features.map(({ name, summary }) => `- **${name}:** ${summary}`).join('\n'),
+      '## Questions',
+      faq(questions),
+    ].join('\n\n'),
+  },
+  {
+    path: url('features/'),
+    title: 'Lifebase features and modules',
+    note: 'Every feature, what each phone connection syncs, and the optional modules.',
+    body: [
+      ...features.flatMap(({ name, summary, items }) => [
+        `## ${name}`,
+        summary,
+        table(['Feature', 'What you get'], items),
+      ]),
+      '## What each connection syncs',
+      table(
+        ['Connection', ...syncColumns],
+        syncMethods.map((cells) => cells.map((text) => text || 'Not included')),
+      ),
+      `## Collections and ${library.length} optional modules`,
+      ...catalog.map(
+        (item) =>
+          `### ${item.name}\n\n${item.summary}\n\n${list(
+            item.manifest.objects.map(
+              (object) =>
+                `**${object.label}:** ${object.fields.map((field) => field.label).join(', ') || 'Title and document'}`,
+            ),
+          )}`,
+      ),
+    ].join('\n\n'),
+  },
+  {
+    path: url('compare/'),
+    title: `Lifebase compared with ${compared.map((item) => item.name).join(', ')}`,
+    note: 'One table across the products people most often compare.',
+    body: [
+      `Checked in ${checked}. Some capabilities depend on the plan or edition.`,
+      table(
+        ['Feature', 'Lifebase', ...compared.map((item) => item.name)],
+        comparison.map(([label, , ...values]) => [label, ...values]),
+      ),
+      '## Which one fits?',
+      ...compared.map(
+        (item) =>
+          `### ${item.name}\n\n${item.fit}\n\n${list(item.sources.map(([label, href]) => link(label, href)))}`,
+      ),
+    ].join('\n\n'),
+  },
+]
+const options: Page[] = [
+  {
+    path: url('alternatives/'),
+    title: 'Lifebase as an alternative',
+    note: 'Which products Lifebase can replace, and when it should not.',
+    body: alternatives
+      .map((item) => `## ${link(item.name, url(`alternatives/${item.slug}/`))}\n\n${item.answer}`)
+      .join('\n\n'),
+  },
+  ...alternatives.map((item) => ({
+    path: url(`alternatives/${item.slug}/`),
+    title: item.heading,
+    note: item.description,
+    body: [
+      item.answer,
+      `## Why choose Lifebase over ${item.name}`,
+      list(
+        item.reasons.map(([title, body, guide]) => `**${title}.** ${body} ${link('Guide', doc(guide))}`),
+      ),
+      `## When to stay with ${item.name}`,
+      list(item.stay),
+      `## Lifebase and ${item.name} compared`,
+      `Checked in ${checked}.`,
+      table(['Feature', 'Lifebase', item.name], item.rows),
+      `## Move from ${item.name}`,
+      item.move.map((step, i) => `${i + 1}. ${step}`).join('\n'),
+      '## Questions',
+      faq(item.questions),
+      '## Sources',
+      list(item.sources.map(([label, href]) => link(label, href))),
+    ].join('\n\n'),
+  })),
+]
+const guides: Page[] = [
+  {
+    path: doc(),
+    title: 'Lifebase documentation',
+    note: 'Every guide by topic.',
+    body: groups
+      .map(
+        (group) => `## ${group.name}\n\n${list(group.pages.map((page) => link(page.title, page.href)))}`,
+      )
+      .join('\n\n'),
+  },
+  ...pages.map((page) => ({
+    path: page.href,
+    title: page.title,
+    note: '',
+    // The page supplies the title, so drop the guide's own first heading.
+    body: linked(page, (href) => (href.startsWith(url()) ? absolute(href) : href)).replace(
+      /^\s*#+ .+\n/,
+      '',
+    ),
+  })),
+]
+const render = ({ path, title, body }: Page) =>
+  `# ${title}\n\nSource: ${absolute(path)}\n\n${body.trim()}\n`
+export const documents = new Map(
+  [...product, ...options, ...guides].map((page) => [page.path, render(page)]),
+)
+
+const entries = (items: Page[]) =>
+  items
+    .map(
+      ({ path, title, note }) =>
+        `- [${title}](${absolute(markdownPath(path))})${note ? `: ${note}` : ''}`,
+    )
+    .join('\n')
+export const index = `# Lifebase
+
+> ${summary}
+
+Every page on this site has a Markdown copy. Add \`index.md\` to the page address, for example ${absolute(url('features/index.md'))}. [All pages in one file](${absolute(url('llms-full.txt'))}).
+
+## Product
+
+${entries(product)}
+
+## Alternatives
+
+${entries(options)}
+
+${groups
+  .map(
+    (group) =>
+      `## ${group.name}\n\n${entries(group.pages.map((page) => ({ path: page.href, title: page.title, note: '', body: '' })))}`,
+  )
+  .join('\n\n')}
+
+## Source
+
+- [GitHub repository](${repo}): Source code, issues and releases
+`
+// The license is long, standard and one link away.
+export const full = [...documents]
+  .filter(([path]) => path !== doc('license'))
+  .map(([, text]) => text)
+  .join('\n---\n\n')

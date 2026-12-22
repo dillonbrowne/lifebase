@@ -16,11 +16,15 @@ import {
   Users,
 } from 'lucide-react'
 import { features } from '../lib/features'
+import { questions } from '../lib/questions'
+import { about, answers } from '../lib/schema'
+import { summary } from '../lib/markdown'
 import { url, doc, version, objects, layouts, library } from '../lib/product'
 ---
 
 <Site
   home
+  schema={[about(summary), answers(questions)]}
   title="Lifebase · A self-hosted personal workspace"
   description="An open source personal CRM, notes and task workspace you host yourself. Sync your iPhone through one Exchange account, or use CalDAV and CardDAV."
 >

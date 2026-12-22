@@ -215,9 +215,54 @@
   margin-top: 12px;
   font-size: 15px;
 }
+.versus .intro p {
+  max-width: 68ch;
+}
+.versus > section {
+  margin-bottom: 72px;
+}
+.versus .table-scroll {
+  margin-top: 24px;
+}
+.versus table {
+  min-width: 720px;
+}
+.versus tr > :first-child {
+  width: 24%;
+}
+.versus .fine {
+  margin-bottom: 0;
+}
+.versus .fine a,
+.pair a {
+  color: var(--p-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 64px;
+}
+.pair ul {
+  list-style: disc;
+}
+.pair ol {
+  list-style: decimal;
+}
+.pair :is(ul, ol) {
+  margin: 24px 0;
+  padding-left: 22px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.pair li + li {
+  margin-top: 12px;
+}
 @media (max-width: 800px) {
   .catalog > section,
   .choices,
+  .pair,
   .catalog dl > div {
     display: block;
   }

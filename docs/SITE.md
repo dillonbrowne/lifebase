@@ -18,6 +18,16 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 - Edit module metadata in `packages/module-sdk/library.ts`, core collections in `packages/core/seed.ts` and layouts in `packages/contracts`. The catalog reads those definitions directly. Check each linked vendor source before changing a comparison in `apps/site/src/lib/features.ts`.
 - Reuse Astro components under `src/components` and the shared `@lifebase/ui` controls. Site styles live under `src/styles`. The vendored presentation assets in `public/` are the Taste system, layout, UI, motion, fluted-glass effect and two moments. The build needs no locally installed design skills.
 
+## Search engines and AI agents
+
+- **Alternative pages** come from `apps/site/src/lib/alternatives.ts`. Add an entry to create the page, its Markdown copy, structured data and sitemap entry. Check every claim against the vendor's own site, link that source, say when the other product is the better choice and update the `checked` date.
+- **Markdown copies** sit beside every page at `index.md`, such as `/features/index.md`. Each page links to its copy with `rel="alternate"`. GitHub Pages cannot choose a format from the `Accept` header, so agents request the address directly.
+- **`/llms.txt`** lists those copies by topic, following the [llms.txt proposal](https://llmstxt.org/). `/llms-full.txt` joins them into one file without the license.
+- **Structured data** describes the software, breadcrumbs and questions already visible on a page. Do not add ratings, reviews or claims a reader cannot see.
+- `robots.txt` allows every crawler, including AI crawlers.
+
+The browser test fails if a page has no Markdown copy, a Markdown link is broken or structured data is not valid JSON.
+
 ## Check a production build
 
 ```sh

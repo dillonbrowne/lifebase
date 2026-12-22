@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** Check [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) for signed builds. Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -287,13 +287,13 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-For a published version, [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). Choose one exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases), including the `-rc.N` suffix for a candidate. The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC1 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
 ### Build from source
 
 The guides on `main` describe the current source build. For `2026.12.0-rc.1`, use the guides in the release download. Inventory scanning, photo entry and QR labels were added after that candidate.
 
-If no signed release is listed yet or you want to build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
+To build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
 
 **1. Get the source and create your settings file.**
 
@@ -328,7 +328,7 @@ docker compose up -d --build --wait
 
 - **Kubernetes:** use the [Helm chart](deploy/helm/lifebase/README.md) with your own PostgreSQL server.
 - **Several replicas with Compose:** follow the [cluster guide](docs/CLUSTER.md).
-- **Published image:** follow the [installation and upgrade guide](docs/UPGRADES.md) once a release is available.
+- **Other versions:** choose an exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) and use that version’s installation and upgrade guide.
 
 ## Documentation
 

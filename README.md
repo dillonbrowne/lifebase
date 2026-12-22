@@ -18,6 +18,7 @@ Get the [Lifebase source](https://github.com/dillonbrowne/lifebase) and open the
 
 ```sh
 cp -n .env.example .env
+chmod 600 .env
 ```
 
 Set `LIFEBASE_PASSWORD` to a private bootstrap password and `POSTGRES_PASSWORD` to a separate URL-safe database password. Set `TZ` to your timezone and `LIFEBASE_URL` to the exact external origin for a proxy or custom hostname. `LIFEBASE_SAMPLE=true` adds an example workspace **on first initialization only**; the default Compose workspace is empty.
@@ -31,7 +32,7 @@ Open **http://127.0.0.1:4310**. The application port binds to loopback. PostgreS
 
 ### Accounts, upgrades and sharing
 
-1. Back up existing installations before upgrading. The migration attaches existing records, files, historical revisions, keys, preferences and stars to the original personal workspace. PostgreSQL needs `CREATEROLE` during initial setup or an existing `lifebase_runtime` role with membership granted to the migration user. Compose sets this up automatically. Request transactions run under this non-owner role with row-level security.
+1. Back up existing installations before upgrading. The migration attaches existing records, files, historical revisions, keys, preferences and stars to the original personal workspace. Compose prepares the database automatically. For managed PostgreSQL, [prepare the runtime role](deploy/helm/lifebase/README.md#1-prepare-the-database) before starting. The migration user must be able to `SET ROLE lifebase_runtime`, or create and grant the role during migration. Requests use that non-owner role with row-level security.
 2. Choose **Set up owner account** or visit `/setup`. Enter the bootstrap password, your name and email. Create a passkey, confirm an email link if SMTP is configured, or choose a password of at least 12 characters if enabled. This claims the original workspace once and invalidates legacy browser sessions. Changing `LIFEBASE_PASSWORD` afterward does not reset the account. Keep the `secrets` volume: `accounts.key` secures Better Auth and `ai.key` protects saved provider credentials. If setting `BETTER_AUTH_SECRET` yourself, use a persistent random secret of at least 32 characters.
 3. In **Settings → Members**, create a workspace, group, space or invitation. Send the generated seven-day invitation link privately to the matching address. Registration defaults to `LIFEBASE_REGISTRATION=invite`; `open` allows self-registration and `disabled` blocks new sign-ups and invitations. New users have their own empty personal workspace. The sidebar switcher sets the account's active workspace; stale tabs must reload.
 4. Pages start private. **Share and discuss** grants view, comment, edit or manage access to individuals, groups or all non-guests. Page ownership can be transferred to a writer. Owners and admins manage membership and schemas, editors can write, viewers and guests cannot edit canonical records. A workspace role alone does not expose private pages. Guests are excluded from workspace-wide grants and external references. A comment grant allows discussion without editing. Mentions and assignments appear in **Shared with me** for recipients with access.

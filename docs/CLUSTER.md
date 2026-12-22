@@ -14,7 +14,7 @@ Use the standard Compose setup for a single server. Use this deployment for repl
 
 Provision PostgreSQL 17 with pgvector and pg_trgm, and use a direct **session** connection to the writer. Transaction pooling cannot retain the maintenance fence. The database user needs the normal Lifebase migration privileges and `CREATEDB` for recovery; see [database accounts](../deploy/helm/lifebase/README.md#1-prepare-the-database) for a setup without a superuser. Keep the original database available after cutover: `lb_control` there holds the active/previous/candidate pointers, cache epoch, wrapped backup configuration, health, heartbeats and device throttles. Treat it as part of your PostgreSQL backup/PITR plan. A lost control connection terminates the affected process so it will re-read the pointer on restart.
 
-Give all roles the same protected environment file or injected secrets. For a new installation generate separate random values with `openssl rand -hex 32` for each secret below. For existing installations follow the conversion procedure first.
+Use the same database login for migration and serving. It needs permission to `SET ROLE lifebase_runtime`. Give all roles the same protected environment file (mode `0600`, outside the checkout) or injected secrets. For a new installation generate separate random values with `openssl rand -hex 32` for each secret below. For existing installations follow the conversion procedure first.
 
 ```dotenv
 DATABASE_URL=postgres://lifebase:URL_ENCODED_PASSWORD@db.internal/lifebase

@@ -13,14 +13,14 @@ Run this as a database administrator. The application account does not need to b
 ```sql
 create role lifebase_runtime nologin noinherit;
 create role lifebase login createdb password 'URL_SAFE_PASSWORD';
-grant lifebase_runtime to lifebase;
+grant lifebase_runtime to lifebase with set true, inherit false;
 create database lifebase owner lifebase;
 \connect lifebase
 create extension vector;
 create extension pg_trgm;
 ```
 
-Create `lifebase_runtime` yourself as shown, even if the account has `CREATEROLE`. Otherwise migration succeeds but requests fail, because PostgreSQL 16 and later do not let the account switch to a role it created.
+On PostgreSQL 16 or later, membership alone does not guarantee `SET ROLE`. Migration checks this permission and can repair a creator's grant if it has the required authority. If it reports missing privileges, ask the administrator to run the grant above for the actual application login, then rerun migration. Keep the runtime role separate from the table owner and never grant it login, superuser or row-security bypass privileges.
 
 Restore drills and **Restore copy** create a new database and its extensions. pgvector normally requires a superuser for that, so those features need a superuser connection or a server that lets the account create `vector`. Creating backups does not.
 

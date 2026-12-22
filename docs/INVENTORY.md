@@ -16,11 +16,19 @@ Every entry has a type: **Place**, **Box** or **Item**. Nesting is optional and 
 
 1. Open **Inventory** and choose **Scan**. On a phone the camera starts right away. On a computer the barcode field is ready for a USB reader.
 2. Optionally choose where to **Put things in**. Scanning a box or place also selects it.
-3. Scan an item. If Lifebase knows the code, open the item, add one to its quantity or move it into the selected box. Otherwise name the new item and save it.
+3. Scan an item. If Lifebase knows the code, open the item, add or remove one, or move it into the selected box. Otherwise name the new item and save it.
 
 Any USB reader that works as a keyboard is supported. Set it to press Enter after each code, which is the usual default. Readers in serial mode are not supported.
 
 Live camera scanning needs an HTTPS address and camera permission. Without either, choose **Barcode photo** or type the code. Lifebase reads EAN, UPC, Code 39, Code 93, Code 128, QR and Data Matrix codes on your device.
+
+### On a phone
+
+- While you view Inventory, the middle button at the bottom becomes **Scan**. Inside a box, it scans into that box.
+- A box lists its contents at the top of its page.
+- Hold the barcode inside the frame. Codes outside it are ignored.
+- The screen stays on while the camera scans, where the browser supports it.
+- To open the scanner directly, bookmark `/#/scan` on your Lifebase address or use it in an **Open URLs** action in Shortcuts. On Android, press and hold the installed app and choose **Scan inventory**.
 
 ## Fill in from a photo
 

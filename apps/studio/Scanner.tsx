@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Camera as CameraIcon, Flashlight, Image as ImageIcon } from 'lucide-react'
-import { Button, FilePicker } from '../../packages/ui'
+import { Button, FilePicker, keepAwake } from '../../packages/ui'
 
 const formats = [
   'ean_13',
@@ -13,7 +13,7 @@ const formats = [
   'qr_code',
   'data_matrix',
 ] as const
-type Decode = (image: ImageBitmap | HTMLVideoElement) => Promise<string | undefined>
+type Decode = (image: ImageBitmap | HTMLCanvasElement) => Promise<string | undefined>
 let loading: Promise<Decode> | undefined
 // iPhone browsers have no built-in reader. Serve the decoder from this site, never its default CDN.
 function decoder() {
@@ -29,7 +29,7 @@ function decoder() {
         },
       })
       const detector = new BarcodeDetector({ formats: [...formats] })
-      return async (image: ImageBitmap | HTMLVideoElement) =>
+      return async (image: ImageBitmap | HTMLCanvasElement) =>
         (await detector.detect(image)).find((x) => x.rawValue)?.rawValue
     })
     .catch((error: unknown) => {
@@ -37,6 +37,30 @@ function decoder() {
       throw error
     })
   return loading
+}
+// Read only what is around the guide. Phones decode it faster, and a neighboring code is not picked up.
+function crop(video: HTMLVideoElement, canvas: HTMLCanvasElement) {
+  const { videoWidth, videoHeight, clientWidth, clientHeight } = video
+  if (!videoWidth || !clientWidth) return false
+  const scale = Math.max(clientWidth / videoWidth, clientHeight / videoHeight)
+  const width = Math.round(Math.min(videoWidth, (clientWidth / scale) * 0.92))
+  const height = Math.round(Math.min(videoHeight, (clientHeight / scale) * 0.62))
+  canvas.width = width
+  canvas.height = height
+  canvas
+    .getContext('2d', { willReadFrequently: true })
+    ?.drawImage(
+      video,
+      (videoWidth - width) / 2,
+      (videoHeight - height) / 2,
+      width,
+      height,
+      0,
+      0,
+      width,
+      height,
+    )
+  return true
 }
 function cameraProblem(error: unknown) {
   const name = error instanceof DOMException ? error.name : ''
@@ -64,12 +88,16 @@ export function Scanner({ paused, onScan }: { paused: boolean; onScan: (text: st
     let session = 0
     let timer: ReturnType<typeof setTimeout> | undefined
     let stream: MediaStream | undefined
+    let release: (() => void) | undefined
+    const canvas = document.createElement('canvas')
     const last = { text: '', seen: 0 }
     function stop() {
       session++
       clearTimeout(timer)
       stream?.getTracks().forEach((t) => t.stop())
       stream = undefined
+      release?.()
+      release = undefined
       track.current = null
       light(undefined)
     }
@@ -93,14 +121,18 @@ export function Scanner({ paused, onScan }: { paused: boolean; onScan: (text: st
         const abilities = track.current?.getCapabilities?.()
         if (abilities && 'torch' in abilities && abilities.torch) light(false)
         report('')
+        // Do not let the phone lock halfway through a shelf. Not every browser allows this.
+        const letSleep = await keepAwake()
+        if (!active()) return letSleep()
+        release = letSleep
         const tick = async () => {
           if (!active()) return
           // While a result is open, keep the visible code from scanning again on return.
           if (latest.current.paused) last.seen = Date.now()
           // Safari can pause a hidden video, so resume it after a result closes.
           else if (element.paused) await element.play()
-          else if (element.readyState >= 2) {
-            const text = await decode(element)
+          else if (element.readyState >= 2 && crop(element, canvas)) {
+            const text = await decode(canvas)
             if (!active()) return
             if (text) {
               const repeat = text === last.text && Date.now() - last.seen < 1500

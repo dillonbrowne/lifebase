@@ -234,6 +234,20 @@ try {
               return modal.scrollWidth - modal.clientWidth
             })
             if (wide > 1) errors.push(`${name} overflows by ${wide}px`)
+            // Every control in a phone tool needs a finger-sized target.
+            if (options.hasTouch)
+              errors.push(
+                ...(await page.evaluate((name) => {
+                  const controls =
+                    '.modal :is(button, summary, input:not([type=file], .checkbox)), .inventoryActions button, .inventoryContents button'
+                  return [...document.querySelectorAll(controls)].flatMap((x) => {
+                    const { width, height } = x.getBoundingClientRect()
+                    return width && (width < 43.5 || height < 43.5)
+                      ? [`${name}: ${x.textContent || x.ariaLabel} is ${width}x${height}`]
+                      : []
+                  })
+                }, name)),
+              )
             const { violations } = await auditPage(page)
             errors.push(...violations.map((v) => [name, v.id, v.nodes.map((n) => n.target)]))
           },
@@ -317,9 +331,10 @@ try {
           })
           const { page, button, label } = phone
           await page.goto('/#/object/inventory')
-          await button('Scan').waitFor()
+          const nav = page.getByRole('navigation', { name: 'Mobile navigation' })
+          await nav.getByRole('button', { name: 'Scan' }).waitFor()
           await phone.inspect(`${width}-list`)
-          await button('Scan').tap()
+          await nav.getByRole('button', { name: 'Scan' }).tap()
           // The camera starts by itself and reads the barcode in view.
           await label('Name').waitFor()
           assert.equal(await label('Barcode').inputValue(), camera)
@@ -370,9 +385,61 @@ try {
             ],
           )
           await button('Scan into this').waitFor()
+          // Contents are on the first screen, above the property list.
+          const inside = page.getByRole('region', { name: 'Inside' })
+          await inside.getByText('2 things inside').waitFor()
           await phone.inspect(`${width}-box`)
+          if (width === 390)
+            assert((await inside.boundingBox()).y + (await inside.boundingBox()).height < 844)
+          await nav.getByRole('button', { name: 'Scan' }).tap()
+          await label(`Destination: Tools ${width}`).waitFor()
+          await button('Close').tap()
+          await inside.getByRole('button', { name: 'Blue tape' }).tap()
+          await label('Page title').and(page.getByText('Blue tape')).waitFor()
           await phone.context.close()
         }
+
+        // A Home Screen shortcut opens the scanner. A sideways phone keeps every control reachable.
+        const side = await studio({
+          viewport: { width: 844, height: 390 },
+          hasTouch: true,
+          isMobile: true,
+          permissions: ['camera'],
+        })
+        await side.page.goto('/#/scan')
+        await side.label('Name').waitFor()
+        await side.inspect('landscape-new')
+        await side.button('Back').tap()
+        await side.page.locator('.viewfinder video').waitFor()
+        await side.inspect('landscape-camera')
+        const view = await side.page.locator('.viewfinder').boundingBox()
+        const entry = await side.label('Barcode').boundingBox()
+        assert(entry.x >= view.x + view.width, 'The barcode field sits beside the camera')
+        await side.context.close()
+
+        // The keyboard shrinks the visible area. The save button stays above it.
+        const typing = await studio({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        })
+        await typing.page.addInitScript(() => {
+          const view = new EventTarget()
+          Object.assign(view, { height: 844, offsetTop: 0, scale: 1 })
+          Object.defineProperty(window, 'visualViewport', { value: view })
+          window.keyboard = (height) => {
+            view.height = height
+            view.dispatchEvent(new Event('resize'))
+          }
+        })
+        await typing.page.goto('/#/object/inventory')
+        await typing.button('Add from photo').tap()
+        await typing.label('New box (optional)').fill('Books')
+        await typing.page.evaluate(() => window.keyboard(480))
+        const footer = await typing.button('Add box').boundingBox()
+        assert(footer.y > 0 && footer.y + footer.height <= 480, 'The keyboard hides the save button')
+        await typing.inspect('390-keyboard')
+        await typing.context.close()
 
         // An existing item gains missing details. What was already saved wins.
         reply.content = JSON.stringify({
@@ -407,7 +474,7 @@ try {
             Promise.reject(new DOMException('Denied', 'NotAllowedError'))
         })
         await denied.page.goto('/#/object/inventory')
-        await denied.button('Scan').tap()
+        await denied.button('Scan').first().tap()
         await denied.page.getByText('Camera access is off').waitFor()
         await denied.button('Use camera').waitFor()
         await denied.inspect('390-denied')

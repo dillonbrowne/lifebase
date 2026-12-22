@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ImagePlus, Minus, PackageOpen, Plus, Printer, ScanBarcode, Sparkles } from 'lucide-react'
 import {
+  Action,
   Button,
   Checkbox,
   Disclosure,
@@ -79,42 +80,92 @@ function pathOf(rows: readonly Entry[], r: Entry) {
 export function InventoryActions({ d, r, ready = true }: { d: Definition; r?: Entry; ready?: boolean }) {
   const { w, can, d: usable } = useInventory()
   if (!usable) return null
-  const inside = r ? active(w, d.slug).filter((x) => x.parent === r.id).length : 0
-  const holds = !r || placeType(d, r) !== 'Item' || inside > 0
+  const inside = r ? active(w, d.slug).filter((x) => x.parent === r.id) : []
+  const holds = !r || placeType(d, r) !== 'Item' || inside.length > 0
   const create = can.createKind(d.slug) && (!r || can.field(d.slug, '$parent'))
   return (
-    <div className="row wrap my-3 inventoryActions">
-      {create && holds && (
-        <>
-          <Button onClick={() => open('scan', r?.id)}>
-            <ScanBarcode />
-            {r ? 'Scan into this' : 'Scan'}
+    <>
+      <div className="row wrap my-3 inventoryActions">
+        {create && holds && (
+          <>
+            <Button onClick={() => open('scan', r?.id)}>
+              <ScanBarcode />
+              {r ? 'Scan into this' : 'Scan'}
+            </Button>
+            <Button variant="outline" onClick={() => open('photo', r?.id)}>
+              <ImagePlus />
+              Add from photo
+            </Button>
+          </>
+        )}
+        {r && !holds && can.edit(r.id) && (
+          <Button variant="outline" disabled={!ready} onClick={() => open('details', r.id)}>
+            <Sparkles />
+            Fill in from photo
           </Button>
-          <Button variant="outline" onClick={() => open('photo', r?.id)}>
-            <ImagePlus />
-            Add from photo
-          </Button>
-        </>
-      )}
-      {r && !holds && can.edit(r.id) && (
-        <Button variant="outline" disabled={!ready} onClick={() => open('details', r.id)}>
-          <Sparkles />
-          Fill in from photo
+        )}
+        <Button variant="outline" onClick={() => open('label', r?.id)}>
+          <Printer />
+          {r ? 'Print label' : 'Labels'}
         </Button>
-      )}
-      <Button variant="outline" onClick={() => open('label', r?.id)}>
-        <Printer />
-        {r ? 'Print label' : 'Labels'}
-      </Button>
-      {r && holds && (
-        <small>
-          {inside} {inside === 1 ? 'thing' : 'things'} inside
-        </small>
-      )}
-    </div>
+      </div>
+      {r && holds && <Contents d={d} rows={inside} />}
+    </>
   )
 }
+// What is inside comes before the property list, so nobody scrolls past it with a box in hand.
+function Contents({ d, rows }: { d: Definition; rows: Entry[] }) {
+  const [all, expand] = useState(false)
+  const sorted = rows.toSorted((a, b) => a.title.localeCompare(b.title))
+  return (
+    <section className="inventoryContents" aria-label="Inside">
+      <strong>
+        {rows.length} {rows.length === 1 ? 'thing' : 'things'} inside
+      </strong>
+      {sorted.slice(0, all ? undefined : 8).map((x) => {
+        const photo = readField(d, x, 'photo')
+        const count = Number(x.data[mapped(d, 'quantity')] ?? 1)
+        return (
+          <Action key={x.id} className="row" onClick={() => openRecord(x.id)}>
+            {photo ? <img src={photo} alt="" loading="lazy" /> : <Glyph record={x} tile size={18} />}
+            <span className="grow min-w-0 break-words">{x.title}</span>
+            {count > 1 && <small>×{count}</small>}
+          </Action>
+        )
+      })}
+      {!all && rows.length > 8 && (
+        <Button variant="ghost" onClick={() => expand(true)}>
+          Show all {rows.length}
+        </Button>
+      )}
+    </section>
+  )
+}
+/** The on-screen keyboard covers fixed layouts on iPhone. Fit the tool to what is still visible. */
+function useVisibleHeight() {
+  useEffect(() => {
+    const view = window.visualViewport
+    if (!view) return
+    const style = document.documentElement.style
+    const fit = () => {
+      // Pinch zoom also shrinks this viewport. Leave the layout alone for that.
+      if (view.scale > 1.01) return
+      style.setProperty('--visible-height', `${view.height}px`)
+      style.setProperty('--visible-top', `${view.offsetTop}px`)
+    }
+    fit()
+    view.addEventListener('resize', fit)
+    view.addEventListener('scroll', fit)
+    return () => {
+      view.removeEventListener('resize', fit)
+      view.removeEventListener('scroll', fit)
+      style.removeProperty('--visible-height')
+      style.removeProperty('--visible-top')
+    }
+  }, [])
+}
 export function Inventory({ arg }: { arg: string }) {
+  useVisibleHeight()
   const { w, can, d } = useInventory()
   const mode = modeOf(arg)
   const id = arg.split(':')[1] ?? ''
@@ -390,20 +441,26 @@ function ScanTool({ d, start }: { d: Definition; start: string }) {
                 </div>
                 <div className="row wrap">
                   <Button onClick={() => openRecord(r.id)}>Open</Button>
-                  {can.edit(r.id) && can.field(d.slug, quantity) && (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        act(
-                          update(r, { data: { ...r.data, [quantity]: count + 1 } }),
-                          `${r.title}: ${count + 1}`,
-                        )
-                      }
-                    >
-                      Add one
-                    </Button>
-                  )}
+                  {can.edit(r.id) &&
+                    can.field(d.slug, quantity) &&
+                    [1, -1].map(
+                      (step) =>
+                        count + step > 0 && (
+                          <Button
+                            key={step}
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              act(
+                                update(r, { data: { ...r.data, [quantity]: count + step } }),
+                                `${r.title}: ${count + step}`,
+                              )
+                            }
+                          >
+                            {step > 0 ? 'Add one' : 'Remove one'}
+                          </Button>
+                        ),
+                    )}
                   {here && r.parent !== here.id && r.id !== here.id && can.move(d.slug, r.id) && (
                     <Button
                       variant="outline"

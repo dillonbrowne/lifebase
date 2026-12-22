@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { spawnSync } from 'node:child_process'
 import { readFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,19 +36,73 @@ describe('registry promotion', () => {
       ).toThrow()
   })
   const sha = 'f'.repeat(40)
-  it('isolates image-only builds from version aliases even after a release', () => {
-    expect(promotion('2026.12.0', sha, ['v2026.12.0'], true)).toEqual([`sha-${sha}`])
+  it('uses only the full commit for image-only builds, even after a release', () => {
+    expect(promotion('2026.12.0', sha, ['v2026.12.0'], true)).toBe(`sha-${sha}`)
     expect(() => promotion('2026.12.0', 'main', [], true)).toThrow()
+    expect(() => promotion('2026.12.0', sha.slice(0, 7), [], true)).toThrow()
   })
-  it('keeps experimental and release candidates out of stable channels', () => {
-    expect(promotion('2026.12.0-alpha.1', sha, [])).toEqual(['2026.12.0-alpha.1', 'alpha'])
-    expect(promotion('2026.12.0-rc.10', sha, ['v2026.12.0-rc.9'])).toEqual(['2026.12.0-rc.10', 'beta'])
-    expect(promotion('2026.12.0', sha, ['v2026.12.0-rc.10'])).toEqual([
-      '2026.12.0',
-      '2026.12',
-      '2026',
-      'latest',
-    ])
+  it('uses only the exact release version at every stage', () => {
+    const prior: string[] = []
+    for (const version of ['2026.12.0-alpha.1', '2026.12.0-beta.2', '2026.12.0-rc.10', '2026.12.0']) {
+      expect(promotion(version, sha, prior)).toBe(version)
+      prior.push(`v${version}`)
+    }
+  })
+  it('writes only a confirmed missing tag and verifies the result', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'lb-tag-'))
+    const script = await readFile('tools/publish-image-tag.sh', 'utf8')
+    const image = 'ghcr.io/example/fixture'
+    const digest = 'sha256:' + 'a'.repeat(64)
+    const version = '2026.12.0'
+    const run = (lookup: string, tag = version, imageOnly = false) => {
+      const result = spawnSync('bash', {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env['PATH'],
+          IMAGE: image,
+          VERSION: version,
+          IMAGE_TAG: tag,
+          GITHUB_SHA: sha,
+          IMAGE_ONLY: String(imageOnly),
+          RELEASE_DIGEST: digest,
+          LOOKUP: lookup,
+        },
+        input: `
+          docker() {
+            case "$3" in
+              inspect)
+                case "$LOOKUP" in
+                  absent|mismatch) echo "ERROR: $4: not found" >&2; return 1 ;;
+                  error) echo "ERROR: credentials not found" >&2; return 1 ;;
+                  *) echo "$LOOKUP" ;;
+                esac ;;
+              create)
+                echo "$5 $6" >&2
+                if [[ "$LOOKUP" == absent ]]; then LOOKUP="$RELEASE_DIGEST"; fi ;;
+              *) return 1 ;;
+            esac
+          }
+          ${script}`,
+      })
+      if (result.error) throw result.error
+      return {
+        ok: result.status === 0,
+        wrote: result.stderr.includes(`${image}:${tag} ${image}@${digest}`),
+      }
+    }
+    try {
+      expect(run('absent')).toEqual({ ok: true, wrote: true })
+      expect(run('absent', `sha-${sha}`, true)).toEqual({ ok: true, wrote: true })
+      expect(run('mismatch')).toEqual({ ok: false, wrote: true })
+      expect(run(digest)).toEqual({ ok: true, wrote: false })
+      expect(run('sha256:' + 'b'.repeat(64))).toEqual({ ok: false, wrote: false })
+      expect(run('error')).toEqual({ ok: false, wrote: false })
+      expect(run('absent', 'latest')).toEqual({ ok: false, wrote: false })
+      expect(run('absent', version, true)).toEqual({ ok: false, wrote: false })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
   it('rejects duplicates, regressions and invalid tag inputs before pushing', () => {
     for (const version of [

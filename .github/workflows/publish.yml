@@ -80,10 +80,10 @@ jobs:
         run: |
           refs=()
           for arch in amd64 arm64; do
-            stage="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch"
             # GHCR can return BLOB_UNKNOWN partway through a layer upload.
-            # Retry only the run-specific staging tag, never a signed alias.
+            # Use a fresh staging tag even if the previous response was lost.
             for attempt in 1 2 3; do
+              stage="$IMAGE:build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$arch-$attempt"
               if skopeo copy --digestfile "$arch.digest" "docker-archive:images/$arch.tar" "docker://$stage"; then
                 break
               fi
@@ -129,33 +129,21 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         if: '!inputs.image_only'
         with: {subject-path: 'dist/release/*'}
-      - name: Promote index and verify aliases
+      - name: Publish the immutable image tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          read -ra tags <<< "$ALIASES"
-          for tag in "${tags[@]}"; do
-            if [[ "$tag" == "$VERSION" || "$tag" == "sha-$GITHUB_SHA" ]]; then
-              if existing=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}' 2>lookup.log); then
-                test "$existing" = "$RELEASE_DIGEST"
-                continue
-              else
-                grep -Eiq 'manifest unknown|not found|404' lookup.log || { cat lookup.log >&2; exit 1; }
-              fi
-            fi
-            docker buildx imagetools create -t "$IMAGE:$tag" "$IMAGE@$RELEASE_DIGEST"
-            test "$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{.Manifest.Digest}}')" = "$RELEASE_DIGEST"
-          done
+          bash tools/publish-image-tag.sh
       - name: Verify public image access without registry credentials
         run: |
           {
             echo "Signed image: \`$IMAGE@$RELEASE_DIGEST\`"
-            echo "Tags: \`$ALIASES\`"
+            echo "Tag: \`$IMAGE_TAG\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::For the first push, set the lifebase package to Public at https://github.com/users/dillonbrowne/packages/container/lifebase/settings"
           export PUBLIC_IMAGE_WAIT=600
-          bash tools/check-public-image.sh "${ALIASES%% *}" "$RELEASE_DIGEST"
+          bash tools/check-public-image.sh "$IMAGE_TAG" "$RELEASE_DIGEST"
       - name: Publish and sign the Helm chart
         if: '!inputs.image_only'
         env:

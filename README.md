@@ -289,6 +289,8 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 [Download the RC1 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
+RC1 is for testing. Its image contains `domutils` 3.2.2, covered by [denial-of-service advisories](docs/RELEASE.md#rc1-verification-record). The fix is in the source build and will require a new release tag.
+
 ### Build from source
 
 The guides on `main` describe the current source build. For `2026.12.0-rc.1`, use the guides in the release download. Inventory scanning, photo entry and QR labels were added after that candidate.

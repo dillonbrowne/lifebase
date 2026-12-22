@@ -105,6 +105,8 @@ The [original run](https://github.com/dillonbrowne/lifebase/actions/runs/5113062
 
 GitHub release verification, anonymous downloads, both signatures and the chart archive comparison passed. The downloaded client type-checked and read a custom collection. A fresh Compose installation retained records, revisions, access and attachments through split Compose, Helm with one and five APIs, and a return to combined Compose. These were controlled tests on one host. Independent installations and the observation period are separate requirements.
 
+**Dependency update:** Both RC1 inventories contain `domutils` 3.2.2. Five denial-of-service advisories cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [element lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) and [node comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp). The Exchange parser uses streaming callbacks, and review of the IMAP Notes conversion path found no calls to the affected helpers. The source build pins 4.1.0. Verify both new image inventories and test upgrades from RC1 before promoting a new version.
+
 ## Qualify a candidate for stable
 
 Before announcing, make the Helm package public and pull the exact version with an empty Helm registry configuration. Compare the chart archive to the attested download. Verify the chart by digest with the same cosign identity and issuer as the image. Install Compose and Helm from public downloads on clean hosts and exercise the extracted client against the API. Record the release tag, commit, image and chart digests and verification results.

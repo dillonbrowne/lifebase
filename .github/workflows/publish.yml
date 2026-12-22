@@ -1,11 +1,5 @@
 name: Promote tested images
 on:
-  workflow_dispatch:
-    inputs:
-      recover_rc1:
-        description: Complete only the attested RC1 from run 51130624354. Type its exact version.
-        type: string
-        required: true
   workflow_call:
     inputs:
       version:
@@ -154,72 +148,4 @@ jobs:
         if: '!inputs.image_only'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          bash tools/publish-release.sh "$GITHUB_SHA"
-  recover-rc1:
-    if: inputs.recover_rc1 == '2026.12.0-rc.1' && github.event_name == 'workflow_dispatch' && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    environment: release
-    permissions:
-      actions: read
-      contents: write
-      packages: write
-      attestations: read
-      id-token: write
-    env:
-      IMAGE: ghcr.io/dillonbrowne/lifebase
-      CHART: ghcr.io/dillonbrowne/charts/lifebase
-      RELEASE_VERSION: 2026.12.0-rc.1
-      SOURCE_SHA: 3ffdc7dd43a1afcee5e18076022deee85ec61c23
-      RELEASE_DIGEST: sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821
-      CHART_DIGEST: sha256:369c7f68c32d923b9916b4a3ddd6ae9dd42962da510c5faaba55fc6f448ecf02
-    steps:
-      - name: Require fresh approval and the original approved gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/environments/release" |
-            jq -e '.can_admins_bypass == false and any(.protection_rules[]; .type == "required_reviewers" and any(.reviewers[]; .type == "User" and .reviewer.id == 32145095))'
-          for run in "$GITHUB_RUN_ID" 51130624354; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/approvals" |
-              jq -e 'any(.[]; .state == "approved" and .user.id == 32145095 and any(.environments[]; .name == "release"))'
-          done
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51130624354/attempts/1/jobs?per_page=100" |
-            jq -e 'any(.jobs[]; .name == "gate" and .head_sha == env.SOURCE_SHA and .conclusion == "success")'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {persist-credentials: false, fetch-depth: 0}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version-file: .node-version, package-manager-cache: false}
-      - name: Retrieve the original archives without rebuilding
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git merge-base --is-ancestor "$SOURCE_SHA" HEAD
-          node tools/release.ts --publish
-          gh run download 51130624354 -n quality -D quality
-          gh run download 51130624354 -p 'image-*' -D images
-          mkdir chart
-          helm pull "oci://$CHART@$CHART_DIGEST" -d chart
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Require the original attestation, signed image and all 27 identical assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          bash tools/restore-rc1.sh
-          bash tools/check-public-image.sh "$VERSION" "$RELEASE_DIGEST"
-          cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$RELEASE_DIGEST"
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - name: Finish the staged chart and publish only the original prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          bash tools/publish-chart.sh "$CHART_DIGEST"
-          bash tools/publish-release.sh "$SOURCE_SHA"
+        run: bash tools/publish-release.sh

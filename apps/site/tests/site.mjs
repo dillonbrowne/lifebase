@@ -58,6 +58,17 @@ for (const { route, url } of links) {
 const sitemap = readFileSync('dist/sitemap.xml', 'utf8')
 const install = assets.get(base + 'docs/install/').bytes.toString()
 assert(install.includes('href="https://github.com/dillonbrowne/lifebase/releases"'))
+const release = install.match(
+  /href="https:\/\/github\.com\/dillonbrowne\/lifebase\/releases\/tag\/(v\d+\.\d+\.\d+(?:-rc\.\d+)?)"/,
+)?.[1]
+assert(release, 'Install guide must link to a versioned download')
+assert(
+  assets
+    .get(base + 'docs/upgrades/index.md')
+    .bytes.toString()
+    .includes(`TAG=${release}\n`),
+  'Verification example must use the same tag as the download',
+)
 assert(install.includes(`href="${base}docs/upgrades/#install-a-published-release"`))
 const notices = readFileSync('dist/third-party.txt', 'utf8')
 for (const path of ['LICENSE-taste.txt', 'node_modules/lucide-react/LICENSE'])

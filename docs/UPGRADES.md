@@ -4,12 +4,12 @@ Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker De
 
 ## Install a published release
 
-Download all assets for one tag into a new directory. With GitHub CLI, cosign and GNU coreutils:
+Download all assets for one tag into a new directory. This example uses [RC1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1), GitHub CLI, cosign and GNU coreutils:
 
 ```sh
 repo=dillonbrowne/lifebase
-gh release list --repo "$repo"
-# Set TAG to a published tag from the list.
+TAG=v2026.12.0-rc.1
+gh release verify "$TAG" --repo "$repo"
 gh release download "$TAG" --repo "$repo"
 gh attestation verify SHA256SUMS --repo "$repo"
 sha256sum -c SHA256SUMS

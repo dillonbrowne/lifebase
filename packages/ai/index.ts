@@ -14,6 +14,7 @@ import { chunks, db, records, vectors, principal } from '../db'
 import { permits, project } from '../permissions/policy'
 import {
   activeProfile,
+  photoProfile,
   identity,
   queryIdentity,
   remoteEmbedding,
@@ -77,7 +78,11 @@ const externalAllowed = sql`not exists(select 1 from object_types t where t.tena
 const stale = (p: Profile) =>
   sql`((${records.indexed} <> (${records.value}->>'version')::int or ${records.model} is distinct from ${identity(p)}) ${p.provider !== 'local' && !financeAI ? sql`and ${externalAllowed}` : sql``})`
 export async function aiStatus() {
-  const [p, chat] = await Promise.all([activeProfile('embedding'), activeProfile('chat')])
+  const [p, chat, photo] = await Promise.all([
+    activeProfile('embedding'),
+    activeProfile('chat'),
+    photoProfile(),
+  ])
   const [counts] = await db
     .select({
       pending: sql<number>`count(*)::int`,
@@ -88,6 +93,7 @@ export async function aiStatus() {
   return {
     embeddingName: p.model,
     chat: chat.model,
+    vision: photo.model,
     pending: counts?.pending ?? 0,
     failed: counts?.failed ?? 0,
   }

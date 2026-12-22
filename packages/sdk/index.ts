@@ -13,6 +13,13 @@ import {
   pushCommand,
 } from '../contracts/sync'
 import { codexQuery, codexResult, moduleRun, type CodexQuery } from '../contracts/productivity'
+import {
+  barcodeProduct,
+  inventoryAdd,
+  inventoryAdded,
+  photoDraft,
+  type PhotoMode,
+} from '../contracts/inventory'
 import { oidcTeam, serviceStatus } from '../contracts/permissions'
 import {
   keyInfo,
@@ -362,6 +369,24 @@ export class Lifebase {
   runModule(input: z.input<typeof moduleRun>) {
     return this.request('/modules/run', record, 'POST', moduleRun.parse(input))
   }
+  addInventory(input: z.input<typeof inventoryAdd>, idempotencyKey?: string) {
+    return this.request(
+      '/inventory/items',
+      inventoryAdded,
+      'POST',
+      inventoryAdd.parse(input),
+      undefined,
+      idempotencyKey,
+    )
+  }
+  readInventoryPhoto(file: File, mode: PhotoMode = 'contents') {
+    const data = new FormData()
+    data.set('file', file)
+    return this.request('/inventory/photo?mode=' + mode, photoDraft, 'POST', data)
+  }
+  lookupBarcode(code: string) {
+    return this.request('/inventory/barcode', barcodeProduct, 'POST', { code })
+  }
   create(data: Input, idempotencyKey?: string) {
     return this.request('/records', record, 'POST', data, undefined, idempotencyKey)
   }
@@ -429,8 +454,10 @@ export class Lifebase {
         pending: z.number(),
         failed: z.number(),
         chat: z.string(),
+        vision: z.string().default(''),
         protected: z.boolean(),
         embeddingName: z.string(),
+        productLookup: z.boolean().default(false),
       }),
     )
   }

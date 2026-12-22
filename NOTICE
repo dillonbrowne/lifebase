@@ -19,6 +19,8 @@ https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 https://github.com/ryanStark24/sfgraph
 
 Studio includes Inter and Source Serif 4 through Fontsource (SIL OFL 1.1).
+Its barcode decoder is zxing-wasm (MIT), a WebAssembly build of
+ZXing-C++ (Apache-2.0): https://github.com/zxing-cpp/zxing-cpp
 See third-party.txt in the Studio build or studio-third-party.txt in
 release downloads for bundled dependency notices.
 The static site includes Funnel Sans and Funnel Display through Fontsource

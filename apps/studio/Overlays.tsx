@@ -38,6 +38,7 @@ import {
 import { Create, Schema } from './Fields'
 import { Layout, RecordRow } from './Home'
 import { Reporter } from './Feedback'
+import { Inventory, inventoryTitle } from './Inventory'
 const Settings = lazy(() => import('./Settings'))
 function SearchPanel() {
   const can = useCapabilities()
@@ -414,6 +415,7 @@ export function Overlays() {
     schema: d ? `Customize ${d.label}` : 'New object',
     history: 'Page history',
     layout: 'Customize home',
+    inventory: inventoryTitle(arg),
   }
   const title = titles[modal]
   const children = {
@@ -431,6 +433,7 @@ export function Overlays() {
     schema: <Schema kind={arg} />,
     history: <History id={arg} />,
     layout: <Layout />,
+    inventory: <Inventory key={arg} arg={arg} />,
   }[modal]
   return (
     <Dialog

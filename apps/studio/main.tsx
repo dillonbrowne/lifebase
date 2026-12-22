@@ -19,10 +19,12 @@ import {
   Layers,
   PanelRight,
   SquarePen,
+  ScanBarcode,
   Inbox,
   Search,
 } from 'lucide-react'
 import { Toaster } from 'sonner'
+import { inventoryObject, isInventory, placeType } from '../../packages/contracts/inventory'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { Sidebar, setCollapsed, useDesktop } from './Sidebar'
@@ -180,6 +182,8 @@ function Studio() {
           : all.filter((x) => subset.has(x.id))
   const title =
     r?.title ?? view?.label ?? space?.name ?? def?.label ?? titles[screen] ?? 'Page unavailable'
+  const inventory = inventoryObject(w.objects)?.slug
+  const scanning = def && isInventory(def) && permissions.createKind(def.slug) ? def : undefined
   const desktop = useDesktop()
   const compact = desktop && s.collapsed
   const drawer = !desktop && s.mobile
@@ -224,7 +228,12 @@ function Studio() {
       history.replace('/home')
       window.requestAnimationFrame(() => show(screen, screen === 'capture' ? 'notes' : ''))
     }
-  }, [path, screen])
+    // A Home Screen shortcut or bookmark can open the scanner directly.
+    if (screen === 'scan') {
+      history.replace(inventory ? '/object/' + inventory : '/home')
+      if (inventory) window.requestAnimationFrame(() => show('inventory', 'scan:'))
+    }
+  }, [path, screen, inventory])
   const current = r && !r.favorite ? 'object/' + r.kind : path.slice(1) || 'home'
   const objects = sortedObjects(w).filter((x) => x.enabled)
   return (
@@ -430,11 +439,22 @@ function Studio() {
                 <Search />
                 Search
               </Button>
-              {canWrite && (
-                <Button onClick={() => show('capture', 'notes')}>
-                  <SquarePen />
-                  Capture
+              {scanning ? (
+                <Button
+                  onClick={() =>
+                    show('inventory', `scan:${r && placeType(scanning, r) !== 'Item' ? r.id : ''}`)
+                  }
+                >
+                  <ScanBarcode />
+                  Scan
                 </Button>
+              ) : (
+                canWrite && (
+                  <Button onClick={() => show('capture', 'notes')}>
+                    <SquarePen />
+                    Capture
+                  </Button>
+                )
               )}
               <Button
                 variant="ghost"
@@ -479,6 +499,11 @@ if (root)
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
       <PromptHost />
-      <Toaster position="bottom-right" closeButton />
+      <Toaster
+        position="bottom-right"
+        closeButton
+        // Stay clear of the navigation and form buttons at the bottom of a phone.
+        mobileOffset={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}
+      />
     </QueryClientProvider>,
   )

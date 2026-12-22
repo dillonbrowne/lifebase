@@ -51,6 +51,18 @@ k3d cluster delete lifebase-chart
 
 CI runs the same check in kind for every pull request. Scheduled and manual runs also upgrade from the previous baseline's chart and image when it contains one; pass `--previous-chart` and `--previous-image` to do that locally.
 
+## Publish a public container without a release
+
+From **Actions → Lifebase → Run workflow**, choose protected `main`, select only **publish_image** and enter the exact `package.json` version without `v`. After the full checks pass, review the commit and approve the `release` environment. The workflow signs the tested Linux amd64/arm64 index and records provenance. It creates `ghcr.io/dillonbrowne/lifebase:sha-<full commit>` without changing the version channels, chart, GitHub releases or website.
+
+**First push:** GitHub creates new packages as private, even for public repositories. Once the image appears, open [Lifebase package settings](https://github.com/users/dillonbrowne/packages/container/lifebase/settings), check that the package belongs to this repository, then choose **Change visibility → Public** and confirm. This makes all versions of the package public. The workflow allows ten minutes for this step and checks the signed digest, both platforms and an anonymous pull. Future pushes inherit package visibility.
+
+If the access check times out after signing, change visibility and run the check below with the commit and signed digest from the workflow summary. Do not rebuild the same tag. Use the verified `ghcr.io/dillonbrowne/lifebase@sha256:…` as `LIFEBASE_IMAGE` in Compose.
+
+```sh
+bash tools/check-public-image.sh "sha-$COMMIT" "$DIGEST"
+```
+
 ## Promote
 
 For the first candidate, review the existing changelog. For later releases, dispatch **Prepare release PR** on public `main` to generate version and changelog edits from conventional commits. That optional workflow requires `RELEASE_PLEASE_TOKEN` scoped to this repository for contents, PRs and issues write, with no administration, workflow or package permissions. Use a short-lived credential. Alternatively open the version PR manually by editing `package.json`, `.github/release-please-manifest.json`, both versions in `deploy/helm/lifebase/Chart.yaml` and `CHANGELOG.md` together. Use a top-level `## 1.2.3` entry or Release Please's linked date format. Include actual changes, breaking changes, migrations, recovery guidance and known limitations. Review `pnpm release:notes` and the CI summary. Merge only after CI and review.

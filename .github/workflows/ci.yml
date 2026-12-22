@@ -16,6 +16,10 @@ on:
         description: Request a reviewed release from public main only
         type: boolean
         default: false
+      publish_image:
+        description: Publish only a signed GHCR image tagged by commit (no release)
+        type: boolean
+        default: false
       version:
         description: Exact package version without v (required to publish)
         type: string
@@ -73,12 +77,15 @@ jobs:
           node tools/release.ts --notes > test-results/notes.md
           cat test-results/notes.md >> "$GITHUB_STEP_SUMMARY"
       - name: Validate publication request
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: github.event_name == 'workflow_dispatch' && (inputs.publish || inputs.publish_image)
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          IMAGE_ONLY: ${{ inputs.publish_image }}
+          FULL_RELEASE: ${{ inputs.publish }}
           PUBLIC_MAIN: ${{ github.repository == 'dillonbrowne/lifebase' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne' }}
         run: |
           test "$PUBLIC_MAIN" = true
+          test "$IMAGE_ONLY" != "$FULL_RELEASE"
           node tools/release.ts --publish
       - run: pnpm test:unit --coverage
       - run: pnpm build
@@ -121,7 +128,7 @@ jobs:
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/setup
       - run: pnpm audit --audit-level moderate
-      - run: shellcheck tools/github-controls.sh tools/release-assets.sh
+      - run: shellcheck tools/github-controls.sh tools/release-assets.sh tools/check-public-image.sh
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact
       - name: Review dependency changes
@@ -141,6 +148,15 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with: {languages: 'javascript-typescript,actions'}
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        id: scan
+      - name: Block errors and high or critical security findings
+        env:
+          REPORTS: ${{ steps.scan.outputs.sarif-output }}
+        run: |
+          test -n "$REPORTS"
+          for report in "$REPORTS"/*.sarif; do
+            jq -e -f tools/codeql-gate.jq "$report"
+          done
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -298,7 +314,7 @@ jobs:
           output-file: sbom-${{ matrix.arch }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
-      - if: github.event_name == 'workflow_dispatch' && inputs.publish && !github.event.repository.private && github.ref == 'refs/heads/main' && github.actor == 'dillonbrowne'
+      - if: github.event_name == 'workflow_dispatch' && (inputs.publish || inputs.publish_image) && !github.event.repository.private && github.ref == 'refs/heads/main' && github.actor == 'dillonbrowne'
         env:
           ARCH: ${{ matrix.arch }}
         run: |
@@ -363,7 +379,7 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
   publish:
     needs: gate
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
+    if: github.event_name == 'workflow_dispatch' && (inputs.publish || inputs.publish_image) && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
     permissions:
       actions: read
       contents: write
@@ -373,3 +389,4 @@ jobs:
     uses: ./.github/workflows/publish.yml
     with:
       version: ${{ inputs.version }}
+      image_only: ${{ inputs.publish_image }}

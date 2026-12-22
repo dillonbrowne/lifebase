@@ -34,6 +34,10 @@ describe('registry promotion', () => {
       ).toThrow()
   })
   const sha = 'f'.repeat(40)
+  it('isolates image-only builds from version aliases even after a release', () => {
+    expect(promotion('0.1.0', sha, ['v0.1.0'], true)).toEqual([`sha-${sha}`])
+    expect(() => promotion('0.1.0', 'main', [], true)).toThrow()
+  })
   it('keeps experimental and release candidates out of stable channels', () => {
     expect(promotion('0.1.0-alpha.1', sha, [])).toEqual(['0.1.0-alpha.1', 'alpha'])
     expect(promotion('0.1.0-rc.10', sha, ['v0.1.0-rc.9'])).toEqual(['0.1.0-rc.10', 'beta'])

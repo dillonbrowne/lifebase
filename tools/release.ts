@@ -8,10 +8,11 @@ import { repository } from '../packages/content/project.ts'
 
 const number = '(0|[1-9][0-9]*)'
 const versionPattern = new RegExp(`^${number}\\.${number}\\.${number}(?:-(alpha|beta|rc)\\.${number})?$`)
-export function promotion(version: string, sha: string, tags: string[]) {
+export function promotion(version: string, sha: string, tags: string[], imageOnly = false) {
   const match = versionPattern.exec(version)
   assert(match && version.length <= 128, 'Invalid release version')
   assert.match(sha, /^[a-f0-9]{40}$/)
+  if (imageOnly) return [`sha-${sha}`]
   const [, major, minor, , stage] = match
   assert(major && minor)
   const rank = (parts: RegExpExecArray) => [
@@ -95,7 +96,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     assert(GITHUB_ENV && GITHUB_SHA)
     assert.equal(RELEASE_VERSION, manifest.version, 'Confirm the exact version without a v prefix')
     const tags = execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n')
-    const aliases = promotion(manifest.version, GITHUB_SHA, tags)
+    const aliases = promotion(manifest.version, GITHUB_SHA, tags, process.env['IMAGE_ONLY'] === 'true')
     appendFileSync(GITHUB_ENV, `VERSION=${manifest.version}\nALIASES=${aliases.join(' ')}\n`)
     writeFileSync('release-notes.md', notes)
   } else if (mode === '--baseline') {

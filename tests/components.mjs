@@ -49,7 +49,15 @@ try {
   await p.goto(
     server.resolvedUrls.local[0] + 'iframe.html?id=lifebase-controls--record-form&viewMode=story',
   )
-  await p.locator('[data-checked=true]').getByRole('combobox').filter({ hasText: 'Done' }).waitFor()
+  // Use native keyboard events after Storybook finishes the form interaction.
+  // Radix portals the options and moves focus after positioning the menu.
+  const status = p.locator('[data-checked=true]').getByRole('combobox')
+  await status.press('Enter')
+  await p.locator('[role=option]:focus').filter({ hasText: 'Open' }).waitFor()
+  await p.keyboard.press('End')
+  await p.locator('[role=option]:focus').filter({ hasText: 'Done' }).waitFor()
+  await p.keyboard.press('Enter')
+  await status.filter({ hasText: 'Done' }).waitFor()
   await p.evaluate(() => document.fonts.ready)
   await p.mouse.move(650, 480)
   await p.evaluate(() => document.activeElement?.blur())

@@ -198,6 +198,14 @@ describe('backup monitoring', () => {
       vi.stubEnv('LIFEBASE_BACKUP_PROVIDER', 's3')
       vi.stubEnv('LIFEBASE_BACKUP_S3_BUCKET', 'canary-private')
       vi.resetModules()
+      const settings = new Map<string, string>()
+      vi.doMock('../packages/db/cluster', () => ({
+        current: undefined,
+        readControl: async (key: string) => settings.get(key),
+        writeControl: async (key: string, value: string) => {
+          settings.set(key, value)
+        },
+      }))
       const { backupHealth, mark } = await import('../packages/jobs/backup-health')
       expect(await backupHealth()).toMatchObject({
         local: Date.parse('2026-12-21T05:29:25.517Z'),
@@ -214,8 +222,9 @@ describe('backup monitoring', () => {
       expect((await backupHealth()).s3Drill).toBeGreaterThan(0)
       vi.stubEnv('LIFEBASE_BACKUP_S3_BUCKET', 'different')
       expect(await backupHealth()).toMatchObject({ s3: 0, s3Drill: 0 })
-      expect(await readFile(join(dir, '.health.json'), 'utf8')).not.toContain('canary-private')
+      expect(settings.get('health')).not.toContain('canary-private')
     } finally {
+      vi.doUnmock('../packages/db/cluster')
       vi.unstubAllEnvs()
       vi.resetModules()
       await rm(dir, { recursive: true, force: true })

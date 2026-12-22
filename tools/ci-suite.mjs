@@ -45,11 +45,11 @@ try {
     DATABASE_URL: admin.href,
     TEST_DATABASE_URL: admin.href,
     LIFEBASE_SAMPLE: 'true',
-    LIFEBASE_STORAGE: 'local',
+    LIFEBASE_STORAGE: 'postgres',
     LIFEBASE_SECRETS_DIR: join(dir, 'secrets'),
     LIFEBASE_FILES_DIR: join(dir, 'files'),
     LIFEBASE_BACKUP_CONFIG_DIR: join(dir, 'config'),
-    LIFEBASE_BACKUPS_DIR: join(dir, 'backups'),
+    LIFEBASE_BACKUPS_DIR: suite === 'replicas' ? '' : join(dir, 'backups'),
   })
   if (['integration', 'productivity', 'replicas'].includes(suite)) {
     env.LIFEBASE_SANDBOX = join(dir, 'q.sock')
@@ -60,7 +60,7 @@ try {
   if (suite === 'integration' || suite === 'productivity') {
     env.ACCOUNT_BROWSER = 'true'
     await run(suite)
-  } else if (['modules', 'dav', 'passwordless', 'performance', 'cache'].includes(suite)) {
+  } else if (['modules', 'dav', 'passwordless', 'performance', 'cache', 'telemetry'].includes(suite)) {
     if (suite === 'performance') env.TEST_CACHE_BENCHMARK = 'true'
     await run(suite)
   } else {
@@ -94,6 +94,14 @@ exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-
       }
       assert.equal(new URL(env.TEST_S3_ENDPOINT).hostname, '127.0.0.1')
       env.TEST_S3_BUCKET = database.replaceAll('_', '-')
+      if (suite === 'backups')
+        Object.assign(env, {
+          LIFEBASE_STORAGE: 's3',
+          LIFEBASE_S3_BUCKET: env.TEST_S3_BUCKET,
+          LIFEBASE_S3_ENDPOINT: env.TEST_S3_ENDPOINT,
+          AWS_ACCESS_KEY_ID: env.TEST_S3_ACCESS,
+          AWS_SECRET_ACCESS_KEY: env.TEST_S3_SECRET,
+        })
       const client = new S3Client({
         endpoint: env.TEST_S3_ENDPOINT,
         region: 'us-east-1',
@@ -120,14 +128,17 @@ exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-
     await run(suite)
   }
 } finally {
+  let serverExit = 0
   for (const child of children) {
     if (child.exitCode === null && !child.signalCode) {
       const exit = once(child, 'exit')
       child.kill('SIGTERM')
-      await exit
+      const [code] = await exit
+      if (child.spawnargs.includes('apps/api/server.ts')) serverExit = code
     }
   }
   await db`drop database if exists ${db(database)} with (force)`
   await db.end()
   await rm(dir, { recursive: true, force: true })
+  assert.equal(serverExit, 0, 'graceful shutdown')
 }

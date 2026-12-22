@@ -1,7 +1,10 @@
 import './fatal'
 import { shutdownTelemetry } from '../../packages/observability/bootstrap'
-import { db } from '../../packages/db'
-import { backup, restoreBackup } from '../../packages/jobs/backup'
+import { openControl, closeControl } from '../../packages/db/cluster'
+
+await openControl(false)
+const { db } = await import('../../packages/db')
+const { backup, restoreBackup } = await import('../../packages/jobs/backup')
 
 const [command, name, target] = process.argv.slice(2)
 try {
@@ -21,4 +24,5 @@ try {
   process.exitCode = 1
 } finally {
   await Promise.all([db.$client.end(), shutdownTelemetry()])
+  await closeControl()
 }

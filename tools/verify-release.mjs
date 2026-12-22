@@ -29,7 +29,6 @@ for (const task of [
   'build',
   'client:check',
   'test:components',
-  'test:telemetry',
   'test:scale',
   'test:relationships',
 ])
@@ -80,6 +79,7 @@ try {
     await delay(300)
   }
   for (const suite of [
+    'telemetry',
     'integration',
     'cache',
     'replicas',

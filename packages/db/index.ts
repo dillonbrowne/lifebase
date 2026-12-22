@@ -452,6 +452,11 @@ const migrations = [
     alter table exchange_clients enable row level security;
     create policy own_client on exchange_clients using(connection::text=current_setting('lb.credential',true));`,
 ]
+export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
+  const [row] = await client`select max(version) as version from schema_migrations`
+  if (Number(row?.['version']) > migrations.length)
+    throw Error('This database requires a newer Lifebase release')
+}
 export async function checkSchema() {
   const [row] = await rootDB.$client`select max(version) as version from schema_migrations`
   if (row?.['version'] !== migrations.length) throw Error('Run the matching migration job')

@@ -11,7 +11,7 @@ for dependency in lucide-react @fontsource-variable/inter @fontsource-variable/s
 done
 cp dist/third-party.txt "$out/studio-third-party.txt"
 cp openapi.json LICENSE NOTICE docs/apple-sync.md docs/images/recovery.webp "$out/"
-for guide in CLUSTER UPGRADES; do
+for guide in CLUSTER UPGRADES BACKUPS; do
   sed 's|](\.\./deploy/helm/lifebase/README.md|](HELM.md|g' "docs/$guide.md" > "$out/$guide.md"
 done
 cp deploy/helm/lifebase/values.yaml "$out/helm-defaults.yaml"
@@ -26,5 +26,5 @@ git archive --prefix="lifebase-$version/" --format=tar.gz -o "$out/lifebase-$ver
 sed 's|images/recovery.webp|recovery.webp|' docs/OBSERVABILITY.md > "$out/OBSERVABILITY.md"
 node --import tsx tools/check-release-links.ts
 tar -czf "$out/observability.tar.gz" -C deploy observability
-tar -czf "$out/cluster.tar.gz" -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf -C "../$out" CLUSTER.md HELM.md helm-defaults.yaml env.example
+tar -czf "$out/cluster.tar.gz" -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf -C "../$out" CLUSTER.md UPGRADES.md BACKUPS.md HELM.md helm-defaults.yaml env.example
 for archive in "$out"/*.tar.gz; do tar -tzf "$archive" >/dev/null; done

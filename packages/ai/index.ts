@@ -10,7 +10,6 @@ import { z } from 'zod'
 import { answer, day, type Entry, type search, view } from '../contracts'
 import { get, metadata, Problem } from '../core/service'
 import { byIds } from '../db/repository'
-import { runtime } from '../db/runtime'
 import { chunks, db, records, vectors, principal } from '../db'
 import { permits, project } from '../permissions/policy'
 import {
@@ -110,10 +109,8 @@ export async function indexBatch() {
         sql`(${records.retryAt} is null or ${records.retryAt}<=now())`,
         // eachTenant holds this transaction until the batch commits. Advisory
         // claims don't block edits; version checks discard superseded results.
-        runtime.cluster
-          ? sql`case when ${stale(p)} and (${records.retryAt} is null or ${records.retryAt}<=now())
-        then pg_try_advisory_xact_lock(27414853,hashtext(${records.id}::text)) else false end`
-          : undefined,
+        sql`case when ${stale(p)} and (${records.retryAt} is null or ${records.retryAt}<=now())
+        then pg_try_advisory_xact_lock(27414853,hashtext(${records.id}::text)) else false end`,
       ),
     )
     .limit(12)

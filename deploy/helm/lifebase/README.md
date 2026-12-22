@@ -147,7 +147,7 @@ kubectl -n lifebase wait --for=condition=complete --timeout=300s job \
 helm upgrade lifebase $chart --version VERSION -n lifebase -f "$values" --wait
 ```
 
-Actions are `activate`, `rollback`, `backup`, `attachments` and `import-settings`. The last two convert a Compose installation; mount its old volumes with `maintenance.extraVolumes` and `maintenance.extraVolumeMounts`, and follow the [conversion steps](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#convert-an-installation). Delete finished maintenance Jobs before starting another.
+Actions are `activate`, `rollback`, `backup`, `attachments` and `import-settings`. The last two are for legacy data. [Upgrade in place before scaling](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#scale-an-installation). Delete finished maintenance Jobs before starting another.
 
 ## Uninstall
 

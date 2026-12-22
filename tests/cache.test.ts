@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
-it('requires shared secrets and storage for split roles and reserves pool capacity', () => {
+it('uses the same storage, pool limits and configuration validation for every role', () => {
   const env = {
     LIFEBASE_ROLE: 'api',
     DATABASE_URL: 'postgres://localhost/db',
@@ -37,20 +37,34 @@ it('requires shared secrets and storage for split roles and reserves pool capaci
     BETTER_AUTH_SECRET: 's'.repeat(32),
     LIFEBASE_WRAPPING_KEY: 'e'.repeat(64),
   }
-  expect(runtimeConfig({})).toMatchObject({ cluster: false, api: true, background: true })
-  expect(runtimeConfig(env)).toMatchObject({ cluster: true, api: true, background: false })
+  const defaults = runtimeConfig({})
+  expect(defaults).toMatchObject({ migrate: true, api: true, background: true, storage: 'postgres' })
+  expect(runtimeConfig({ LIFEBASE_CLUSTER: 'false', LIFEBASE_STORAGE: 'local' })).toEqual(defaults)
+  expect(runtimeConfig({ LIFEBASE_CLUSTER: 'true' })).toEqual(defaults)
+  expect(runtimeConfig(env)).toMatchObject({ migrate: false, api: true, background: false })
   expect(runtimeConfig({ ...env, LIFEBASE_ROLE: 'worker' })).toMatchObject({
     api: false,
     background: true,
   })
-  for (const override of [
-    { LIFEBASE_STORAGE: 'local' },
-    { LIFEBASE_DB_POOL: '2' },
-    { LIFEBASE_WRAPPING_KEY: '' },
-    { BETTER_AUTH_SECRET: '' },
-    { LIFEBASE_ROLE: 'wrong' },
-  ])
-    expect(() => runtimeConfig({ ...env, ...override })).toThrow()
+  for (const role of ['all', 'api', 'worker', 'migrate', 'maintenance']) {
+    const config = { ...env, LIFEBASE_ROLE: role }
+    expect(runtimeConfig(config)).toMatchObject({
+      database: defaults.database,
+      auth: defaults.auth,
+      jobs: defaults.jobs,
+      storage: 'postgres',
+    })
+    for (const override of [
+      { LIFEBASE_STORAGE: 'invalid' },
+      { LIFEBASE_DB_POOL: '2' },
+      { LIFEBASE_WRAPPING_KEY: 'invalid' },
+      { BETTER_AUTH_SECRET: 'invalid' },
+      { LIFEBASE_TRIAL_DATABASE: 'other' },
+      { LIFEBASE_URL: 'https://example.org/path' },
+      { LIFEBASE_ROLE: 'wrong' },
+    ])
+      expect(() => runtimeConfig({ ...config, ...override })).toThrow()
+  }
   expect(cacheConfig({}, 'redis://localhost').mode).toBe('valkey')
   expect(cacheConfig({ LIFEBASE_CACHE_MODE: 'off' }, 'redis://localhost').mode).toBe('off')
 })

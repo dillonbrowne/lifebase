@@ -238,11 +238,21 @@ jobs:
   observability:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lifebase_ci_integration
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d lifebase_ci_integration" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - uses: ./.github/actions/setup
-      - run: pnpm test:telemetry
+      - run: node tools/ci-suite.mjs telemetry
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/lifebase_ci_integration
       - run: |
           stack=$(GRAFANA_PASSWORD=ci docker compose -f deploy/observability/compose.yaml config --format json)
           docker run --rm -v "$PWD/deploy/observability:/etc/prometheus:ro" --entrypoint=/bin/promtool "$(jq -er .services.prometheus.image <<< "$stack")" check config /etc/prometheus/prometheus.yml

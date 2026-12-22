@@ -1,17 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
-import {
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-  stat,
-  mkdtemp,
-} from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, writeFile, stat, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -19,7 +9,6 @@ import postgres from 'postgres'
 import { z } from 'zod'
 import { connection, db } from '../db'
 import { selection, stageDatabase } from '../db/selection'
-import { runtime } from '../db/runtime'
 import { refreshSelection } from '../db/cluster'
 import { tmpdir } from 'node:os'
 import { streamFile } from '../storage'
@@ -36,10 +25,8 @@ import { Problem } from '../core/service'
 import { observe, meter } from '../observability'
 import { mark } from './backup-health'
 
-const root = runtime.cluster
-  ? join(tmpdir(), 'lifebase-backups')
-  : process.env['LIFEBASE_BACKUPS_DIR'] || '.lifebase/backups'
-const files = process.env['LIFEBASE_FILES_DIR'] || '.lifebase/files'
+const localDirectory = !!process.env['LIFEBASE_BACKUPS_DIR']
+const root = process.env['LIFEBASE_BACKUPS_DIR'] || join(tmpdir(), 'lifebase-backups')
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const manifest = z.object({
   format: z.literal(1),
@@ -91,7 +78,7 @@ export function backup(trigger: 'cli' | 'scheduled' = 'scheduled') {
   return exclusive(() => createBackup(trigger))
 }
 async function localNames() {
-  if (runtime.cluster) return []
+  if (!localDirectory) return []
   await mkdir(root, { recursive: true, mode: 0o700 })
   return (await readdir(root, { withFileTypes: true }))
     .filter((x) => x.isDirectory() && snapshotName.safeParse(x.name).success)
@@ -117,8 +104,8 @@ function createBackup(trigger: 'scheduled' | 'manual' | 'safety' | 'cli') {
 }
 async function snapshot(prune: boolean) {
   const options = await configuration()
-  if (runtime.cluster && options.destination !== 's3')
-    throw new Problem('Configure an encrypted external backup destination first.', 409)
+  if (!localDirectory && options.destination !== 's3')
+    throw new Problem('Configure a backup directory or encrypted S3 destination first.', 409)
   await mkdir(root, { recursive: true, mode: 0o700 })
   const name = 'lifebase-' + new Date().toISOString().replace(/[:.]/g, '-')
   const staging = join(root, '.pending-' + crypto.randomUUID())
@@ -138,7 +125,7 @@ async function snapshot(prune: boolean) {
           '-Fc',
           '--file',
           dump,
-          ...(runtime.cluster ? ['--exclude-schema=lb_control'] : []),
+          '--exclude-schema=lb_control',
         ]),
       )
       return { totals, objects, schema: schema?.['version'] }
@@ -168,7 +155,7 @@ async function snapshot(prune: boolean) {
       await verify(staging)
       await run('pg_restore', ['--file', '/dev/null', dump])
     })
-    if (!runtime.cluster) {
+    if (localDirectory) {
       await observe('backup.publish', () => rename(staging, join(root, name)), { destination: 'local' })
       await mark('local', bytes)
     }
@@ -177,7 +164,7 @@ async function snapshot(prune: boolean) {
       try {
         await observe(
           'backup.publish',
-          () => remote.publish(name, runtime.cluster ? staging : join(root, name), blobs),
+          () => remote.publish(name, localDirectory ? join(root, name) : staging, blobs),
           {
             destination: 's3',
           },
@@ -297,31 +284,19 @@ async function restore(path: string, destination?: string) {
     for (const item of external)
       if (!keys.has(hash.parse(item['checksum']))) throw Error('Incomplete backup')
     if (destination) {
-      if (!runtime.cluster) await mkdir(files, { recursive: true })
       for (const key of keys) {
-        if (runtime.cluster) {
-          if (!schema?.['registry']) throw Error('Upgrade the legacy snapshot before cluster import')
-          const content = await readFile(join(path, key))
-          if (createHash('sha256').update(content).digest('hex') !== key)
-            throw Error('Attachment mismatch')
+        const content = await readFile(join(path, key))
+        if (createHash('sha256').update(content).digest('hex') !== key)
+          throw Error('Attachment mismatch')
+        if (schema?.['registry']) {
           await restored`insert into blob_registry(checksum,storage,data) values(${key},'postgres',${content.toString('base64')}) on conflict(checksum,storage) do update set data=excluded.data`
           await restored`update attachments set storage='postgres' where checksum=${key}`
-          continue
-        }
-        const temp = join(files, '.' + crypto.randomUUID())
-        try {
-          await copyFile(join(path, key), temp)
-          if ((await digest(temp)) !== key) throw Error('Copy failed: ' + key)
-          await rename(temp, join(files, key))
-        } finally {
-          await rm(temp, { force: true })
+        } else {
+          await restored`update attachments set storage='postgres',data=${content.toString('base64')} where checksum=${key}`
         }
       }
-      if (!runtime.cluster) await restored`update attachments set storage='local' where storage='s3'`
       if (schema?.['registry']) {
-        if (runtime.cluster) await restored`delete from blob_registry where storage<>'postgres'`
-        else await restored`delete from blob_registry where storage='s3'`
-        await restored`insert into blob_registry(checksum,storage,data) select distinct checksum,'local','' from attachments where storage='local' on conflict do nothing`
+        await restored`delete from blob_registry where storage<>'postgres'`
         await restored`delete from app_access`
         await restored`delete from invitations`
         await restored`delete from share_links`
@@ -392,7 +367,7 @@ export async function snapshots() {
     }
   }
   return backupStatus.parse({
-    cluster: runtime.cluster,
+    localDirectory,
     settings,
     managed,
     local,
@@ -404,46 +379,22 @@ export async function snapshots() {
       local.map((x) => x.name),
       options,
     ),
-    selection: runtime.cluster
-      ? await refreshSelection().then(() => selection())
-      : process.send
-        ? selection()
-        : undefined,
+    selection: await refreshSelection().then(() => selection()),
   })
 }
-let switching = false
 export async function operate(
   input: z.infer<typeof backupAction>,
 ): Promise<z.infer<typeof backupResult>> {
   return exclusive(async () => {
-    if (switching) throw new Problem('Database switch in progress', 409)
-    if ('database' in input) {
-      const current = selection()
-      if (
-        runtime.cluster ||
-        !process.send ||
-        !process.connected ||
-        input.database !== (input.action === 'activate' ? current.candidate : current.previous)
+    if ('database' in input)
+      throw new Problem(
+        'Stop all application processes and use the maintenance role to switch databases.',
+        409,
       )
-        throw new Problem('Recovery target unavailable. Reload and retry.', 409)
-      const url = new URL(source)
-      url.pathname = '/' + input.database
-      const check = postgres(url.href, { max: 1, connect_timeout: 5 })
-      try {
-        const [row] =
-          await check`select current_database() as name,vector_dims('[1]'::vector),generation from workspace where id=1`
-        if (row?.['name'] !== input.database) throw new Problem('Invalid recovery database', 409)
-      } finally {
-        await check.end()
-      }
-      switching = true
-      process.send(input.database)
-      return { message: 'Switching databases. Sign in again after Lifebase restarts.' }
-    }
     if (input.action === 'save' || input.action === 'test') {
       const next = await resolveSettings(input.settings)
-      if (runtime.cluster && next.destination !== 's3')
-        throw new Problem('Cluster backups require an encrypted external destination.', 409)
+      if (!localDirectory && next.destination !== 's3')
+        throw new Problem('Configure a backup directory or encrypted S3 destination first.', 409)
       if (next.destination === 's3') {
         const client = new RemoteSnapshots(next)
         try {

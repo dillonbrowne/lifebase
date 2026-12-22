@@ -14268,7 +14268,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        cluster?: boolean;
+                        localDirectory: boolean;
                         selection?: {
                             active: string;
                             previous?: string;
@@ -14765,6 +14765,7 @@ export interface operations {
                         };
                         grafana?: string;
                         backup: {
+                            localDirectory: boolean;
                             scheduled: boolean;
                             overdue: boolean;
                             /** @enum {string} */

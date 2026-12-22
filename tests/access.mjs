@@ -37,6 +37,8 @@ Object.assign(process.env, {
       }
     : {}),
 })
+const { openControl, closeControl } = await import('../packages/db/cluster.ts')
+const bind = await openControl()
 const { migrate, rootDB } = await import('../packages/db/index.ts')
 const transport = registerHooks({
   resolve(specifier, ctx, next) {
@@ -89,6 +91,7 @@ const owner = { email: 'owner@example.com', name: 'Alice', password: 'example-pa
 const editor = { email: 'bob@example.com', name: 'Bob', password: 'example-password-2' }
 try {
   await migrate()
+  await bind()
   if (oidcOnly) {
     await alice.call('/api/auth/lifebase/passwordless', { action: 'email', email: owner.email }, 403)
     await alice.call('/api/auth/lifebase/passwordless', { action: 'recover', code: '0'.repeat(32) }, 403)
@@ -1056,6 +1059,7 @@ try {
   server.close()
   await (await import('../apps/api/identity.ts')).closeIdentity()
   await rootDB.$client.end()
+  await closeControl()
   await admin`drop database ${admin(temp)} with (force)`
   await admin.end()
 }

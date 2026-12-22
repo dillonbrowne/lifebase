@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from 'node:crypto'
 import { log } from '../../packages/observability'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { accountSecret } from '../../packages/db/secrets'
 import { betterAuth } from 'better-auth'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { getMigrations } from 'better-auth/db/migration'
@@ -38,9 +38,7 @@ import { app, fail } from './http'
 import { runtime } from '../../packages/db/runtime'
 
 const env = process.env
-export const origin = new URL(
-  env['LIFEBASE_URL'] || env['LIFEBASE_ORIGIN'] || `http://127.0.0.1:${env['PORT'] || 4310}`,
-).origin
+export const origin = runtime.origin
 export const resource = origin + '/api/v1/mcp'
 const issuer = origin + '/api/auth'
 export const digest = (v: string) => createHash('sha256').update(v).digest('hex')
@@ -329,21 +327,7 @@ export async function bindIssuer(tx: Tx, id: string, issuer: string) {
   if (!match.length)
     throw new Problem('This provider ID belongs to a different issuer. Choose another ID.', 409)
 }
-export const accountSecret = async () => {
-  if (env['BETTER_AUTH_SECRET']) return z.string().min(32).parse(env['BETTER_AUTH_SECRET'])
-  const dir = env['LIFEBASE_SECRETS_DIR'] || '.lifebase/secrets'
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  const file = `${dir}/accounts.key`
-  try {
-    await writeFile(file, randomBytes(48).toString('base64url'), { flag: 'wx', mode: 0o600 })
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
-  }
-  return z
-    .string()
-    .min(32)
-    .parse(await readFile(file, 'utf8'))
-}
+export { accountSecret }
 export async function sources() {
   const list = await rootDB.execute<{
     id: string
@@ -415,7 +399,7 @@ async function initialize() {
       enabled: true,
       window: 60,
       max: 120,
-      ...(runtime.cluster && { storage: 'database' as const }),
+      storage: 'database' as const,
     },
     emailAndPassword: {
       enabled: pwd,
@@ -589,7 +573,7 @@ async function initialize() {
       cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
     ],
   }
-  if (!runtime.cluster || runtime.role === 'migrate')
+  if (runtime.migrate)
     await rootDB.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(27414822)`)
       for (const provider of providers) await bindIssuer(tx, provider.id, provider.issuer)
@@ -606,14 +590,12 @@ export function resetIdentity() {
   instance = undefined
 }
 export async function identity() {
-  if (runtime.cluster) {
-    const [row] = await rootDB.$client<
-      { version: string }[]
-    >`select coalesce(string_agg(id||':'||xmin::text,',' order by id),'') as version from identity_sources`
-    if (row && row.version !== providerVersion) {
-      providerVersion = row.version
-      resetIdentity()
-    }
+  const [row] = await rootDB.$client<
+    { version: string }[]
+  >`select coalesce(string_agg(id||':'||xmin::text,',' order by id),'') as version from identity_sources`
+  if (row && row.version !== providerVersion) {
+    providerVersion = row.version
+    resetIdentity()
   }
   return (instance ??= initialize().catch((err) => {
     instance = undefined

@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict'
-import app from '../apps/api/app.ts'
+import { openControl, closeControl } from '../packages/db/cluster.ts'
 import { shutdownTelemetry } from '../packages/observability/bootstrap.ts'
 import { observe, traceHeaders } from '../packages/observability/index.ts'
 import { cache } from '../packages/cache/index.ts'
 import { aiModels } from '../packages/contracts/ai.ts'
+const database = new URL(process.env.DATABASE_URL)
+assert(['localhost', '127.0.0.1'].includes(database.hostname))
+assert.match(database.pathname, /^\/ci_[a-f0-9]{32}_integration$/)
+const bind = await openControl()
+await bind()
+const { default: app } = await import('../apps/api/app.ts')
 const secret = `PRIVATE_CANARY_${crypto.randomUUID()}`
 const headers = {
   authorization: 'Bearer ' + secret,
@@ -60,5 +66,6 @@ try {
   }
 } finally {
   cache.close()
+  await closeControl()
   await shutdownTelemetry()
 }

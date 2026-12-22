@@ -184,6 +184,11 @@ try {
     assert.equal((await restoredSql`select count(*)::int n from sync_connections`)[0].n, 0)
     assert.equal((await restoredSql`select count(*)::int n from sync_devices`)[0].n, 0)
     assert.equal((await restoredSql`select count(*)::int n from push_targets`)[0].n, 0)
+    assert.equal((await restoredSql`select to_regnamespace('lb_control') as control`)[0].control, null)
+    assert.equal(
+      (await restoredSql`select storage from attachments where id=${file.id}`)[0].storage,
+      'postgres',
+    )
   } finally {
     await restoredSql.end()
   }
@@ -196,55 +201,18 @@ try {
   console.log(
     'Tampering rejected, restored database isolated, credentials suspended, pre-restore snapshot retained, retention passed',
   )
-  assert(pruned.selection, 'Backup rehearsal requires the recovery supervisor')
+  assert(pruned.selection, 'Backup rehearsal requires shared recovery state')
   {
     const original = new URL(database).pathname.slice(1)
     assert.equal(pruned.selection.active, original)
     assert.equal(pruned.selection.candidate, copy)
     const marker = await api('records', { kind: 'notes', title: 'Written after restoration' })
     await api('backups', { action: 'activate', database: 'postgres' }, 409)
-    const switchTo = async (action, target, expected = target) => {
-      const [before] =
-        await sql`select max(backend_start) as started from pg_stat_activity where datname=current_database()`
-      await api('backups', { action, database: target })
-      await assert.doesNotReject(async () => {
-        const until = Date.now() + 60000
-        while (Date.now() < until) {
-          const response = await fetch(url + '/ready').catch(() => null)
-          if (response?.ok && (await api('backups').catch(() => null))?.selection.active === expected) {
-            if (expected === target) return
-            const [after] =
-              await sql`select min(backend_start) as started from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()`
-            if (after.started > before.started) return
-          }
-          await new Promise((resolve) => setTimeout(resolve, 300))
-        }
-        throw Error('Server did not resume on ' + target)
-      })
-    }
-    // Pass preflight but reject a future schema at startup. The supervisor
-    // must reopen the original database before the staged copy is retried.
-    const future = postgres(destination.href, { max: 1 })
-    try {
-      await future`insert into schema_migrations(version) values(9999)`
-      await switchTo('activate', copy, original)
-      assert.equal((await api('system-health')).backup.lastSwitch.event, 'fallback')
-      assert.equal((await api('records/' + marker.id)).title, marker.title)
-      await future`delete from schema_migrations where version=9999`
-    } finally {
-      await future.end()
-    }
-    console.log('Failed trial returned to the original database')
-    await switchTo('activate', copy)
-    assert.equal((await api('system-health')).backup.lastSwitch.event, 'activated')
-    assert.equal((await api('backups')).selection.previous, original)
-    assert(!(await api('workspace')).records.some((r) => r.id === marker.id))
-    assert.equal((await api('records/' + note.id)).title, note.title)
-    await switchTo('rollback', original)
-    assert.equal((await api('system-health')).backup.lastSwitch.event, 'rollback')
+    await api('backups', { action: 'activate', database: copy }, 409)
+    assert.equal((await api('backups')).selection.active, original)
     assert.equal((await api('system-health')).backup.s3Drill, health.backup.s3Drill)
     assert.equal((await api('records/' + marker.id)).title, marker.title)
-    console.log('Interrupted publication ignored, owner-only activation and live rollback passed')
+    console.log('Interrupted publication ignored and online cutover refused')
   }
 } finally {
   if (

@@ -42,6 +42,7 @@ const expected = [
   'env.example',
   'helm-defaults.yaml',
   'CLUSTER.md',
+  'BACKUPS.md',
   'HELM.md',
   'OBSERVABILITY.md',
   'UPGRADES.md',

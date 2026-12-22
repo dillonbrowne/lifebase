@@ -42,7 +42,6 @@ export async function startJobs() {
       await observe('jobs', work, { queue })
     })
     await boss.schedule(queue, schedule)
-    if (!runtime.cluster) await boss.send(queue)
   }
   await recurring('daily-rules', '*/5 * * * *', async () => {
     await eachTenant(runDaily, false)
@@ -129,9 +128,10 @@ export async function startJobs() {
       })
   }
   const interval = exporters.metrics !== 'none' ? setInterval(refresh, 30000) : undefined
-  const schedules = runtime.cluster
-    ? setInterval(() => void syncBackupSchedule().catch(() => log('error', 'jobs.error')), 30000)
-    : undefined
+  const schedules = setInterval(
+    () => void syncBackupSchedule().catch(() => log('error', 'jobs.error')),
+    30000,
+  )
   if (interval) refresh()
   return async () => {
     stopping = true

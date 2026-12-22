@@ -23,17 +23,34 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 ```sh
 pnpm check
 pnpm test:unit
-export SITE_URL=https://dillonbrowne.github.io/lifebase/
+export SITE_URL=https://www.lifebase.dev/
 pnpm site:build
 pnpm site:test
 ```
 
 Use a trailing slash and keep the same `SITE_URL` for both commands. Unset it for root hosting. The browser test serves only `apps/site/dist` on loopback, checks links and fragments, runs axe, exercises keyboard navigation and search, checks the homepage transfer budget and saves screenshots under `test-results/site`.
 
-## Deploy a reviewed revision
+## Deployment
 
-The Lifebase workflow tests root and project-path builds and includes the site in the required gate. CI creates a short-lived Pages artifact. A private build never deploys.
+Every push to `main` deploys to <https://www.lifebase.dev> after the full `gate` passes. The deployment uses the artifact that the same run built and tested. If `main` has moved on, the older run skips deployment and the newer one publishes. Pull requests build and test the site but never deploy it.
 
-When website deployment is authorized, select GitHub Actions as the Pages source and [verify repository controls](RELEASE.md). Verify the `github-pages` environment allows only `main`, requires Dillon Browne’s review and disables administrator bypass. The default destination is the repository’s GitHub Pages project URL. For a custom domain, change the reviewed CI `SITE_URL` and Pages settings together.
+To redeploy without a new commit, run **Lifebase** from `main` with **deploy_site** selected. To roll back, revert the change through a pull request.
 
-Run **Lifebase** from protected `main` as the owner. Select **deploy_site** and review the screenshots, source revision and checks before approving the environment. The deployment uses the same run’s tested artifact. If `main` advanced, dispatch a fresh run. To roll back, revert the change through a reviewed pull request and deploy the resulting `main` revision.
+The `github-pages` environment accepts only `main` and has no reviewer, so merging is the approval. Package and image releases still need the owner's separate approval.
+
+### First-time setup
+
+1. In **Settings → Pages**, choose **GitHub Actions** as the source and set the custom domain to `www.lifebase.dev`. Do this before adding DNS so nobody else can claim the name on GitHub Pages. A `CNAME` file isn't needed with this workflow.
+2. Run `bash tools/github-controls.sh --apply` from a clean checkout of `main` to remove the environment's reviewer.
+3. In Cloudflare DNS, add these records as **DNS only** so GitHub can issue the certificate:
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | `CNAME` | `www` | `dillonbrowne.github.io` |
+   | `A` | `@` | `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` |
+   | `AAAA` | `@` | `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153` |
+
+   The `A` and `AAAA` records redirect `lifebase.dev` to `www.lifebase.dev`.
+4. When GitHub has issued the certificate, turn on **Enforce HTTPS**. Browsers require HTTPS for every `.dev` domain, so the site won't open before then.
+
+To change the domain, update `SITE_URL` in `.github/workflows/ci.yml`, the Pages setting and DNS together.

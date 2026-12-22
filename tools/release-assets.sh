@@ -4,6 +4,10 @@ set -euo pipefail
 version=$(node -p "require('./package.json').version")
 out=dist/release
 test -s "$out/compose.yaml"
+for dependency in lucide-react @fontsource-variable/inter @fontsource-variable/source-serif-4; do
+  grep -Fq "## $dependency - " dist/third-party.txt
+done
+cp dist/third-party.txt "$out/studio-third-party.txt"
 cp openapi.json LICENSE LICENSE-APACHE NOTICE docs/{UPGRADES,CLUSTER,apple-sync}.md docs/images/recovery.webp "$out/"
 sed 's|](docs/|](|g' CHANGELOG.md > "$out/CHANGELOG.md"
 node tools/release.ts --notes > "$out/RELEASE-NOTES.md"

@@ -1,6 +1,6 @@
 # Lifebase
 
-**Your notes, tasks, people, calendar and money in one private workspace you host yourself.** Lifebase combines a document editor like Notion, linked notes like Obsidian and a personal CRM, then syncs with the calendar, reminder and contact apps on your phone.
+**Your notes, tasks, people, calendar and money in one private workspace you host yourself.** Lifebase combines a document editor like Notion, linked notes like Obsidian and a personal CRM, then syncs with the Notes, Reminders, Calendar and Contacts apps on your iPhone through one account.
 
 [Why Lifebase](#why-lifebase) · [Features](#features) · [Compare](#how-it-compares) · [Quick start](#quick-start) · [Documentation](#documentation) · [Development](#development) · [License](#license)
 
@@ -11,12 +11,29 @@
 ## Why Lifebase
 
 - **Everything connects.** A person links to their company, meetings, trips and the notes behind them. Every record is also a full document.
-- **It works with the apps you already use.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts. A Microsoft Exchange ActiveSync preview puts notes, reminders, calendar and contacts on an iPhone through one account.
+- **One account syncs your iPhone.** Lifebase includes its own Microsoft Exchange ActiveSync server, so Notes, Reminders, Calendar and Contacts sync both ways with no extra app. [See how it works](#one-iphone-account-with-exchange-activesync).
+- **It works with other devices too.** Built-in CalDAV and CardDAV servers sync calendars, reminders and contacts with any compatible app.
 - **It's a CRM for your own life.** Remember birthdays, when you last spoke and who to follow up with, without sales pipelines or per-seat pricing.
 - **AI stays under your control.** Semantic search runs on your server with no API key. Connect a chat model only if you want one, and limit what each AI tool can read or change.
 - **You own it.** Open source, self-hosted, exportable and backed by PostgreSQL.
 
 ## Features
+
+### One iPhone account with Exchange ActiveSync
+
+Your iPhone’s own Notes, Reminders, Calendar and Contacts apps, synced with your server through a single account.
+
+| Feature | What you get |
+| --- | --- |
+| **One account, four apps** | Add Lifebase as a Microsoft Exchange account and use Notes, Reminders, Calendar and Contacts on your iPhone. |
+| **Two-way sync** | Create, edit, complete and delete on the phone or in Studio. The other side updates on its next sync. |
+| **Nothing extra to install** | Uses the Exchange support built into iOS. You need no Microsoft account, mailbox or mail server. |
+| **Access for each app** | Set each app to off, read only, edit, or edit and move to trash. |
+| **Quick setup** | Pair with a QR code, install an Apple profile, use automatic discovery or enter the details yourself. |
+| **Safe edits** | An outdated phone edit is reported as a conflict instead of overwriting newer work. Retries don’t create duplicates. |
+| **Revocable password** | The account has its own app password. Set an expiry, pause it or revoke it without touching your sign-in. |
+
+It carries plain-text notes, basic contact details and single events. Add CalDAV or CardDAV for recurring events, alarms and contact photos. [Set up your iPhone](docs/apple-sync.md#one-iphone-account-exchange-activesync).
 
 ### Personal CRM
 
@@ -34,14 +51,13 @@ Keep track of the people in your life and what you know about them.
 
 ### Phone, calendar and contact sync
 
-Use the apps already on your phone.
+Open standards for every other device, and for recurring events, alarms and contact photos.
 
 | Feature | What you get |
 | --- | --- |
 | **CalDAV calendars** | Two-way events with recurrence, alarms, time zones and free/busy. |
 | **CalDAV reminders** | Share tasks as reminder lists with due dates, times, priority and completion. One list can cover a single folder. |
 | **CardDAV contacts** | Two-way contacts with photos, labeled numbers and addresses. |
-| **Exchange ActiveSync (preview)** | One iPhone account for notes, reminders, calendar and contacts. No email or recurring events. |
 | **IMAP Notes (preview)** | Plain-text notes over an encrypted connection, or capture only. |
 | **Calendar subscriptions** | A private link to a read-only calendar that you can revoke. |
 | **Calendar and contact feeds** | Pull in outside ICS and vCard feeds every 30 minutes. |
@@ -55,14 +71,14 @@ Use the apps already on your phone.
 
 | | Calendar | Reminders | Contacts | Notes |
 | --- | --- | --- | --- | --- |
+| **Exchange ActiveSync** | Single events | Due dates, priority and completion | Name, email, phone, job title and birthday | Plain text |
 | **CalDAV** | Events, recurrence, alarms and free/busy | Tasks, due times and completion | | |
 | **CardDAV** | | | Details and photos | |
-| **Exchange ActiveSync (preview)** | Single events | Due dates and completion | Basic details | Plain text |
 | **IMAP (preview)** | | | | Plain text |
 | **Subscription link** | Read-only | | | |
 | **File import and export** | ICS | | VCF | Markdown |
 
-> The Exchange and IMAP previews still need testing on physical iPhones. Use CalDAV for recurring events and alarms.
+> IMAP Notes is a preview and still needs testing on a physical iPhone.
 
 ### Notes and writing
 
@@ -227,7 +243,7 @@ Start on one machine and grow when you need to.
 | **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Lists, reports and sales pipelines |
 | **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Built for business sales |
 | **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | Business email and calendar integrations |
-| **Exchange ActiveSync server** | Preview | No | No | No | No |
+| **Exchange ActiveSync server** | Built in | No | No | No | No |
 | **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | No |
 | **Field-level permissions** | Yes | Business and Enterprise plans | No | Edit limits on Advanced and Enterprise plans | Yes |
 | **Across devices** | Browser, installable web app and phone sync | Web, desktop and mobile apps with offline pages | Local apps with optional sync | Browser | Web and mobile apps |
@@ -291,7 +307,7 @@ docker compose up -d --build --wait
 | [Using Studio](docs/STUDIO.md) | Capture, writing, views, modules, automations, import and export |
 | [Accounts and sharing](docs/ACCOUNTS.md) | Owner setup, invitations, page sharing, passkeys and single sign-on |
 | [AI and search](docs/AI.md) | Choosing models and what each provider can see |
-| [iPhone sync](docs/apple-sync.md) | Exchange preview, Shortcuts and Home Screen setup |
+| [iPhone sync](docs/apple-sync.md) | One-account Exchange sync, CalDAV, Shortcuts and Home Screen setup |
 | [Calendar and contact sync](docs/DEVICE-SYNC.md) | CalDAV, CardDAV and calendar subscription links |
 
 | Run a server | |

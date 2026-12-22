@@ -128,8 +128,8 @@ export function ExchangeSetup({
         </div>
       </Disclosure>
       <small>
-        Preview supports text notes, basic contacts, tasks and single events. Use separate DAV passwords
-        for recurring events and contact photos.
+        Syncs text notes, basic contacts, tasks and single events. Use separate DAV passwords for
+        recurring events and contact photos.
       </small>
       <Button disabled={busy || !services.length || !label.trim()}>Create iPhone account</Button>
     </Form>

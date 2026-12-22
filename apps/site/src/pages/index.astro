@@ -4,7 +4,17 @@ import StudioImage from '../components/StudioImage.astro'
 import Action from '../components/Action.astro'
 import QuestionList from '../components/QuestionList.astro'
 import Tour from '../components/Tour.astro'
-import { ChevronRight, ArrowRight, Database, KeyRound, History } from 'lucide-react'
+import {
+  ChevronRight,
+  ArrowRight,
+  Database,
+  KeyRound,
+  History,
+  NotebookText,
+  ListChecks,
+  CalendarDays,
+  Users,
+} from 'lucide-react'
 import { features } from '../lib/features'
 import { url, doc, version, objects, layouts, library } from '../lib/product'
 ---
@@ -12,7 +22,7 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
 <Site
   home
   title="Lifebase · A self-hosted personal workspace"
-  description="An open source personal CRM, notes and task workspace you host yourself, with CalDAV, CardDAV, private AI search and 13 optional modules."
+  description="An open source personal CRM, notes and task workspace you host yourself. Sync your iPhone through one Exchange account, or use CalDAV and CardDAV."
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap">
@@ -27,8 +37,8 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
             <span>on your own server.</span>
           </h1>
           <p class="hero__lead">
-            Link your notes, tasks and the people in your life. Sync calendars and contacts with your
-            phone, and add any of {library.length} modules, from recipes to personal finance.
+            Link your notes, tasks and the people in your life. Sync them with your iPhone through one
+            account, and add any of {library.length} modules, from recipes to personal finance.
           </p>
           <div class="btn-row">
             <Action />
@@ -42,6 +52,45 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
     </div>
   </section>
   <Tour />
+  <section id="iphone" class="section" aria-labelledby="iphone-h">
+    <div class="wrap">
+      <div class="grid phone-sync">
+        <div class="section-head span-5">
+          <h2 id="iphone-h">One account syncs your iPhone</h2>
+          <p>
+            Lifebase includes its own Exchange ActiveSync server. Add it in iPhone Settings and your
+            notes, reminders, events and contacts sync both ways with the apps already on it.
+          </p>
+          <p>You need no extra app, Microsoft account or mail server.</p>
+          <a class="link" href={url('features/#activesync')}>
+            See how iPhone sync works <ArrowRight size={17} />
+          </a>
+        </div>
+        <ul class="phone-apps span-6 start-7">
+          {(
+            [
+              [NotebookText, 'Notes', 'Write on your phone and find it in Studio as plain text.'],
+              [ListChecks, 'Reminders', 'Tasks with due dates and priority. Check them off anywhere.'],
+              [
+                CalendarDays,
+                'Calendar',
+                'Events with times and locations. Add CalDAV for repeating events.',
+              ],
+              [Users, 'Contacts', 'Names, numbers, email and birthdays from your personal CRM.'],
+            ] as const
+          ).map(([Icon, title, body]) => (
+            <li>
+              <Icon size={26} strokeWidth={1.6} />
+              <div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
   <section id="highlights" class="section">
     <div class="wrap">
       <div class="section-head">

@@ -1,0 +1,51 @@
+---
+import { ArrowRight } from 'lucide-react'
+import scan from '../../../../docs/images/inventory-scan.webp'
+import photo from '../../../../docs/images/inventory-photo.webp'
+import label from '../../../../docs/images/inventory-label.webp'
+import { doc } from '../lib/product'
+const steps = [
+  [
+    'Scan a barcode',
+    'Use your phone’s camera or a USB reader. Known items open right away. New ones get a short form.',
+    scan,
+    'Scanning the barcode on a box of wood screws on a phone',
+  ],
+  [
+    'Photograph an open box',
+    'An AI model you choose lists what it sees. You check the list before anything is saved.',
+    photo,
+    'Reviewing a list of four items found in a photo, with a count for each',
+  ],
+  [
+    'Label the box',
+    'Print a QR code and stick it on. Scan it later to see what’s inside without opening the box.',
+    label,
+    'Printing a QR label for a box named Paint and tools',
+  ],
+] as const
+---
+
+<section id="inventory" class="section" aria-labelledby="inventory-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="inventory-h">Know what’s in every box</h2>
+      <p>
+        Home inventory keeps track of storage boxes, tools and equipment. Nest boxes inside shelves and
+        rooms, or keep one simple list.
+      </p>
+    </div>
+    <div class="grid stash">
+      {steps.map(([title, body, image, alt]) => (
+        <div class="span-4">
+          <h3>{title}</h3>
+          <p>{body}</p>
+          <img src={image.src} width={image.width} height={image.height} alt={alt} loading="lazy" />
+        </div>
+      ))}
+    </div>
+    <a class="link" href={doc('inventory')}>
+      Read the inventory guide <ArrowRight size={17} />
+    </a>
+  </div>
+</section>

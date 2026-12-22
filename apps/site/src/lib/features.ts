@@ -30,7 +30,7 @@ export const features = [
       ],
       [
         'Your choice of model',
-        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
+        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search, chat and photos.',
       ],
       ['Financial privacy', 'Finance records are not sent to outside AI providers unless you opt in.'],
     ],
@@ -367,6 +367,7 @@ export const alternatives = [
       ['Exports', 'https://www.notion.com/help/export-your-content'],
       ['Offline pages', 'https://www.notion.com/help/use-pages-offline'],
       ['Property access', 'https://www.notion.com/help/database-property-access'],
+      ['Property types', 'https://www.notion.com/help/database-properties'],
     ],
   },
   {
@@ -376,6 +377,7 @@ export const alternatives = [
       ['Local files', 'https://obsidian.md/help/Files+and+folders/How+Obsidian+stores+data'],
       ['Bases', 'https://obsidian.md/help/bases'],
       ['Sync', 'https://obsidian.md/help/sync-notes'],
+      ['Barcode plugin', 'https://community.obsidian.md/plugins/qrcode-barcode-scanner'],
     ],
   },
   {
@@ -384,6 +386,7 @@ export const alternatives = [
     sources: [
       ['Self-hosting', 'https://baserow.io/docs/installation/install-with-docker'],
       ['Views', 'https://baserow.io/user-docs/overview-of-baserow-views'],
+      ['Field types', 'https://baserow.io/user-docs/baserow-field-overview'],
       ['Table exports', 'https://baserow.io/user-docs/export-tables'],
       ['Field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
     ],
@@ -465,6 +468,16 @@ export const comparison = [
     'Build it yourself',
     'Build it or use plugins',
     'Build it yourself',
+    'Not its purpose',
+    'Not its purpose',
+  ],
+  [
+    'Barcode scanning',
+    doc('inventory'),
+    'Built in, by camera or USB reader',
+    'Third-party tools',
+    'Community plugin, from images',
+    'Not built in',
     'Not its purpose',
     'Not its purpose',
   ],

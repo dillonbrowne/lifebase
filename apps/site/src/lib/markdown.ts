@@ -1,4 +1,15 @@
-import { aiQuestions, audiences, controls, database, limits, retrieval, tagline, tools } from './ai'
+import {
+  aiQuestions,
+  audiences,
+  controls,
+  database,
+  limits,
+  photos,
+  photosNote,
+  retrieval,
+  tagline,
+  tools,
+} from './ai'
 import { alternatives, checked } from './alternatives'
 import { catalog, doc, library, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
@@ -53,6 +64,9 @@ const product: Page[] = [
       pairs(retrieval),
       '## Why pgvector matters',
       pairs(database),
+      '## Turn a photo into records',
+      pairs(photos),
+      `${photosNote} ${link('Guide', doc('inventory'))}`,
       `## MCP tools\n\nConnect a client to \`https://your-server/api/v1/mcp\`. ${link('Setup guide', doc('api'))}`,
       table(['Tool', 'What it does'], tools),
       '## Agent controls',

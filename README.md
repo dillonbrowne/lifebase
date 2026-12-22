@@ -34,7 +34,7 @@ Find anything by what it means, on your own server.
 | **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
 | **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
 | **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. |
-| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
+| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search, chat and photos. |
 | **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
 
 Read [how search works](docs/AI.md#how-search-works).
@@ -267,6 +267,7 @@ Start on one machine and grow when you need to.
 | **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | An indexed file or page | A short memory extracted from text |
 | **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Not its purpose | Not its purpose |
 | **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Not its purpose | Not its purpose |
+| **Barcode scanning** | Built in, by camera or USB reader | Third-party tools | Community plugin, from images | Not built in | Not its purpose | Not its purpose |
 | **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | No | No |
 | **Exchange ActiveSync server** | Built in | No | No | No | No | No |
 | **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | Built in, runs locally by default | Self-hosted. Uses OpenAI by default |

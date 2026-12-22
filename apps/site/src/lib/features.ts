@@ -66,15 +66,19 @@ export const features = [
     ],
   },
   {
-    name: 'One iPhone account with Exchange ActiveSync',
+    name: 'One account for your phone with Exchange ActiveSync',
     id: 'activesync',
     guide: 'iphone',
     summary:
-      'Your iPhone’s own Notes, Reminders, Calendar and Contacts apps, synced with your server through a single account.',
+      'Sync the apps already on your phone with your server through a single account. Android support is a preview.',
     items: [
       [
         'One account, four apps',
-        'Add Lifebase as a Microsoft Exchange account and use Notes, Reminders, Calendar and Contacts on your iPhone.',
+        'Add Lifebase as an Exchange account on iPhone and use Notes, Reminders, Calendar and Contacts.',
+      ],
+      [
+        'Android over Exchange (preview)',
+        'Use the same account in an Android app that supports Exchange ActiveSync, such as Gmail or Samsung Email. Which data syncs depends on the app, and many don’t sync notes.',
       ],
       [
         'Two-way sync',
@@ -82,7 +86,7 @@ export const features = [
       ],
       [
         'Nothing extra to install',
-        'Uses the Exchange support built into iOS. You need no Microsoft account, mailbox or mail server.',
+        'Uses the Exchange support built into iOS and many Android phones. You need no Microsoft account, mailbox or mail server.',
       ],
       ['Access for each app', 'Set each app to off, read only, edit, or edit and move to trash.'],
       [
@@ -153,6 +157,10 @@ export const features = [
       ['Calendar subscriptions', 'A private link to a read-only calendar that you can revoke.'],
       ['Calendar and contact feeds', 'Pull in outside ICS and vCard feeds every 30 minutes.'],
       ['iPhone setup', 'QR pairing, Apple profiles without passwords and automatic discovery.'],
+      [
+        'Android with CalDAV and CardDAV',
+        'Use CalDAV and CardDAV through a sync app such as DAVx⁵ for calendars, tasks and contacts.',
+      ],
       [
         'Siri and Shortcuts',
         'Recipes to capture and dictate notes, add tasks, save web pages, upload files, search, ask, check in habits and draft expenses.',

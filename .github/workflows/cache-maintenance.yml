@@ -1,0 +1,27 @@
+name: Reclaim inactive Actions caches
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/cache-maintenance.yml, tools/ci-cleanup.ts]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: lifebase-cache-maintenance
+jobs:
+  cleanup:
+    if: github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version-file: .node-version, package-manager-cache: false}
+      - run: node tools/ci-cleanup.ts --apply
+        env:
+          GH_TOKEN: ${{ github.token }}

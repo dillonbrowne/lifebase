@@ -1,146 +1,283 @@
 import { doc } from './product'
+// The README lists the same groups and features. tests/site.test.ts keeps them in step.
 export const features = [
-  [
-    'Capture and writing',
-    'workflows',
-    [
+  {
+    name: 'Personal CRM',
+    id: 'crm',
+    guide: 'modules',
+    summary: 'Keep track of the people in your life and what you know about them.',
+    items: [
+      [
+        'Rich contacts',
+        'Photos, multiple emails, phones and addresses, birthday, job title, company and website.',
+      ],
+      [
+        'Staying in touch',
+        'Record when you last spoke and set a follow-up date. Home lists follow-ups due in the next 30 days.',
+      ],
+      [
+        'Connected people',
+        'Link people to organizations, meetings, trips, projects and books they recommended.',
+      ],
+      [
+        'Notes on everyone',
+        'Every person is also a full document with attachments, comments and history.',
+      ],
+      [
+        'Personal reminders',
+        'Set one-time or recurring reminders on any person or record. Snooze or dismiss them.',
+      ],
+      ['Custom relationships', 'Add your own fields and named relationships with start and end dates.'],
+      [
+        'Contacts on your phone',
+        'Sync over CardDAV, including photos, or import and export vCard files.',
+      ],
+    ],
+  },
+  {
+    name: 'Phone, calendar and contact sync',
+    id: 'sync',
+    guide: 'iphone',
+    summary: 'Use the apps already on your phone.',
+    items: [
+      ['CalDAV calendars', 'Two-way events with recurrence, alarms, time zones and free/busy.'],
+      [
+        'CalDAV reminders',
+        'Share tasks as reminder lists with due dates, times, priority and completion. One list can cover a single folder.',
+      ],
+      ['CardDAV contacts', 'Two-way contacts with photos, labeled numbers and addresses.'],
+      [
+        'Exchange ActiveSync (preview)',
+        'One iPhone account for notes, reminders, calendar and contacts. No email or recurring events.',
+      ],
+      ['IMAP Notes (preview)', 'Plain-text notes over an encrypted connection, or capture only.'],
+      ['Calendar subscriptions', 'A private link to a read-only calendar that you can revoke.'],
+      ['Calendar and contact feeds', 'Pull in outside ICS and vCard feeds every 30 minutes.'],
+      ['iPhone setup', 'QR pairing, Apple profiles without passwords and automatic discovery.'],
+      [
+        'Siri and Shortcuts',
+        'Recipes to capture and dictate notes, add tasks, save web pages, upload files, search, ask, check in habits and draft expenses.',
+      ],
+      [
+        'Device control',
+        'A separate password per connection. Make it read-only, set an expiry, pause, rotate or revoke it.',
+      ],
+      ['Home Screen app', 'Install Studio on your phone, with push reminders.'],
+      [
+        'Encrypted offline copy',
+        'Save chosen collections in the browser under a passphrase, edit offline and sync later.',
+      ],
+    ],
+  },
+  {
+    name: 'Notes and writing',
+    id: 'writing',
+    guide: 'workflows',
+    summary: 'Write first and organize later.',
+    items: [
       [
         'Quick capture',
-        'Keyboard shortcuts, Inbox, daily journal, local drafts and send after reconnecting.',
+        'Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut.',
       ],
+      ['Photos and voice memos', 'Capture from your camera or record up to three minutes of audio.'],
+      ['Email to Inbox', 'Turn forwarded messages into notes with a mail forwarder.'],
+      ['Daily journal', "Open or create today's entry in one step."],
       [
         'Rich documents',
         'Slash commands, Markdown source, attachments, covers, nested pages and embedded views.',
       ],
+      ['Wiki links', 'Link pages, headings and blocks, with aliases and backlinks.'],
+      ['Knowledge graph', 'Explore links, relationships and hierarchy across the workspace.'],
+      ['Conflict handling', 'Compare versions when two edits collide and keep both if you need to.'],
+      ['History and recovery', 'Autosave, local drafts, revision restore and reversible trash.'],
+    ],
+  },
+  {
+    name: 'Databases and views',
+    id: 'databases',
+    guide: 'organize',
+    summary: 'Give anything its own collection.',
+    items: [
+      ['Custom collections', 'Create your own record types, default content, page sections and layout.'],
       [
-        'Links',
-        'Wiki links, aliases, heading and block links, backlinks, mentions and named relationships with date ranges.',
+        '35 field types',
+        'Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, measurements and more.',
       ],
       [
-        'Editing history',
-        'Autosave, conflict comparison, save as a copy, revision restore and reversible trash.',
+        'Relations, formulas and rollups',
+        'Link records, calculate values, and count, sum or average linked records.',
+      ],
+      ['Eight layouts', 'Table, list, board, calendar, gallery, timeline, graph and canvas.'],
+      ['Saved views', 'Filter, sort and group, use rolling dates, then pin or embed the result.'],
+      ['Folders and hierarchy', 'Nest records and browse folder paths in the collections you choose.'],
+      ['Bulk editing', 'Change up to 100 table rows together, with keyboard navigation.'],
+      ['Schema history', "Preview, review and revert changes to a collection's structure."],
+    ],
+  },
+  {
+    name: 'Tasks, projects and automation',
+    id: 'planning',
+    guide: 'organize',
+    summary: 'See what needs doing and let rules handle the routine.',
+    items: [
+      ['Tasks', 'Status, priority, due date and time, time zone and project.'],
+      ['Repeating tasks', 'Completing a daily, weekly or monthly task creates the next one.'],
+      ['Projects and goals', 'Track progress and deadlines, and connect projects to goals.'],
+      ['Drag to plan', 'Move cards between columns and reschedule on the calendar or timeline.'],
+      [
+        'Automation rules',
+        'Act when a record is created or changed, or once a day. Set fields, add tags or create linked tasks.',
+      ],
+      [
+        'Home dashboard',
+        'Arrange widgets for tasks, agenda, projects, goals, timeline, checklists, renewals and saved views.',
+      ],
+      [
+        'Themes and shortcuts',
+        'Light and dark modes, seven accents or your own color, density and keyboard shortcuts.',
       ],
     ],
-  ],
-  [
-    'Databases and views',
-    'organize',
-    [
+  },
+  {
+    name: 'AI and search',
+    id: 'ai',
+    guide: 'ai',
+    summary: 'Useful without an AI account, and under your control with one.',
+    items: [
       [
-        'Custom collections',
-        'Stable field keys, typed properties, formulas, rollups, default content, page sections and layout order.',
+        'Private semantic search',
+        'A bundled model finds pages by meaning on your own server, with no API key.',
       ],
       [
-        'Planning',
-        'Group boards by status, reschedule by drag, switch between calendar ranges and save relative date filters.',
+        'Hybrid ranking',
+        'Combines meaning, full text and close spelling with tags and property filters.',
+      ],
+      ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
+      [
+        'Your choice of model',
+        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
       ],
       [
-        'Navigation',
-        'Folder paths, hierarchy, relation pickers, graph exploration, canvas positioning and pinned views.',
+        'Supervised agents',
+        'Run by hand, daily or weekly with limited access. Approve each proposed change.',
+      ],
+      ['MCP server', 'Connect AI assistants with OAuth and choose which collections they can use.'],
+      [
+        'Code Mode',
+        'An optional sandbox with no network lets an assistant run code against permitted data.',
       ],
       [
-        'Editing at scale',
-        'Resize columns, use keyboard navigation and change up to 100 table rows together.',
+        'Codex for coding agents',
+        'Serve approved coding standards by repository, language, framework and file.',
       ],
-      [
-        'Personal settings',
-        'Home widgets, cover visibility, shortcuts, resizable panes, color or monochrome themes and custom accents.',
-      ],
+      ['Financial privacy', 'Finance records stay out of external AI unless you opt in.'],
     ],
-  ],
-  [
-    'Sharing and identity',
-    'accounts',
-    [
+  },
+  {
+    name: 'Sharing and sign-in',
+    id: 'sharing',
+    guide: 'accounts',
+    summary: 'Private until you decide otherwise.',
+    items: [
+      ['Workspaces', 'A personal workspace for each account, plus shared ones for family or a team.'],
+      ['Page sharing', 'Give people or groups view, comment, edit or manage access.'],
       [
-        'Sign-in',
-        'Passkeys, email links, optional passwords, single-use recovery codes and OpenID Connect with group mapping.',
+        'Guests and public links',
+        'Invite guests to single pages or create read-only links that expire.',
       ],
+      ['Spaces', 'Pages can inherit access from a space or a parent page.'],
+      ['Comments and assignments', 'Discuss a page, mention people and assign follow-ups.'],
+      ['Cross-workspace sharing', 'Share a page into another workspace, read-only by default.'],
+      ['Passkeys and email links', 'Sign in without a password. Passwords are optional.'],
       [
-        'Collaboration',
-        'Personal and shared workspaces, invitations, groups, spaces, guests, comments and assignments.',
+        'Single sign-on',
+        'OpenID Connect with Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Entra, Google and others.',
       ],
-      [
-        'Page access',
-        'Private by default, inherited access, cross-workspace grants and expiring read-only links.',
-      ],
-      [
-        'Permissions',
-        'Versioned profiles, field restrictions, explicit denials, service accounts, access inspector and audit history.',
-      ],
+      ['Recovery codes', 'Eight single-use codes for when you lose a passkey.'],
     ],
-  ],
-  [
-    'Search and automation',
-    'ai',
-    [
-      [
-        'Hybrid search',
-        'Text, tags, property filters, trigram matching and local semantic search with PostgreSQL and pgvector.',
-      ],
-      [
-        'Ask AI',
-        'Retrieve excerpts locally. Connect Ollama, OpenAI, OpenRouter or a compatible provider for generated answers.',
-      ],
-      [
-        'Agents',
-        'Manual, daily or weekly runs with limited permissions. Review proposals before applying individual changes.',
-      ],
-      [
-        'Rules',
-        'Trigger on creation, edits or a schedule. Set fields, apply tags, create linked tasks or repeat on completion.',
-      ],
+  },
+  {
+    name: 'Permissions and audit',
+    id: 'permissions',
+    guide: 'permissions',
+    summary: 'Give each person and tool only what it needs.',
+    items: [
+      ['Permission profiles', 'Reusable, versioned rules for members, groups, keys and agents.'],
+      ['Field-level access', 'Choose which fields can be read or changed, with explicit denials.'],
+      ['Service accounts', 'Separate identities for integrations.'],
+      ['Access inspector', 'Check what a member or key can do, down to a record and field.'],
+      ['Audit log', 'Review recent decisions, who made them and with which credential.'],
+      ['Live revocation', 'Reduced or revoked access applies to the next request.'],
     ],
-  ],
-  [
-    'Devices and portability',
-    'iphone',
-    [
+  },
+  {
+    name: 'Import, export and backup',
+    id: 'data',
+    guide: 'backups',
+    summary: 'Bring your data in and take it with you.',
+    items: [
       [
-        'iPhone',
-        'CalDAV calendars and reminders, CardDAV contacts, scoped app passwords, QR pairing and revocation.',
+        'Import',
+        'Notion exports, Obsidian vaults, Markdown, CSV, vCard, iCalendar and single pages from the Notion API.',
       ],
+      ['Export', 'One ZIP with Markdown, CSV, JSON, attachments and a readable HTML copy.'],
       [
-        'Mobile access',
-        'Home Screen installation, push notifications, Shortcuts, calendar subscriptions, ICS and VCF downloads.',
+        'Attachment storage',
+        'Keep files on disk, in PostgreSQL or in S3-compatible storage. Identical files are stored once.',
       ],
-      [
-        'Previews',
-        'One Exchange account for Notes, Reminders, Calendar and Contacts. Optional IMAP Notes. Physical iPhone validation is pending.',
-      ],
-      [
-        'Import and export',
-        'Markdown vaults, Notion exports, CSV, vCard, iCalendar and Lifebase ZIP with JSON, attachments and an HTML reading copy.',
-      ],
+      ['Scheduled backups', 'Automatic snapshots with daily, weekly and monthly retention.'],
+      ['Encrypted S3 copies', 'Off-site backups encrypted with your own recovery key.'],
+      ['Restore drills', 'Prove a backup works by restoring it to a temporary database.'],
+      ['Safe recovery', 'Restore into a separate copy, switch to it and roll back if needed.'],
     ],
-  ],
-  [
-    'Developers and operators',
-    'api',
-    [
+  },
+  {
+    name: 'Developer tools',
+    id: 'developers',
+    guide: 'api',
+    summary: 'Build on the same API that Studio uses.',
+    items: [
       [
-        'Integrations',
-        'Versioned REST API, OpenAPI 3.1, Scalar, TypeScript SDK, CLI, scoped keys, MCP OAuth and optional sandboxed Code Mode.',
+        'REST API',
+        'Every operation Studio uses, with an OpenAPI 3.1 contract and a built-in reference.',
       ],
-      [
-        'Extensions',
-        'Declarative JSON modules, TypeScript module SDK, field mappings and versioned schema review.',
-      ],
-      [
-        'Deployment',
-        'Docker Compose, one to five API replicas, independent workers, PostgreSQL job queue and optional memory or Valkey cache.',
-      ],
-      [
-        'Durability',
-        'Local, PostgreSQL or S3 attachments, scheduled snapshots, encrypted S3 copies, verification, restore to a new database and rollback.',
-      ],
-      [
-        'Observability',
-        'Readiness and health endpoints, System health, optional OpenTelemetry signals and Grafana dashboards.',
-      ],
+      ['TypeScript SDK and CLI', 'Typed client, runtime validation and a command-line tool.'],
+      ['Scoped API keys', 'Limit a key by collection, field, interface, expiry and usage.'],
+      ['Webhooks', 'Signed change events with automatic retries.'],
+      ['Module SDK', 'Define your own modules in JSON or TypeScript.'],
     ],
-  ],
+  },
+  {
+    name: 'Hosting and operations',
+    id: 'operations',
+    guide: 'cluster',
+    summary: 'Start on one machine and grow when you need to.',
+    items: [
+      ['Docker Compose', 'Run the app and database on one machine.'],
+      ['Kubernetes', 'A Helm chart with ordered migrations and separate API and worker deployments.'],
+      ['Replicas', 'One to five API replicas with independent workers and no sticky sessions.'],
+      ['PostgreSQL core', 'Records, search, permissions and the job queue live in one database.'],
+      ['Optional cache', 'In-memory or Valkey caching. Everything works without it.'],
+      ['System health', 'See backups, indexing, jobs, database and API latency in Studio.'],
+      ['OpenTelemetry', 'Optional metrics, traces and logs with nine Grafana dashboards.'],
+    ],
+  },
 ] as const
+export const syncColumns = ['Calendar', 'Reminders', 'Contacts', 'Notes'] as const
+export const syncMethods = [
+  ['CalDAV', 'Events, recurrence, alarms and free/busy', 'Tasks, due times and completion', '', ''],
+  ['CardDAV', '', '', 'Details and photos', ''],
+  [
+    'Exchange ActiveSync (preview)',
+    'Single events',
+    'Due dates and completion',
+    'Basic details',
+    'Plain text',
+  ],
+  ['IMAP (preview)', '', '', '', 'Plain text'],
+  ['Subscription link', 'Read-only', '', '', ''],
+  ['File import and export', 'ICS', '', 'VCF', 'Markdown'],
+] as const satisfies readonly (readonly [string, ...Cells<typeof syncColumns>])[]
 export const alternatives = [
   {
     name: 'Notion',
@@ -149,6 +286,7 @@ export const alternatives = [
       ['Database views', 'https://www.notion.com/help/views-filters-and-sorts'],
       ['Exports', 'https://www.notion.com/help/export-your-content'],
       ['Offline pages', 'https://www.notion.com/help/use-pages-offline'],
+      ['Property access', 'https://www.notion.com/help/database-property-access'],
     ],
   },
   {
@@ -167,6 +305,15 @@ export const alternatives = [
       ['Self-hosting', 'https://baserow.io/docs/installation/install-with-docker'],
       ['Views', 'https://baserow.io/user-docs/overview-of-baserow-views'],
       ['Table exports', 'https://baserow.io/user-docs/export-tables'],
+      ['Field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
+    ],
+  },
+  {
+    name: 'Salesforce',
+    fit: 'Choose Salesforce if you run a sales team and need pipelines, forecasting and email tracking.',
+    sources: [
+      ['Activity sync', 'https://help.salesforce.com/s/articleView?id=sales.aac_limitations.htm&type=5'],
+      ['Data export', 'https://help.salesforce.com/apex/HTViewHelpDoc?id=admin_exportdata.htm'],
     ],
   },
 ] as const
@@ -174,51 +321,95 @@ type Cells<T extends readonly unknown[]> = { [K in keyof T]: string }
 type Row = readonly [feature: string, guide: string, lifebase: string, ...Cells<typeof alternatives>]
 export const comparison = [
   [
+    'Made for',
+    doc('start'),
+    'Your whole life in one place',
+    'Team documents and projects',
+    'Personal notes in files',
+    'Database tools and apps',
+    'Company sales teams',
+  ],
+  [
     'Hosting',
     doc('install'),
-    'Your server with Docker Compose',
-    'Managed cloud workspace',
-    'Local vault on your devices',
+    'Your server',
+    'Notion’s cloud',
+    'Your devices',
     'Cloud or self-hosted',
+    'Salesforce’s cloud',
   ],
+  ['Open source', doc('license'), 'Yes, AGPL-3.0', 'No', 'No', 'Yes, MIT, with paid features', 'No'],
   [
     'Primary record',
     doc('start'),
     'A document with typed fields and relations',
-    'A page with blocks and database properties',
+    'A page with blocks and properties',
     'A Markdown file with properties',
     'A row with typed fields',
+    'A business record such as a lead or account',
   ],
   [
     'Organizing work',
     doc('organize'),
-    'Linked tasks, boards, calendar, timeline and graph',
+    'Eight layouts, including board, calendar, timeline, graph and canvas',
     'Database views including board, calendar and timeline',
     'Bases over note properties, plus graph view',
-    'Grid, gallery, forms, Kanban and calendar views',
+    'Grid, gallery, forms, Kanban and calendar',
+    'Lists, reports and sales pipelines',
+  ],
+  [
+    'Personal CRM',
+    doc('modules'),
+    'Built in',
+    'Build it yourself',
+    'Build it or use plugins',
+    'Build it yourself',
+    'Built for business sales',
+  ],
+  [
+    'Calendar and contacts on your phone',
+    doc('iphone'),
+    'Built-in CalDAV and CardDAV servers',
+    'Separate calendar app or third-party tools',
+    'Community plugins',
+    'Not built in',
+    'Business email and calendar integrations',
+  ],
+  ['Exchange ActiveSync server', doc('iphone'), 'Preview', 'No', 'No', 'No', 'No'],
+  [
+    'Search by meaning on your server',
+    doc('ai'),
+    'Built in, no API key',
+    'No',
+    'Community plugins',
+    'Not built in',
+    'No',
+  ],
+  [
+    'Field-level permissions',
+    doc('permissions'),
+    'Yes',
+    'Business and Enterprise plans',
+    'No',
+    'Edit limits on Advanced and Enterprise plans',
+    'Yes',
   ],
   [
     'Across devices',
     doc('iphone'),
-    'Browser, CalDAV and CardDAV. Exchange in preview',
+    'Browser, installable web app and phone sync',
     'Web, desktop and mobile apps with offline pages',
-    'Local apps with optional Obsidian Sync or file sync',
-    'Browser access to the same database',
+    'Local apps with optional sync',
+    'Browser',
+    'Web and mobile apps',
   ],
   [
     'Moving data out',
     doc('workflows'),
     'Markdown, CSV, JSON, HTML and attachments in a ZIP',
-    'HTML, Markdown and CSV exports',
-    'Copy the vault and its attachments',
+    'HTML, Markdown and CSV',
+    'Copy the folder',
     'Table and view exports including CSV',
-  ],
-  [
-    'Best fit',
-    doc('modules'),
-    'A private system for daily life and projects',
-    'A hosted workspace for a team',
-    'A file-based personal knowledge base',
-    'Database-driven tools and forms',
+    'CSV files',
   ],
 ] as const satisfies readonly Row[]

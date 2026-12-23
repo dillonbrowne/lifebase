@@ -329,7 +329,7 @@ docker compose up -d --build --wait
 
 ### Other ways to run it
 
-- **Kubernetes:** use the [Helm chart](deploy/helm/lifebase/README.md) with your own PostgreSQL server.
+- **Kubernetes:** follow the [Helm installation guide](deploy/helm/lifebase/README.md). You need your own PostgreSQL 17 server, such as a managed service.
 - **Several replicas with Compose:** follow the [cluster guide](docs/CLUSTER.md).
 - **Other versions:** choose an exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) and use that version’s installation and upgrade guide.
 

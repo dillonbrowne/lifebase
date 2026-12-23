@@ -122,6 +122,11 @@ spec:
               key: {{ ternary $values.database.key "DATABASE_URL" (ne $values.database.existingSecret "") }}
       securityContext:
         {{- include "lifebase.securityContext" . | nindent 8 }}
+      {{- with $values.extraVolumeMounts }}
+      # The connection string can name a mounted CA file.
+      volumeMounts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
   {{- end }}
   containers:
     - name: {{ .component }}

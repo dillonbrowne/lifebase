@@ -1,28 +1,76 @@
-# Lifebase Helm chart
+# Install Lifebase on Kubernetes
 
-Runs the Lifebase API and background worker as separate Deployments on Kubernetes 1.27 or later. Pods hold no persistent data: records, attachments, sessions and jobs live in **your PostgreSQL 17 server**, which this chart does not install.
+Use the Helm chart to run the Lifebase API and background worker on your cluster. You bring the PostgreSQL server. Pods hold no persistent data: records, attachments, sessions and jobs all live in your database.
+
+To run everything on one machine, database included, [install with Docker](https://www.lifebase.dev/docs/install/) instead.
+
+## Before you start
+
+| You need | Details |
+| --- | --- |
+| **PostgreSQL 17** | A server you manage or rent, with `vector` (pgvector) and `pg_trgm`. See [below](#postgresql-is-not-included). |
+| **Kubernetes 1.27 or later** | Linux amd64 or arm64 nodes that can pull from `ghcr.io` |
+| **Helm 3.8 or later and `kubectl`** | With permission to create a namespace, Secrets and workloads |
+| **A final HTTPS address** | A hostname, a TLS certificate and an ingress controller or Gateway. You cannot change the address by editing a setting later. |
+| **An S3-compatible bucket** | Recommended for encrypted backups. Snapshots written inside a pod are lost with it. |
+
+You do not need a persistent volume, Redis or sticky sessions.
+
+### PostgreSQL is not included
+
+**Creating and running PostgreSQL is outside the scope of this project.** The chart does not install, upgrade, tune, monitor or back up a database server. Use a managed service or a PostgreSQL operator, and follow its documentation for high availability, storage, patching and server backups.
+
+Whichever you choose, it must provide:
+
+- **PostgreSQL 17.** Backups use the PostgreSQL 17 tools in the image.
+- **The `vector` and `pg_trgm` extensions.** Some services make you allow them first.
+- **A direct connection to the primary.** Transaction poolers, such as PgBouncer in transaction mode, do not work. Neither do read replicas.
+- **An administrator account** for the one-time setup below. It does not need to be a superuser.
+- **At least 40 free connections** for one API and one worker, including upgrades. See [capacity](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#capacity-and-work-ownership) before adding replicas.
+- **Network access** from the cluster to the database port.
+
+These services list PostgreSQL 17 and both extensions:
+
+| Service | Before you create the extensions | Connection notes |
+| --- | --- | --- |
+| [Amazon RDS](https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html) | Nothing extra | Requires TLS by default. Mount the [RDS CA bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html). |
+| [Google Cloud SQL](https://docs.cloud.google.com/sql/docs/postgres/extensions) | Use an account in `cloudsqlsuperuser`, such as `postgres` | [TLS is optional by default](https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance) |
+| [Azure Database, flexible server](https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-versions) | [Add both to `azure.extensions`](https://learn.microsoft.com/en-us/azure/postgresql/extensions/how-to-allow-extensions) | Requires [TLS](https://learn.microsoft.com/en-us/azure/postgresql/security/security-tls). Use port 5432, not the PgBouncer port 6432. |
+| [DigitalOcean](https://docs.digitalocean.com/products/databases/postgresql/details/supported-extensions/) | Nothing extra | Use the database connection details, not a connection pool |
+| [Neon](https://neon.com/docs/extensions/pg-extensions) | Nothing extra | Use the [direct hostname](https://neon.com/docs/connect/connection-pooling), without `-pooler` |
+
+This comes from each provider's documentation, checked in December 2026. Lifebase has not been tested on every service. On your own cluster, an operator such as [CloudNativePG](https://cloudnative-pg.io/) works too if you choose an image that includes pgvector.
 
 ## Install
 
 ### 1. Prepare the database
 
-Lifebase needs the `vector` (pgvector) and `pg_trgm` extensions and a direct connection to the writer. Transaction poolers such as PgBouncer in transaction mode do not work.
-
-Run this as a database administrator. The application account does not need to be a superuser:
+Connect to the server's default database with `psql` as the administrator, then run:
 
 ```sql
 create role lifebase_runtime nologin noinherit;
 create role lifebase login createdb password 'URL_SAFE_PASSWORD';
 grant lifebase_runtime to lifebase with set true, inherit false;
+grant lifebase to current_user;
 create database lifebase owner lifebase;
 \connect lifebase
 create extension vector;
 create extension pg_trgm;
 ```
 
-On PostgreSQL 16 or later, membership alone does not guarantee `SET ROLE`. Migration checks this permission and can repair a creator's grant if it has the required authority. If it reports missing privileges, ask the administrator to run the grant above for the actual application login, then rerun migration. Keep the runtime role separate from the table owner and never grant it login, superuser or row-security bypass privileges.
+Use letters and numbers in the password so that it works in a URL. `grant lifebase to current_user` lets an administrator who is not a superuser create a database for the new account. Managed services usually give you that kind of administrator.
 
-Restore drills and **Restore copy** create a new database and its extensions. pgvector normally requires a superuser for that, so those features need a superuser connection or a server that lets the account create `vector`. Creating backups does not.
+Now connect as `lifebase` and check the result:
+
+```sql
+select current_setting('server_version') as version,
+  pg_has_role('lifebase_runtime', 'SET') as runtime_role,
+  (select count(*) from pg_extension where extname in ('vector', 'pg_trgm')) as extensions;
+```
+
+Expect version 17, `t` and `2`. Keep `lifebase_runtime` separate from the table owner, and never give it login, superuser or row-security bypass privileges.
+
+**Restore drills and Restore copy** create a new database and its extensions using the `lifebase` account. Creating backups does not. pgvector normally needs a superuser, although some services allow other accounts to create it. Run a restore drill soon after installing to find out.
 
 ### 2. Create the Secret
 
@@ -42,7 +90,7 @@ EOF
 kubectl -n lifebase create secret generic lifebase --from-env-file="$config/lifebase.env"
 ```
 
-Run this once in a fresh shell. `set -C` prevents overwriting an existing file. Keep an offline copy of `lifebase.env` in encrypted storage. Store secrets and local overrides outside the checkout, with directory permissions `0700` and file permissions `0600`.
+Replace the host and password first. If your server requires TLS, see [Connect with TLS](#connect-with-tls) for the end of `DATABASE_URL`. Run this once in a fresh shell. `set -C` prevents overwriting an existing file. Keep an offline copy of `lifebase.env` in encrypted storage. Store secrets and local overrides outside the checkout, with directory permissions `0700` and file permissions `0600`.
 
 > **These values are permanent.** The first migration binds `url`, `LIFEBASE_PASSWORD`, `BETTER_AUTH_SECRET` and `LIFEBASE_WRAPPING_KEY` together. If any of them changes later, Lifebase refuses to start. Choose the final hostname before installing.
 
@@ -52,8 +100,9 @@ If a database operator already provides a connection URL, point `database.existi
 
 ### 3. Install the chart
 
+Save your settings as `~/.config/lifebase/values.local.yaml`. This example uses the NGINX ingress controller and an existing TLS Secret:
+
 ```yaml
-# Save as ~/.config/lifebase/values.local.yaml
 url: https://life.example.org
 existingSecret: lifebase
 config:
@@ -68,22 +117,80 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-buffering: 'off'
 ```
 
-From a release. Use the exact version, because Helm ignores release candidates otherwise:
+Install a [published version](https://github.com/dillonbrowne/lifebase/releases). Replace `VERSION` with the exact version, such as `2026.12.0-rc.2`. Helm ignores release candidates otherwise.
 
 ```sh
 helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
 ```
 
-From a source checkout, using an image your cluster can pull:
+The migration waits a few minutes for PostgreSQL to accept connections, so you can install while an operator is still creating the server.
+
+To install from a source checkout, use an image your cluster can pull:
 
 ```sh
 helm install lifebase deploy/helm/lifebase -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait \
   --set image.repository=registry.example.org/lifebase --set image.tag=TAG
 ```
 
-Then run `helm -n lifebase test lifebase`, open the URL, sign in with `LIFEBASE_PASSWORD`, claim the owner account and set up encrypted S3 backups in **Settings → Backups**. Snapshots written inside a pod are lost with it.
+### 4. Check it and sign in
 
-The migration waits a few minutes for PostgreSQL to accept connections, so the chart can be installed while a database operator is still creating the server. If installation fails, read the migration log: `kubectl -n lifebase logs job/lifebase-migrate --all-containers`. Failures there are usually a database connection, a missing extension or a changed bound value.
+```sh
+kubectl -n lifebase get pods
+helm -n lifebase test lifebase
+```
+
+One API pod and one worker pod should be running. Then:
+
+1. Open your URL, choose **Set up owner account** and enter `LIFEBASE_PASSWORD`. To print it, run `kubectl -n lifebase get secret lifebase -o jsonpath='{.data.LIFEBASE_PASSWORD}' | base64 -d`.
+2. Set up encrypted S3 backups in **Settings → Backups**, then run a restore drill. Your provider's server backups do not include your Lifebase secrets.
+
+## Connect with TLS
+
+Use TLS whenever the database is outside your cluster. Many managed services require it.
+
+**Private CA, such as Amazon RDS.** Download your provider's CA file, then store it in the cluster:
+
+```sh
+kubectl -n lifebase create configmap database-ca --from-file=ca.pem
+```
+
+Mount it by adding this to your values file:
+
+```yaml
+extraVolumes:
+  - name: database-ca
+    configMap: { name: database-ca }
+extraVolumeMounts:
+  - { name: database-ca, mountPath: /etc/lifebase/database-ca, readOnly: true }
+```
+
+End `DATABASE_URL` with the CA path:
+
+```text
+postgres://lifebase:URL_SAFE_PASSWORD@db.example.org/lifebase?sslmode=verify-full&sslrootcert=/etc/lifebase/database-ca/ca.pem
+```
+
+**Publicly trusted certificate.** Nothing to mount. Use the CA list in the image: `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`.
+
+`verify-full` checks the certificate and the hostname, so connect with a name the certificate covers. `sslmode=require` alone is not enough with a private CA: the migration fails.
+
+> **Chart `2026.12.0-rc.2` and earlier** cannot read a mounted CA file while waiting for the database, so the installation times out. Until you use a newer chart, keep the two mount settings, end the URL with `?sslmode=require` and add `NODE_EXTRA_CA_CERTS: /etc/lifebase/database-ca/ca.pem` under `config`. Connections are encrypted, but not all of them verify the server. Switch to `verify-full` when you upgrade.
+
+## Troubleshooting
+
+Start with the migration log: `kubectl -n lifebase logs job/lifebase-migrate --all-containers`.
+
+| What you see | What to check |
+| --- | --- |
+| `Waiting for PostgreSQL` until it times out | The host, port, firewall or network policy. With TLS, the CA path and mount. |
+| `must be able to SET ROLE` while preparing the database | Run `grant lifebase to current_user`, then create the database again |
+| `Ask the database administrator to create lifebase_runtime` | Run the `grant lifebase_runtime` line above for the account in `DATABASE_URL` |
+| An extension is missing or not allowed | Allow it with your provider, then create it in the `lifebase` database as the administrator |
+| `process.failed` after a warning about SSL modes | Often a database CA that is not trusted. See [Connect with TLS](#connect-with-tls). |
+| Lifebase refuses to start after a change | Restore the original `url` and secrets. They are bound together. |
+| Uploads or long requests fail | The body size and timeout limits on your ingress |
+
+After a failed first installation, run `helm uninstall lifebase -n lifebase`, fix the cause and install again. Your database and Secret stay.
 
 ## Settings
 

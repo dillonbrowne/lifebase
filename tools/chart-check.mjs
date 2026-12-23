@@ -46,16 +46,12 @@ const kubectl = (command, input) =>
   run('kubectl', ['--context', args.context, '-n', namespace, ...command], input)
 const apply = (...items) =>
   kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items }))
-// Managed servers often use a private CA. Earlier charts could not wait for one.
-const ca = '/etc/lifebase/database-ca'
+// Managed servers often use a private CA. Earlier charts have no setting for one.
 const settings = {
   url: origin,
   existingSecret: 'lifebase',
   image: locate(args.image),
-  ...(!previous && {
-    extraVolumes: [{ name: 'database-ca', configMap: { name: 'database-ca' } }],
-    extraVolumeMounts: [{ name: 'database-ca', mountPath: ca, readOnly: true }],
-  }),
+  ...(!previous && { database: { ca: { configMap: 'database-ca' } } }),
 }
 function certificates() {
   const dir = mkdtempSync(join(tmpdir(), 'lifebase-chart-'))
@@ -220,9 +216,7 @@ try {
         LIFEBASE_PASSWORD: password,
         BETTER_AUTH_SECRET: secret(),
         LIFEBASE_WRAPPING_KEY: secret(),
-        DATABASE_URL:
-          `postgres://lifebase:${database}@postgres/lifebase` +
-          (previous ? '' : `?sslmode=verify-full&sslrootcert=${ca}/ca.pem`),
+        DATABASE_URL: `postgres://lifebase:${database}@postgres/lifebase`,
       },
     },
     {
@@ -308,6 +302,20 @@ try {
     `${previous ? 'Previous release' : 'Current'} chart:`,
     'install, helm test, sign-in, record and attachment passed without a superuser',
   )
+
+  if (!previous) {
+    const untrusted = [
+      'LIFEBASE_ROLE=migrate',
+      'LIFEBASE_DATABASE_CA=/etc/ssl/certs/ca-certificates.crt',
+    ]
+    const start = ['node', '--import', 'tsx', 'apps/api/server.ts']
+    assert.throws(
+      () => kubectl(['exec', 'deployment/lifebase-api', '--', 'env', ...untrusted, ...start]),
+      ({ stderr }) =>
+        /"code":"[A-Z_]*(CERT|SIGNATURE)[A-Z_]*","hint":/.test(stderr) && !stderr.includes(database),
+    )
+    console.log('An untrusted database certificate was refused and explained')
+  }
 
   const scaled = { api: { replicas: 2 }, metrics: { enabled: true } }
   upgrade(scaled)

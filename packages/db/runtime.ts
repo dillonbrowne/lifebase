@@ -19,6 +19,12 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
     database.pathname.length < 2
   )
     throw Error('Invalid database or public origin')
+  // Set it here so that both drivers and pg_dump verify the server the same way.
+  const ca = env['LIFEBASE_DATABASE_CA']
+  if (ca) {
+    database.searchParams.set('sslmode', 'verify-full')
+    database.searchParams.set('sslrootcert', ca)
+  }
   if (env['BETTER_AUTH_SECRET']) z.string().min(32).parse(env['BETTER_AUTH_SECRET'])
   if (env['LIFEBASE_WRAPPING_KEY'])
     z.string()
@@ -28,7 +34,7 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
   return {
     role: mode,
     migrate: mode === 'all' || mode === 'migrate',
-    url,
+    url: ca ? database.href : url,
     origin: origin.origin,
     storage: storage === 'local' ? 'postgres' : storage,
     database: pool(6, 4).parse(env['LIFEBASE_DB_POOL']),

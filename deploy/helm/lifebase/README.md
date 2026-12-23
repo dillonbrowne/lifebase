@@ -90,7 +90,7 @@ EOF
 kubectl -n lifebase create secret generic lifebase --from-env-file="$config/lifebase.env"
 ```
 
-Replace the host and password first. If your server requires TLS, see [Connect with TLS](#connect-with-tls) for the end of `DATABASE_URL`. Run this once in a fresh shell. `set -C` prevents overwriting an existing file. Keep an offline copy of `lifebase.env` in encrypted storage. Store secrets and local overrides outside the checkout, with directory permissions `0700` and file permissions `0600`.
+Replace the host and password first. If your server uses TLS, also follow [Connect with TLS](#connect-with-tls) before installing. Run this once in a fresh shell. `set -C` prevents overwriting an existing file. Keep an offline copy of `lifebase.env` in encrypted storage. Store secrets and local overrides outside the checkout, with directory permissions `0700` and file permissions `0600`.
 
 > **These values are permanent.** The first migration binds `url`, `LIFEBASE_PASSWORD`, `BETTER_AUTH_SECRET` and `LIFEBASE_WRAPPING_KEY` together. If any of them changes later, Lifebase refuses to start. Choose the final hostname before installing.
 
@@ -154,41 +154,41 @@ Use TLS whenever the database is outside your cluster. Many managed services req
 kubectl -n lifebase create configmap database-ca --from-file=ca.pem
 ```
 
-Mount it by adding this to your values file:
+Name it in your values file:
 
 ```yaml
-extraVolumes:
-  - name: database-ca
-    configMap: { name: database-ca }
-extraVolumeMounts:
-  - { name: database-ca, mountPath: /etc/lifebase/database-ca, readOnly: true }
+database:
+  ca:
+    configMap: database-ca
 ```
 
-End `DATABASE_URL` with the CA path:
+That is all. Leave TLS options out of `DATABASE_URL`: Lifebase then encrypts every database connection and checks the server's certificate and hostname, including during backups. If an operator keeps the CA in a Secret, set `database.ca.secret` and `database.ca.key` instead.
 
-```text
-postgres://lifebase:URL_SAFE_PASSWORD@db.example.org/lifebase?sslmode=verify-full&sslrootcert=/etc/lifebase/database-ca/ca.pem
+**Publicly trusted certificate.** Use the CA list in the image:
+
+```yaml
+config:
+  LIFEBASE_DATABASE_CA: /etc/ssl/certs/ca-certificates.crt
 ```
 
-**Publicly trusted certificate.** Nothing to mount. Use the CA list in the image: `?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt`.
-
-`verify-full` checks the certificate and the hostname, so connect with a name the certificate covers. `sslmode=require` alone is not enough with a private CA: the migration fails.
-
-> **Chart `2026.12.0-rc.2` and earlier** cannot read a mounted CA file while waiting for the database, so the installation times out. Until you use a newer chart, keep the two mount settings, end the URL with `?sslmode=require` and add `NODE_EXTRA_CA_CERTS: /etc/lifebase/database-ca/ca.pem` under `config`. Connections are encrypted, but not all of them verify the server. Switch to `verify-full` when you upgrade.
+Connect with a hostname that the certificate covers, not an IP address.
 
 ## Troubleshooting
 
 Start with the migration log: `kubectl -n lifebase logs job/lifebase-migrate --all-containers`.
 
-| What you see | What to check |
+A failed start logs `process.failed`. Known causes also have a `code` and a `hint`:
+
+| What you see | What to do |
 | --- | --- |
-| `Waiting for PostgreSQL` until it times out | The host, port, firewall or network policy. With TLS, the CA path and mount. |
+| `Waiting for PostgreSQL` until it times out | Check the host, port, firewall and network policy |
 | `must be able to SET ROLE` while preparing the database | Run `grant lifebase to current_user`, then create the database again |
-| `Ask the database administrator to create lifebase_runtime` | Run the `grant lifebase_runtime` line above for the account in `DATABASE_URL` |
-| An extension is missing or not allowed | Allow it with your provider, then create it in the `lifebase` database as the administrator |
-| `process.failed` after a warning about SSL modes | Often a database CA that is not trusted. See [Connect with TLS](#connect-with-tls). |
-| Lifebase refuses to start after a change | Restore the original `url` and secrets. They are bound together. |
-| Uploads or long requests fail | The body size and timeout limits on your ingress |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `SELF_SIGNED_CERT_IN_CHAIN` | [Set the database CA](#connect-with-tls) |
+| `ERR_TLS_CERT_ALTNAME_INVALID` | Use a hostname that the certificate covers |
+| `28P01` or `28000` | Check the account and password, and whether the server requires TLS |
+| `42501` | Run the `grant lifebase_runtime` line above, and create both extensions as the administrator |
+| `DEPLOYMENT_SETTINGS_CHANGED` | Restore the original `url` and secrets. They are bound together. |
+| Uploads or long requests fail | Check the body size and timeout limits on your ingress |
 
 After a failed first installation, run `helm uninstall lifebase -n lifebase`, fix the cause and install again. Your database and Secret stay.
 
@@ -201,6 +201,7 @@ After a failed first installation, run `helm uninstall lifebase -n lifebase`, fi
 | `url` | required | Public origin, without a trailing slash. Ingress and HTTPRoute take their hostname from it. |
 | `existingSecret` | required | Secret with credentials |
 | `database.existingSecret`, `database.key` | none, `DATABASE_URL` | Separate Secret for the connection URL |
+| `database.ca.configMap`, `database.ca.secret`, `database.ca.key` | none, none, `ca.pem` | CA for a [verified TLS connection](#connect-with-tls) |
 | `storage` | `postgres` | `s3` stores new attachments in a bucket; set `LIFEBASE_S3_*` and `AWS_*` |
 | `config` | no sample data, UTC | Any other non-secret variable from [.env.example](https://github.com/dillonbrowne/lifebase/blob/main/.env.example) |
 | `api.replicas`, `worker.replicas` | `1`, `1` | Up to 5 and 3 |

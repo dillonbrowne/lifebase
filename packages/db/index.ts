@@ -510,7 +510,9 @@ const migrations = [
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`
   if (Number(row?.['version']) > migrations.length)
-    throw Error('This database requires a newer Lifebase release')
+    throw Object.assign(Error('This database requires a newer Lifebase release'), {
+      code: 'DATABASE_TOO_NEW',
+    })
 }
 export async function checkSchema() {
   const [row] = await rootDB.$client`select max(version) as version from schema_migrations`
@@ -524,7 +526,9 @@ export async function migrate() {
     )
     const versions = await tx.execute<{ version: number }>(sql`select version from schema_migrations`)
     if (versions.some((row) => row.version > migrations.length))
-      throw Error('This database requires a newer Lifebase release')
+      throw Object.assign(Error('This database requires a newer Lifebase release'), {
+        code: 'DATABASE_TOO_NEW',
+      })
     for (const [index, migration] of migrations.entries()) {
       const version = index + 1
       if (versions.some((row) => row.version === version)) continue

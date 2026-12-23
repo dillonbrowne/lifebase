@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** [Download Lifebase 2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2). Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.3](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -168,7 +168,7 @@ See what needs doing and let rules handle the routine.
 
 ### Modules for everyday life
 
-New workspaces on `main` start with all 13 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. On RC2, use the same screen to install modules.
+New workspaces start with all 13 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. Upgrades preserve your existing selections.
 
 | Module | What it does |
 | --- | --- |
@@ -288,9 +288,9 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-[Download the RC2 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC3 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
-Already running RC1? [Upgrade to RC2](docs/UPGRADES.md#upgrade-an-installation) for the `domutils` security fix. Keep your existing database, volumes, public URL and secrets.
+Already running RC1 or RC2? [Upgrade with Compose](docs/UPGRADES.md#upgrade-an-installation) or [use the signed RC3 Helm chart](deploy/helm/lifebase/README.md#upgrade). Take a recovery point first. Keep your database, volumes, public URL and secrets.
 
 ### Build from source
 

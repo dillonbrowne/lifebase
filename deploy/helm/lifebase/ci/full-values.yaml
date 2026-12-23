@@ -1,6 +1,6 @@
 url: https://life.example.org
 existingSecret: lifebase
-database: { existingSecret: lifebase-db, key: uri }
+database: { existingSecret: lifebase-db, key: uri, ca: { secret: lifebase-db-ca, key: ca.crt } }
 storage: s3
 config:
   LIFEBASE_S3_BUCKET: lifebase

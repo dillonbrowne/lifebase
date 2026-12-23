@@ -7,7 +7,7 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 ### Changes
 
 - Studio is easier to use on phones and tablets. Dialogs open from the bottom of the screen, controls are finger-sized, and tapping a field no longer zooms the page on iPhone. Settings, month calendars, timelines, boards, tables, graphs and the editor toolbar have layouts made for small screens, upright or sideways.
-- Opening Lifebase for the first time downloads about half as much. Diagrams, non-Latin fonts and the barcode decoder are fetched when first used, then kept for offline use.
+- Opening Lifebase for the first time downloads less than half as much. Diagrams, non-Latin fonts and the barcode decoder are fetched when first used, then kept for offline use.
 
 ## 2026.12.0-rc.3
 

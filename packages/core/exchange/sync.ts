@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { sql } from 'drizzle-orm'
+import { syncKey } from '../../contracts/features'
 import { z } from 'zod'
 import { db } from '../../db'
 import { create, type Entry } from '../../contracts'
@@ -92,7 +93,7 @@ async function hierarchy(connection: string, folders: Collection[], request: Ele
 function visible(x: Collection) {
   const date =
     x.service === 'Calendar' && !x.projection?.mapping.fields
-      ? sql`and coalesce(value->'data'->>${x.d.module?.fields['date'] ?? 'date'},'')<>''`
+      ? sql`and coalesce(value->'data'->>${syncKey(x.d, 'date')},'')<>''`
       : sql``
   return sql`kind=${x.kind} and value->>'trashed'='false' ${date}`
 }

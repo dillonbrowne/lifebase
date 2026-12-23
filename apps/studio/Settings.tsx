@@ -41,8 +41,9 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Rule } from '../../packages/contracts'
+import { findFeature, selectFeature } from '../../packages/contracts/features'
 import { Appearance } from './Appearance'
-import { moduleSchema } from '@lifebase/module-sdk'
+import { moduleSchema, planModule, dependencies, recipeOf } from '@lifebase/module-sdk'
 import { ModuleLibrary } from './ModuleLibrary'
 import { Backups } from './Backups'
 import { Help, SystemHealth } from './Feedback'
@@ -227,6 +228,26 @@ function Modules() {
     await refresh()
     toast.success('Module installed')
   }
+  async function preview(text: string) {
+    const manifest = moduleSchema.parse(JSON.parse(text))
+    const planned = planModule(manifest, objects)
+    const combined = [...planned, ...objects.filter((o) => !planned.some((x) => x.slug === o.slug))]
+    const summary = planned.map((d) => {
+      const issue = dependencies(d, combined)
+      if (issue) throw Error(issue)
+      const before = objects.find((o) => o.slug === d.slug)
+      const added = d.fields.filter((p) => !before?.fields.some((f) => f.key === p.key))
+      return `${d.label}: ${before ? 'update' : 'create'}, ${added.length} new properties, ${recipeOf(d).features.length} features`
+    })
+    if (
+      await confirmAction(
+        `Install ${manifest.name} ${manifest.version}?`,
+        summary.join('\n'),
+        'Install module',
+      )
+    )
+      await install(manifest)
+  }
   function move(i: number, by: number) {
     const order = objects.map((x) => x.slug)
     const [slug] = order.splice(i, 1)
@@ -235,6 +256,7 @@ function Modules() {
   }
   return (
     <div className="stack">
+      {can.modules && <ModuleLibrary install={install} />}
       <h3>Workspace objects</h3>
       {objects.map((d, i) => (
         <div className="row moduleRow" key={d.slug}>
@@ -265,6 +287,7 @@ function Modules() {
           </IconButton>
           <label className="row">
             <Checkbox
+              aria-label={`Show ${d.label}`}
               checked={d.enabled}
               disabled={!can.admin}
               onChange={() => run(api.define({ ...d, enabled: !d.enabled }).then(refresh))}
@@ -280,19 +303,16 @@ function Modules() {
         </Button>
       )}
       {can.modules && (
-        <>
-          <ModuleLibrary install={install} />
-          <label>
-            Install a JSON module
-            <FilePicker
-              accept=".json"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) run(f.text().then((text) => install(JSON.parse(text))))
-              }}
-            />
-          </label>
-        </>
+        <label>
+          Install a JSON module
+          <FilePicker
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) run(f.text().then(preview))
+            }}
+          />
+        </label>
       )}
     </div>
   )
@@ -304,7 +324,7 @@ function Rules() {
   const [rule, set] = useState<Rule>({
     id: crypto.randomUUID(),
     label: '',
-    kind: w.objects.find((x) => x.slug === 'notes')?.slug ?? w.objects[0]?.slug ?? '',
+    kind: selectFeature(w.objects, 'capture')?.slug ?? w.objects[0]?.slug ?? '',
     event: 'created',
     filter: null,
     action: 'tag',
@@ -427,12 +447,35 @@ function Rules() {
         <Select
           aria-label="Action"
           value={rule.action}
-          onValueChange={(choice) => set({ ...rule, action: choice as Rule['action'] })}
+          onValueChange={(choice) =>
+            set({
+              ...rule,
+              action: choice as Rule['action'],
+              destination: choice === 'task' ? selectFeature(w.objects, 'completion')?.slug : undefined,
+            })
+          }
         >
           <Option value="tag">Add tag</Option>
           <Option value="task">Create related task</Option>
           <Option value="set">Set property</Option>
         </Select>
+        {rule.action === 'task' && (
+          <Select
+            aria-label="Task destination"
+            value={rule.destination ?? ''}
+            required
+            onValueChange={(destination) => set({ ...rule, destination })}
+          >
+            <Option value="">Choose task destination</Option>
+            {w.objects
+              .filter((o) => o.enabled && findFeature(o, 'completion') && can.createKind(o.slug))
+              .map((o) => (
+                <Option key={o.slug} value={o.slug}>
+                  {o.label}
+                </Option>
+              ))}
+          </Select>
+        )}
         {rule.action === 'set' && (
           <Select
             aria-label="Property"

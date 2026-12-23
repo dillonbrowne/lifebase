@@ -217,9 +217,12 @@ try {
     body: `[file](/api/v1/files/${id})`,
   })
   await api('records/' + note.id, { title: 'Updated release fixture', version: note.version }, 'PATCH')
-  for (const kit of library) {
-    const { objects } = await api('workspace')
-    await api('modules', moduleFor(kit, objects))
+  // Older release baselines start with core only. A clean candidate must supply the whole catalog.
+  if (previous) {
+    for (const kit of library) {
+      const { objects } = await api('workspace')
+      if (!objects.some((d) => d.module?.id === kit.id)) await api('modules', moduleFor(kit, objects))
+    }
   }
   const credential = await api('sync', {
     kind: 'meetings',
@@ -256,6 +259,19 @@ try {
     compose('pull', '--quiet', 'valkey')
   }
   await start(true)
+  compose(
+    'exec',
+    '-T',
+    'lifebase',
+    'sh',
+    '-ec',
+    `test "$(id -u)" = 1000
+     grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status
+     grep -Eq '^CapEff:[[:space:]]+0+$' /proc/self/status
+     for tool in apk apt dpkg npm pnpm yarn; do
+       if command -v "$tool"; then exit 1; fi
+     done`,
+  )
   const release = await api('release')
   assert.equal(release.version, manifest.version)
   if (process.env.GITHUB_SHA) assert.equal(release.revision, process.env.GITHUB_SHA.slice(0, 12))

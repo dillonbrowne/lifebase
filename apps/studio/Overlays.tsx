@@ -38,6 +38,7 @@ import {
 import { Create, Schema } from './Fields'
 import { Layout, RecordRow } from './Home'
 import { Reporter } from './Feedback'
+import { Inventory, inventoryTitle } from './Inventory'
 const Settings = lazy(() => import('./Settings'))
 function SearchPanel() {
   const can = useCapabilities()
@@ -75,7 +76,7 @@ function SearchPanel() {
   const actions = [
     ...(can.create
       ? [
-          { title: 'Quick capture', fn: () => show('capture', 'notes') },
+          { title: 'Quick capture', fn: () => show('capture', can.capture ?? '') },
           ...(can.dailyNote
             ? [
                 {
@@ -169,8 +170,11 @@ function SearchPanel() {
           </Action>
         ))}
       </div>
-      {can.createKind('notes') && text && !commands && (
-        <Button variant="outline" onClick={() => run(add({ kind: 'notes', title: text }))}>
+      {can.capture && text && !commands && (
+        <Button
+          variant="outline"
+          onClick={() => can.capture && run(add({ kind: can.capture, title: text }))}
+        >
           <Plus />
           Create note “{text.slice(0, 40)}”
         </Button>
@@ -414,6 +418,7 @@ export function Overlays() {
     schema: d ? `Customize ${d.label}` : 'New object',
     history: 'Page history',
     layout: 'Customize home',
+    inventory: inventoryTitle(arg),
   }
   const title = titles[modal]
   const children = {
@@ -431,6 +436,7 @@ export function Overlays() {
     schema: <Schema kind={arg} />,
     history: <History id={arg} />,
     layout: <Layout />,
+    inventory: <Inventory key={arg} arg={arg} />,
   }[modal]
   return (
     <Dialog

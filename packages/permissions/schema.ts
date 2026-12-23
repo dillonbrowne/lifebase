@@ -204,7 +204,7 @@ begin
   raise insufficient_privilege;
  end if;
 exception when insufficient_privilege then
- raise exception 'Ask the database administrator to create lifebase_runtime NOLOGIN NOINHERIT and grant it to % with SET permission before migration',current_user;
+ raise exception 'Ask the database administrator to create lifebase_runtime NOLOGIN NOINHERIT and grant it to % with SET permission before migration',current_user using errcode='insufficient_privilege';
 end $$;`
 
 // Regrant after pg_restore --no-privileges. Request handlers never run as

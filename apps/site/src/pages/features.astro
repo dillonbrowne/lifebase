@@ -3,11 +3,11 @@ import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { features, syncColumns, syncMethods } from '../lib/features'
-import { catalog, library, objects, doc, url } from '../lib/product'
+import { catalog, library, objects, collectionTools, doc, url } from '../lib/product'
 import '../styles/catalog.css'
 const title = 'What you can do with Lifebase'
 const total = features.reduce((sum, group) => sum + group.items.length, 0)
-const description = `${total} features for notes, people, plans and phone sync, plus ${library.length} optional modules. Run it all on your own server.`
+const description = `${total} features for notes, people, plans and phone sync, plus ${library.length} built-in modules. Run it all on your own server.`
 ---
 
 <Site title="Features and modules · Lifebase" description={description}>
@@ -78,9 +78,12 @@ const description = `${total} features for notes, people, plans and phone sync, 
       <div class="category">
         <h2>
           {objects.size} collections
-          <br /> {library.length} optional modules
+          <br /> {library.length} built-in modules
         </h2>
-        <p>Open a module to see its collections and fields. Contacts extends People.</p>
+        <p>
+          Open a module to see its properties and reusable tools. In Studio on main, you can copy a whole
+          collection or add just one tool to your own.
+        </p>
         <a class="link" href={doc('modules')}>
           Set up modules
         </a>
@@ -100,6 +103,9 @@ const description = `${total} features for notes, people, plans and phone sync, 
                 <div data-collection={object.slug}>
                   <dt>{object.label}</dt>
                   <dd>{object.fields.map((field) => field.label).join(', ') || 'Title and document'}</dd>
+                  {collectionTools(object.slug).length > 0 && (
+                    <dd>Tools: {collectionTools(object.slug).join(' · ')}</dd>
+                  )}
                 </div>
               ))}
             </dl>

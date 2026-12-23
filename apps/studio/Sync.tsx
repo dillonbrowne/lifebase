@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isFinancial, findFeature } from '../../packages/contracts/features'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Smartphone } from 'lucide-react'
 import {
@@ -198,15 +199,14 @@ export function Sync() {
   const objects = useWorkspace().objects.filter(
     (d) =>
       d.enabled &&
+      !isFinancial(d) &&
       can.global('records.export') &&
       can.fullRead(d.slug) &&
       can.allow(d.slug, 'records.read') &&
       can.allow(d.slug, 'schema.read'),
   )
   const catalog = objects.filter(
-    (d) =>
-      (d.module?.id === 'calendar' && d.module.source === 'meetings') ||
-      (d.module?.id === 'contacts' && d.module.source === 'people' && can.download(d.slug)),
+    (d) => findFeature(d, 'calendar') || (findFeature(d, 'contacts') && can.download(d.slug)),
   )
   const groups = useQuery({ queryKey: ['devices', api.namespace], queryFn: () => api.devices() })
   const server = groups.data?.server ?? location.origin
@@ -234,12 +234,11 @@ export function Sync() {
   const options =
     service === 'dav'
       ? catalog.flatMap((d) => {
-          const protocols: SyncProtocol[] =
-            d.module?.id === 'calendar'
-              ? can.subscribe(d.slug)
-                ? ['caldav', 'subscription']
-                : ['caldav']
-              : ['carddav']
+          const protocols: SyncProtocol[] = findFeature(d, 'calendar')
+            ? can.subscribe(d.slug)
+              ? ['caldav', 'subscription']
+              : ['caldav']
+            : ['carddav']
           return protocols.map((protocol) => ({ protocol, d, value: d.slug + ':' + protocol }))
         })
       : objects.flatMap((d) => {
@@ -251,16 +250,10 @@ export function Sync() {
                 : 'reminders'
           if (
             isMail(protocol) &&
-            (catalog.includes(d) ||
-              d.module?.id === 'finance' ||
-              (protocol === 'capture' && !can.deviceWrite(d.slug)))
+            (catalog.includes(d) || (protocol === 'capture' && !can.deviceWrite(d.slug)))
           )
             return []
-          if (
-            protocol === 'reminders' &&
-            (catalog.includes(d) || d.module?.id === 'finance' || !mappingOptions(d).length)
-          )
-            return []
+          if (protocol === 'reminders' && (catalog.includes(d) || !mappingOptions(d).length)) return []
           return [{ d, protocol, value: d.slug + ':' + protocol }]
         })
   const current = options.find((x) => x.value === selected) ?? options[0]
@@ -823,7 +816,7 @@ export function Sync() {
             {catalog.map((d) => (
               <Button variant="outline" key={d.slug} onClick={() => run(download(d.slug))}>
                 <Download />
-                {d.label} (.{d.module?.id === 'calendar' ? 'ics' : 'vcf'})
+                {d.label} (.{findFeature(d, 'calendar') ? 'ics' : 'vcf'})
               </Button>
             ))}
           </div>

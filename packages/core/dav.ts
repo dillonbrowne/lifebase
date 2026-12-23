@@ -1,4 +1,5 @@
 import ICAL from 'ical.js'
+import { findFeature, syncKey as key } from '../contracts/features'
 import { Temporal } from '@js-temporal/polyfill'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -28,8 +29,7 @@ export type Resource = { entry: Entry; href: string; uid: string; original: stri
 const hash = (input: string) => createHash('sha256').update(input).digest('hex')
 export const etag = (resource: Resource) =>
   `"${hash(JSON.stringify([resource.entry.id, resource.entry.version, resource.uid, resource.original]))}"`
-export const isCalendar = (d: Definition) => d.module?.id === 'calendar'
-const key = (d: Definition, k: string) => d.module?.fields[k] ?? k
+export const isCalendar = (d: Definition) => !!findFeature(d, 'calendar')
 function string(v: unknown) {
   return typeof v === 'string' ? v : ''
 }
@@ -190,7 +190,7 @@ export async function resources(d: SyncDefinition, sharing = false) {
   return rows.flatMap(({ entry, href, uid, original }): Resource[] => {
     if (d.projection) {
       if (!eligible(d.projection, entry)) return []
-      if (sharing && entry.data[d.projection.d.module?.fields['private'] ?? 'private']) return []
+      if (sharing && entry.data[key(d.projection.d, 'private')]) return []
       entry = projectEntry(d.projection, entry)
       // Stored DAV originals can contain fields outside the projection.
       original = href = uid = null

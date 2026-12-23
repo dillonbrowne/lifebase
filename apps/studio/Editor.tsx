@@ -212,6 +212,8 @@ export function EditorArea({
   const file = useId()
   const can = useCapabilities()
   const upload = can.allow(entry.kind, 'files.upload')
+  const task = can.task
+  const status = task?.instance?.fields['status']
   const editor = useEditor({
     editable: !readOnly,
     extensions,
@@ -249,7 +251,7 @@ export function EditorArea({
             destination = anchor ? { id: page.id, anchor } : undefined
             openRecord(page.id)
           }
-        } else if (can.createKind('notes')) run(add({ kind: 'notes', title }))
+        } else if (can.capture) run(add({ kind: can.capture, title }))
         else toast('Page unavailable')
         return true
       },
@@ -529,11 +531,12 @@ export function EditorArea({
         <div className="row wrap editorFoot">
           <Button
             disabled={
-              !can.createKind('tasks') || !can.field('tasks', '$links') || !can.field('tasks', 'status')
+              !task || !status || !can.field(task.slug, '$links') || !can.field(task.slug, status)
             }
             variant="ghost"
             size="sm"
             onClick={() => {
+              if (!task || !status) return
               const { from, to } = editor.state.selection
               const title = editor.state.doc.textBetween(from, to)
               if (!title) {
@@ -543,9 +546,9 @@ export function EditorArea({
               run(
                 add(
                   {
-                    kind: 'tasks',
+                    kind: task.slug,
                     title,
-                    data: { status: 'To do' },
+                    data: { [status]: 'To do' },
                     links: [{ to: entry.id, label: 'Source' }],
                   },
                   false,

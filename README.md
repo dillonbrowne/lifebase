@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** Check [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) for signed builds. Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -33,7 +33,8 @@ Find anything by what it means, on your own server.
 | **One database** | Vectors sit beside your records in PostgreSQL, with an HNSW index and no separate vector service. |
 | **Always current** | Changes are indexed in the background. Switch models and the index rebuilds while text search keeps working. |
 | **Ask AI** | Get matching excerpts locally, or connect a chat model for written answers. |
-| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat. |
+| **Photo to inventory** | Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos. |
+| **Your choice of model** | OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search, chat and photos. |
 | **Financial privacy** | Finance records are not sent to outside AI providers unless you opt in. |
 
 Read [how search works](docs/AI.md#how-search-works).
@@ -44,7 +45,7 @@ Let agents use the same second brain, or give them one of their own.
 
 | Feature | What you get |
 | --- | --- |
-| **MCP server** | Eight tools let AI assistants search, read, create and update records over OAuth or an API key. |
+| **MCP server** | AI assistants can search, read, create and update records over OAuth or an API key. |
 | **Structured memory** | Agents save typed, linked records instead of loose text, and can define new collections if you allow it. |
 | **Access for each agent** | Limit an agent by collection, field, action, expiry and usage. |
 | **Service accounts** | Give an agent its own identity, so it can work without a person signing in. |
@@ -127,6 +128,7 @@ Write first and organize later.
 | --- | --- |
 | **Quick capture** | Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut. |
 | **Photos and voice memos** | Capture from your camera or record up to three minutes of audio. |
+| **Barcode scanning** | Add belongings with a phone camera or USB reader, then print QR labels for your boxes. |
 | **Email to Inbox** | Turn forwarded messages into notes with a mail forwarder. |
 | **Daily journal** | Open or create today's entry in one step. |
 | **Rich documents** | Slash commands, Markdown source, attachments, covers, nested pages and embedded views. |
@@ -166,7 +168,7 @@ See what needs doing and let rules handle the routine.
 
 ### Modules for everyday life
 
-Turn on what you need. Everything links together.
+New workspaces on `main` start with all 13 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. On RC2, use the same screen to install modules.
 
 | Module | What it does |
 | --- | --- |
@@ -178,13 +180,13 @@ Turn on what you need. Everything links together.
 | **Habits** | Weekly targets, daily check-ins and measurements |
 | **Checklists** | Reusable templates with a fresh copy for each run |
 | **Subscriptions** | Prices and renewal dates |
-| **Home inventory** | Belongings, receipts, serial numbers and warranties |
+| **Home inventory** | Barcode scanning, what is inside each box, QR labels, receipts and warranties |
 | **Vehicles** | Make, year and mileage |
 | **Books** | Reading status, ratings and who recommended them |
 | **Homelab** | Hosts, services, domains and renewals |
 | **Codex** | Coding standards, snippets and decisions your AI tools can look up |
 
-You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
+On `main`, [build a collection from reusable features](docs/modules.md#build-a-collection-from-reusable-features) in Studio. For example, reuse the cooking timer in a vehicle inspection, or duplicate an entire module without copying its records. You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
 
 ### Sharing and sign-in
 
@@ -265,6 +267,7 @@ Start on one machine and grow when you need to.
 | **Primary record** | A document with typed fields and relations | A page with blocks and properties | A Markdown file with properties | A row with typed fields | An indexed file or page | A short memory extracted from text |
 | **Organizing work** | Eight layouts, including board, calendar, timeline, graph and canvas | Database views including board, calendar and timeline | Bases over note properties, plus graph view | Grid, gallery, forms, Kanban and calendar | Not its purpose | Not its purpose |
 | **Personal CRM** | Built in | Build it yourself | Build it or use plugins | Build it yourself | Not its purpose | Not its purpose |
+| **Barcode scanning** | Built in, by camera or USB reader | Third-party tools | Community plugin, from images | Not built in | Not its purpose | Not its purpose |
 | **Calendar and contacts on your phone** | Built-in CalDAV and CardDAV servers | Separate calendar app or third-party tools | Community plugins | Not built in | No | No |
 | **Exchange ActiveSync server** | Built in | No | No | No | No | No |
 | **Search by meaning on your server** | Built in, no API key | No | Community plugins | Not built in | Built in, runs locally by default | Self-hosted. Uses OpenAI by default |
@@ -285,11 +288,15 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-For a published version, [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). Choose one exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases), including the `-rc.N` suffix for a candidate. The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC2 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+
+Already running RC1? [Upgrade to RC2](docs/UPGRADES.md#upgrade-an-installation) for the `domutils` security fix. Keep your existing database, volumes, public URL and secrets.
 
 ### Build from source
 
-If no signed release is listed yet or you want to build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
+The guides on `main` describe the current source build. For a published version, use the guides in its release download.
+
+To build a development checkout, use Git and a recent version of Docker with Compose and BuildKit.
 
 **1. Get the source and create your settings file.**
 
@@ -322,9 +329,9 @@ docker compose up -d --build --wait
 
 ### Other ways to run it
 
-- **Kubernetes:** use the [Helm chart](deploy/helm/lifebase/README.md) with your own PostgreSQL server.
+- **Kubernetes:** follow the [Helm installation guide](deploy/helm/lifebase/README.md). You need your own PostgreSQL 17 server, such as a managed service.
 - **Several replicas with Compose:** follow the [cluster guide](docs/CLUSTER.md).
-- **Published image:** follow the [installation and upgrade guide](docs/UPGRADES.md) once a release is available.
+- **Other versions:** choose an exact tag from [GitHub Releases](https://github.com/dillonbrowne/lifebase/releases) and use that version’s installation and upgrade guide.
 
 ## Documentation
 
@@ -332,7 +339,8 @@ docker compose up -d --build --wait
 | --- | --- |
 | [Your first project](docs/first-project.md) | Create a project, capture tasks and process your Inbox |
 | [Import and organize](docs/organize.md) | Saved views, dashboards, automations and recovery |
-| [Personal modules](docs/modules.md) | Install and customize collections |
+| [Personal modules](docs/modules.md) | Enable, disable and customize collections |
+| [Home inventory](docs/INVENTORY.md) | Scan barcodes, fill boxes from photos and print labels |
 | [Share a page](docs/sharing.md) | Invite collaborators and check access |
 | [Using Studio](docs/STUDIO.md) | Capture, writing, views, modules, automations, import and export |
 | [Accounts and sharing](docs/ACCOUNTS.md) | Owner setup, invitations, page sharing, passkeys and single sign-on |

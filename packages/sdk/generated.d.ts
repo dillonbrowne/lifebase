@@ -269,6 +269,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Enable or disable all collections in a module
+         * @description Minimum access: owner.
+         */
+        patch: operations["setModuleEnabled"];
+        trace?: never;
+    };
     "/api/v1/records": {
         parameters: {
             query?: never;
@@ -791,7 +811,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Browse provider models for chat or embedding
+         * Browse provider models for embedding, chat or photos
          * @description Minimum access: owner.
          */
         post: operations["aiModels"];
@@ -1585,6 +1605,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a box, its contents or up to 50 items together
+         * @description Minimum access: write.
+         */
+        post: operations["addInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft inventory items from a photo without saving
+         * @description Minimum access: owner.
+         */
+        post: operations["readInventoryPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/barcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a product number when the server allows it
+         * @description Minimum access: write.
+         */
+        post: operations["lookupBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1739,6 +1819,40 @@ export interface components {
                     message: string;
                 }[];
             };
+        };
+        CollectionRecipe: {
+            /** @enum {number} */
+            version: 1;
+            features: {
+                id: string;
+                /** @enum {string} */
+                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
+                /** @enum {number} */
+                version: 1;
+                label?: string;
+                fields: {
+                    [key: string]: string;
+                };
+                target?: string;
+            }[];
+            /** @enum {boolean} */
+            offline?: false;
+            defaults?: {
+                [key: string]: string | number | boolean;
+            };
+            summary?: string[];
+            order?: string[];
+            brief?: string[];
+            /** @enum {string} */
+            photo?: "avatar" | "landscape" | "product";
+            components?: {
+                id: string;
+                name: string;
+                version: number;
+                fields: string[];
+                features: string[];
+                parent?: string;
+            }[];
         };
         SyncMapping: {
             folderId?: string;
@@ -3071,6 +3185,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -3114,6 +3229,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -3487,6 +3603,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -3644,6 +3761,7 @@ export interface operations {
                             [key: string]: string;
                         };
                     };
+                    recipe?: components["schemas"]["CollectionRecipe"];
                     /** @default {} */
                     page?: {
                         highlights?: string[];
@@ -3716,6 +3834,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -3996,6 +4115,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -4108,6 +4228,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -4153,6 +4274,118 @@ export interface operations {
                             /** @default [] */
                             columns?: string[];
                         }[];
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setModuleEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
                     };
                 };
             };
@@ -4601,6 +4834,7 @@ export interface operations {
                 "application/json": {
                     /** Format: date */
                     date: string;
+                    kind?: string;
                 };
             };
         };
@@ -6282,6 +6516,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -6481,6 +6716,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -6969,6 +7205,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -7084,6 +7321,7 @@ export interface operations {
                     } | null;
                     /** @enum {string} */
                     action: "tag" | "task" | "set";
+                    destination?: string;
                     value: string;
                     field: string;
                     enabled: boolean;
@@ -7603,6 +7841,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -7646,6 +7885,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -7915,6 +8155,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -7958,6 +8199,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -8143,6 +8385,7 @@ export interface operations {
                     /** @enum {string} */
                     format: "ics" | "vcf";
                     text: string;
+                    kind?: string;
                 };
             };
         };
@@ -8252,6 +8495,7 @@ export interface operations {
             content: {
                 "application/json": {
                     id: string;
+                    kind?: string;
                 };
             };
         };
@@ -8360,6 +8604,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     subject: string;
                     from: string;
                     text: string;
@@ -8804,7 +9049,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -8817,7 +9062,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -8927,7 +9185,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -8951,7 +9209,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -8964,7 +9222,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -9074,7 +9345,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -9195,7 +9466,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    purpose: "embedding" | "chat";
+                    purpose: "embedding" | "chat" | "vision";
                     /** @enum {string} */
                     provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                     /** @default  */
@@ -9309,7 +9580,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                purpose: "embedding" | "chat";
+                purpose: "embedding" | "chat" | "vision";
             };
             cookie?: never;
         };
@@ -9324,7 +9595,7 @@ export interface operations {
                     "application/json": {
                         embedding: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -9337,7 +9608,20 @@ export interface operations {
                         };
                         chat: {
                             /** @enum {string} */
-                            purpose: "embedding" | "chat";
+                            purpose: "embedding" | "chat" | "vision";
+                            /** @enum {string} */
+                            provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
+                            model: string;
+                            url: string;
+                            dimensions: number | null;
+                            size: number | null;
+                            /** @enum {string} */
+                            keySource: "saved" | "server" | "none";
+                            overridden: boolean;
+                        };
+                        vision: {
+                            /** @enum {string} */
+                            purpose: "embedding" | "chat" | "vision";
                             /** @enum {string} */
                             provider: "local" | "openrouter" | "openai" | "ollama" | "custom";
                             model: string;
@@ -12216,6 +12500,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -12811,6 +13096,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -13200,6 +13486,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -13548,6 +13835,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -13647,6 +13935,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -13811,6 +14100,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -14141,6 +14431,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -15992,6 +16283,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     language?: string;
                     framework?: string;
                     repository?: string;
@@ -16114,6 +16406,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    feature?: string;
                     /** Format: uuid */
                     source: string;
                     version: number;
@@ -16180,6 +16473,437 @@ export interface operations {
                         version: number;
                         updated: string;
                         created: string;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addInventory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retry the same request safely for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind?: string;
+                    /**
+                     * Format: uuid
+                     * @default null
+                     */
+                    parent?: string | null;
+                    container?: {
+                        title: string;
+                        /**
+                         * @default Item
+                         * @enum {string}
+                         */
+                        type?: "Place" | "Box" | "Item";
+                        barcode?: string;
+                        quantity?: number;
+                        category?: string;
+                        brand?: string;
+                        model?: string;
+                        serial?: string;
+                        notes?: string;
+                        photo?: string;
+                    };
+                    /** @default [] */
+                    items?: {
+                        title: string;
+                        /**
+                         * @default Item
+                         * @enum {string}
+                         */
+                        type?: "Place" | "Box" | "Item";
+                        barcode?: string;
+                        quantity?: number;
+                        category?: string;
+                        brand?: string;
+                        model?: string;
+                        serial?: string;
+                        notes?: string;
+                        photo?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        records: {
+                            kind: string;
+                            title: string;
+                            /** @default  */
+                            body?: string;
+                            /** @default null */
+                            doc?: {
+                                [key: string]: unknown;
+                            } | null;
+                            /** @default {} */
+                            data?: {
+                                [key: string]: string | number | boolean | string[] | {
+                                    rows: {
+                                        [key: string]: string | number | boolean;
+                                    }[];
+                                };
+                            };
+                            /** @default [] */
+                            tags?: string[];
+                            /** @default [] */
+                            links?: {
+                                /** Format: uuid */
+                                to: string;
+                                label: string;
+                                /** Format: date */
+                                fromDate?: string;
+                                /** Format: date */
+                                toDate?: string;
+                            }[];
+                            /**
+                             * Format: uuid
+                             * @default null
+                             */
+                            parent?: string | null;
+                            folderPath?: string;
+                            /** @default false */
+                            favorite?: boolean;
+                            /** @default false */
+                            trashed?: boolean;
+                            /** @default  */
+                            cover?: string;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            updated: string;
+                            created: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    readInventoryPhoto: {
+        parameters: {
+            query?: {
+                mode?: "contents" | "item";
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: Blob;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            title: string;
+                            quantity?: number;
+                            category?: string;
+                            brand?: string;
+                            model?: string;
+                            serial?: string;
+                            notes?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    lookupBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind?: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        product: {
+                            title: string;
+                            brand?: string;
+                            model?: string;
+                        } | null;
                     };
                 };
             };
@@ -16493,8 +17217,10 @@ export interface operations {
                         pending: number;
                         failed: number;
                         chat: string;
+                        vision: string;
                         protected: boolean;
                         embeddingName: string;
+                        productLookup: boolean;
                     };
                 };
             };
@@ -16912,6 +17638,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];

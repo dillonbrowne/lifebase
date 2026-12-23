@@ -1,20 +1,37 @@
 import { Button, confirmAction } from '../../packages/ui'
-import { type Entry, type Definition } from '../../packages/contracts'
+import { type Entry } from '../../packages/contracts'
+import { type Scoped, destination, useFeature } from '../../packages/contracts/features'
 import { amount, formatAmount, postings, refs, reverseData } from '../../packages/contracts/finance'
 import { mapped, readField } from '../../packages/contracts/productivity'
 import { active, add, openRecord, run, update, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
 
-export function Finance({ d, r, ready = true }: { d: Definition; r: Entry; ready?: boolean }) {
+export function Finance({ d, r, ready = true }: { d: Scoped; r: Entry; ready?: boolean }) {
   const w = useWorkspace()
   const can = useCapabilities()
-  const tx = w.objects.find((x) => x.module?.id === 'finance' && x.module.source === 'transactions')
-  const accounts = w.objects.find((x) => x.module?.id === 'finance' && x.module.source === 'accounts')
-  if (!tx || !accounts || !can.allow(tx.slug, 'records.read') || !can.fullRead(tx.slug)) return null
+  const source = d.instance?.type
+  const direct =
+    source === 'transactions'
+      ? d
+      : source === 'budgets'
+        ? destination(w.objects, d, 'transactions')
+        : undefined
+  const accounts = source === 'accounts' ? d : destination(w.objects, direct ?? d, 'accounts')
+  if (!accounts || !can.allow(accounts.slug, 'records.read') || !can.fullRead(accounts.slug)) return null
+  const ledgers = direct
+    ? [direct]
+    : w.objects.flatMap((x) => {
+        const ledger = useFeature(x, 'transactions')
+        return ledger?.enabled && destination(w.objects, ledger, 'accounts')?.slug === accounts.slug
+          ? [ledger]
+          : []
+      })
+  const visible = ledgers.filter((x) => can.allow(x.slug, 'records.read') && can.fullRead(x.slug))
+  const tx = visible[0]
+  if (!tx) return null
   const rows = active(w, tx.slug)
   const field = (k: string) => readField(d, r, k)
   const data = (x: Entry, k: string) => readField(tx, x, k)
-  const source = d.module?.source
   if (source === 'transactions') {
     if (!can.allow(d.slug, 'finance.post')) return null
     if (field('status') !== 'Posted')
@@ -111,13 +128,15 @@ export function Finance({ d, r, ready = true }: { d: Definition; r: Entry; ready
   const opening = account && readField(accounts, account, 'opening_balance')
   if (!opening || !account) return null
   const { currency, units } = amount(opening)
-  const history = rows
-    .flatMap((row) =>
-      postings(tx, row)
-        .filter((x) => x.account === account.id && x.currency === currency)
-        .map((x) => {
-          return { row, units: x.units, date: data(row, 'date') }
-        }),
+  const history = visible
+    .flatMap((ledger) =>
+      active(w, ledger.slug).flatMap((row) =>
+        postings(ledger, row)
+          .filter((x) => x.account === account.id && x.currency === currency)
+          .map((x) => {
+            return { row, units: x.units, date: readField(ledger, row, 'date') }
+          }),
+      ),
     )
     .sort((a, b) => b.date.localeCompare(a.date))
   const balance = history.reduce((sum, x) => sum + x.units, units)

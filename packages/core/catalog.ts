@@ -1,8 +1,14 @@
 import { layouts } from '../contracts'
-import { library, moduleFor } from '../module-sdk/library'
-import { planModule } from '../module-sdk'
-import { defaults } from './seed'
+import { library } from '../module-sdk/library'
+import { defaults, objects } from './seed'
+import { recipeOf, spec } from '../module-sdk'
 
+export { objects }
+export function collectionTools(slug: string) {
+  const object = objects.get(slug)
+  if (!object) return []
+  return [...new Set(recipeOf(object).features.map((f) => spec(f.type).title))]
+}
 export { defaults, layouts, library }
 export const catalog = [
   {
@@ -13,10 +19,3 @@ export const catalog = [
   },
   ...library,
 ]
-// Model a fresh workspace with every module installed. Contacts extends
-// People in place; replacing its definition would lose the original fields.
-export const objects = new Map(defaults.map((object) => [object.slug, object]))
-for (const kit of library) {
-  const existing = [...objects.values()]
-  for (const object of planModule(moduleFor(kit, existing), existing)) objects.set(object.slug, object)
-}

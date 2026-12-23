@@ -48,6 +48,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'testAIProvider',
     'resetAIProvider',
     'replaceSettings',
+    'setModuleEnabled',
     'importArchive',
     'importWorkspace',
     'previewImport',
@@ -74,7 +75,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'saveView',
   ],
   'records.read': ['getRecord', 'listRecords', 'queryRecords', 'resolveCodex'],
-  'records.create': ['createRecord', 'dailyNote', 'runModule'],
+  'records.create': ['createRecord', 'dailyNote', 'runModule', 'addInventory', 'lookupBarcode'],
   'records.archive': ['archiveRecord'],
   'records.restore': ['restoreRecord'],
   'records.duplicate': ['duplicateRecord'],
@@ -90,7 +91,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
   'files.read': ['listFiles', 'downloadFile'],
   'files.upload': ['uploadFile'],
   'search.read': ['search'],
-  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal'],
+  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal', 'readInventoryPhoto'],
 }
 groups.dispatch?.push('stageBlueprint')
 groups['schema.fields.create'] = ['addField']
@@ -110,6 +111,7 @@ for (const [capability, ids] of Object.entries(groups))
   }
 export const operationIds = [...registry.keys()]
 export const toolNames: Record<string, string> = {
+  runModule: 'run_module',
   resolveCodex: 'resolve_codex',
   listObjects: 'list_objects',
   getRecord: 'get_record',

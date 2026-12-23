@@ -22,6 +22,8 @@ import './health'
 import './dav'
 import './exchange'
 import './productivity'
+import './inventory'
+import { productLookup } from '../../packages/core/inventory'
 import { claimed } from './identity'
 
 app.openapi(
@@ -56,8 +58,10 @@ app.openapi(
         pending: z.number(),
         failed: z.number(),
         chat: z.string(),
+        vision: z.string(),
         protected: z.boolean(),
         embeddingName: z.string(),
+        productLookup: z.boolean(),
       }),
     ),
   }),
@@ -65,6 +69,7 @@ app.openapi(
     c.json(
       {
         ...(await aiStatus()),
+        productLookup: productLookup(),
         protected: !!password || (await claimed()),
       },
       200,

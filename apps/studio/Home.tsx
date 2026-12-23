@@ -26,7 +26,7 @@ import { day, shift, type Entry, type Definition } from '../../packages/contract
 import { RecordSummary } from './records/RecordSummary'
 import { viewRows } from './records/view'
 import { isGroup, valueText } from '../../packages/contracts/structured'
-import { mapped } from '../../packages/contracts/productivity'
+import { findFeature, recipeOf, selectFeature } from '../../packages/contracts/features'
 import {
   active,
   ago,
@@ -114,14 +114,19 @@ export function Actions({ r }: { r: Entry }) {
 }
 export function TaskCheck({ r }: { r: Entry }) {
   const can = useCapabilities()
-  const done = r.data['status'] === 'Done'
+  const field =
+    findFeature(
+      useWorkspace().objects.find((o) => o.slug === r.kind),
+      'completion',
+    )?.fields['status'] ?? 'status'
+  const done = r.data[field] === 'Done'
   return (
     <Action
       className={'taskCheck' + (done ? ' done' : '')}
       aria-label={`${done ? 'Reopen' : 'Complete'} ${r.title}`}
       aria-pressed={done}
-      disabled={!can.edit(r.id) || !can.field(r.kind, 'status')}
-      onClick={() => change(r, { data: { ...r.data, status: done ? 'To do' : 'Done' } })}
+      disabled={!can.edit(r.id) || !can.field(r.kind, field)}
+      onClick={() => change(r, { data: { ...r.data, [field]: done ? 'To do' : 'Done' } })}
     >
       {done && <Check size={13} strokeWidth={3} />}
     </Action>
@@ -139,7 +144,7 @@ export function RecordRow({
   const can = useCapabilities()
   return (
     <div className="row listRow">
-      {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
+      {findFeature(definition, 'completion') ? <TaskCheck r={r} /> : <Glyph record={r} />}
       <div className="recordHeading">
         <Action className="growText" onClick={() => openRecord(r.id)}>
           {r.title}
@@ -240,7 +245,7 @@ export function Recent() {
       </div>
       {!recent.length && !can.create && <p className="muted">Pages shared with you will appear here.</p>}
       {!recent.length && can.create && (
-        <Button variant="outline" onClick={() => show('create', 'notes')}>
+        <Button variant="outline" onClick={() => show('create', can.capture ?? '')}>
           <Plus />
           Create your first page
         </Button>
@@ -248,24 +253,27 @@ export function Recent() {
     </section>
   )
 }
-export function Tasks() {
+export function Tasks({ kind }: { kind?: string } = {}) {
   const can = useCapabilities()
   const w = useWorkspace(),
     today = day()
   const [tab, set] = useState('Upcoming')
-  const tasks = active(w, 'tasks')
+  const d = selectFeature(w.objects, 'completion', kind)
+  if (!d || !can.allow(d.slug, 'records.read')) return null
+  const { status = 'status', due: deadline = 'due' } = d.instance?.fields ?? {}
+  const tasks = active(w, d.slug)
     .filter(
       (x) =>
-        (tab === 'Completed') === (x.data['status'] === 'Done') &&
-        (tab !== 'Today' || x.data['due'] === today),
+        (tab === 'Completed') === (x.data[status] === 'Done') &&
+        (tab !== 'Today' || x.data[deadline] === today),
     )
-    .sort((a, b) => valueText(a.data['due'] ?? 'z').localeCompare(valueText(b.data['due'] ?? 'z')))
+    .sort((a, b) => valueText(a.data[deadline] ?? 'z').localeCompare(valueText(b.data[deadline] ?? 'z')))
   return (
     <section className="panel">
       <div className="sectionHead">
         <h2>
           <CircleCheckBig />
-          My tasks
+          {kind ? d.label : 'My tasks'}
         </h2>
         <div className="row gap-1">
           <Menu
@@ -282,19 +290,20 @@ export function Tasks() {
               </Item>
             ))}
           </Menu>
-          {can.createKind('tasks') && (
-            <IconButton title="New task" onClick={() => show('create', 'tasks')}>
+          {can.createKind(d.slug) && (
+            <IconButton title="New task" onClick={() => show('create', d.slug)}>
               <Plus />
             </IconButton>
           )}
         </div>
       </div>
       {tasks.slice(0, 5).map((r) => {
-        const due = valueText(r.data['due'])
-        const projects = r.data['project']
-        const project = active(w, 'projects').find(
-          (x) => Array.isArray(projects) && projects.includes(x.id),
-        )
+        const due = valueText(r.data[deadline])
+        const relation = d.fields.find((f) => f.key === d.instance?.fields['project'])
+        const projects = relation && r.data[relation.key]
+        const project =
+          relation &&
+          active(w, relation.target).find((x) => Array.isArray(projects) && projects.includes(x.id))
         return (
           <div key={r.id} className="row taskLine">
             <TaskCheck r={r} />
@@ -323,25 +332,28 @@ export function Tasks() {
         )
       })}
       {!tasks.length && <p className="muted">No {tab.toLowerCase()} tasks.</p>}
-      <Action className="more footerLink" onClick={() => go('object/tasks')}>
+      <Action className="more footerLink" onClick={() => go('object/' + d.slug)}>
         View all tasks <ArrowUpRight />
       </Action>
     </section>
   )
 }
-export function Projects() {
+export function Projects({ kind }: { kind?: string } = {}) {
   const can = useCapabilities()
   const w = useWorkspace()
-  const rows = active(w, 'projects').filter((x) => x.data['status'] === 'Active')
+  const d = selectFeature(w.objects, 'projects', kind)
+  if (!d || !can.allow(d.slug, 'records.read')) return null
+  const { progress = 'progress', status = 'status' } = d.instance?.fields ?? {}
+  const rows = active(w, d.slug).filter((x) => x.data[status] === 'Active')
   return (
     <section className="panel">
       <div className="sectionHead">
         <h2>
           <FolderKanban />
-          Active projects
+          {kind ? d.label : 'Active projects'}
         </h2>
-        {can.createKind('projects') && (
-          <IconButton title="New project" onClick={() => show('create', 'projects')}>
+        {can.createKind(d.slug) && (
+          <IconButton title="New project" onClick={() => show('create', d.slug)}>
             <Plus />
           </IconButton>
         )}
@@ -352,12 +364,12 @@ export function Projects() {
           <span className="grow min-w-0">
             <span className="row between">
               <strong className="truncate">{r.title}</strong>
-              <small>{Number(r.data['progress'] ?? 0)}%</small>
+              <small>{Number(r.data[progress] ?? 0)}%</small>
             </span>
             <span className="track">
               <span
                 style={{
-                  width: `${Number(r.data['progress'] ?? 0)}%`,
+                  width: `${Number(r.data[progress] ?? 0)}%`,
                 }}
               />
             </span>
@@ -365,7 +377,7 @@ export function Projects() {
         </Action>
       ))}
       {!rows.length && <p className="muted">Set a project to Active to track its progress.</p>}
-      <Action className="more footerLink" onClick={() => go('object/projects')}>
+      <Action className="more footerLink" onClick={() => go('object/' + d.slug)}>
         View all projects <ArrowUpRight />
       </Action>
     </section>
@@ -376,11 +388,20 @@ export function Home() {
   const w = useWorkspace(),
     [date] = useState(() => new Date()),
     h = date.getHours()
-  const widgets = w.prefs.widgets.filter((id) =>
-    ['Tasks', 'Projects', 'Goals'].includes(id)
-      ? can.allow(id.toLowerCase(), 'records.read')
-      : Object.hasOwn(registry, id) || w.views.some((v) => v.id === id),
-  )
+  const choices = widgetChoices(w.objects)
+  const widgets = w.prefs.widgets.filter((id) => {
+    const role =
+      id === 'Tasks'
+        ? 'completion'
+        : id === 'Projects'
+          ? 'projects'
+          : id === 'Goals'
+            ? 'goals'
+            : undefined
+    if (!role) return Object.hasOwn(registry, id) || w.views.some((v) => v.id === id) || choices.has(id)
+    const d = selectFeature(w.objects, role)
+    return d && can.allow(d.slug, 'records.read')
+  })
   const lines: string[][] = []
   for (const id of widgets) {
     const last = lines.at(-1)
@@ -408,7 +429,7 @@ export function Home() {
           Good {h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, {w.prefs.name.split(' ')[0]}
         </h1>
         {can.create ? (
-          <Button size="sm" variant="outline" onClick={() => show('capture', 'notes')}>
+          <Button size="sm" variant="outline" onClick={() => show('capture', can.capture ?? '')}>
             <SquarePen size={15} />
             Quick capture <kbd>⌘ {w.prefs.shortcuts.capture.toUpperCase()}</kbd>
           </Button>
@@ -424,6 +445,10 @@ export function Home() {
             const Widget = Object.hasOwn(registry, id)
               ? registry[id as keyof typeof registry]
               : undefined
+            const [type, kind] = id.split(':')
+            if (kind && type === 'completion') return <Tasks key={id} kind={kind} />
+            if (kind && type === 'projects') return <Projects key={id} kind={kind} />
+            if (kind && type === 'goals') return <Goals key={id} kind={kind} />
             return Widget ? <Widget key={id} /> : <HomeView key={id} id={id} />
           })}
         </div>
@@ -455,16 +480,44 @@ function Favorites() {
   return <RecordWidget title="Favorites" rows={active(useWorkspace()).filter((r) => r.favorite)} />
 }
 function Agenda() {
-  const items = active(useWorkspace()).filter(
-    (r) => r.data['status'] !== 'Done' && valueText(r.data['due'] ?? r.data['date']) === day(),
+  const w = useWorkspace()
+  const fields = new Map(
+    w.objects
+      .filter((o) => o.enabled)
+      .map((o) => {
+        const features = recipeOf(o).features
+        const schedule = features.find((f) =>
+          [
+            'completion',
+            'projects',
+            'recurrence',
+            'calendar',
+            'daily',
+            'log',
+            'stop',
+            'transactions',
+          ].includes(f.type),
+        )?.fields
+        return [o.slug, schedule]
+      }),
   )
+  const items = active(w).filter((r) => {
+    if (!fields.has(r.kind)) return false
+    const mapped = fields.get(r.kind)
+    return (
+      r.data[mapped?.['status'] ?? 'status'] !== 'Done' &&
+      valueText(r.data[mapped?.['due'] ?? 'due'] ?? r.data[mapped?.['date'] ?? 'date']) === day()
+    )
+  })
   return <RecordWidget title="Today’s agenda" rows={items} />
 }
 function Activity() {
   return <RecordWidget title="Recently updated" rows={active(useWorkspace())} />
 }
-function Goals() {
-  return <RecordWidget title="Goals" rows={active(useWorkspace(), 'goals')} />
+function Goals({ kind }: { kind?: string } = {}) {
+  const w = useWorkspace()
+  const d = selectFeature(w.objects, 'goals', kind)
+  return d ? <RecordWidget title={d.label} rows={active(w, d.slug)} /> : null
 }
 function Timeline() {
   const w = useWorkspace()
@@ -538,7 +591,7 @@ function Timeline() {
 function Checklists() {
   const w = useWorkspace()
   const sets = w.objects
-    .filter((d) => d.enabled && d.module?.source !== 'checklist_templates')
+    .filter((d) => d.enabled && !findFeature(d, 'checklist'))
     .flatMap((d) => {
       const keys = d.fields.filter((f) => f.type === 'checklist')
       return keys.length
@@ -570,9 +623,9 @@ function Renewals() {
   const due = w.objects
     .filter((d) => d.enabled)
     .flatMap((d) => {
-      const keys = ['renewal', 'expires', 'payment_due', 'follow_up']
-        .map((k) => mapped(d, k))
-        .filter((k) => d.fields.some((f) => f.key === k && f.type === 'date'))
+      const keys = recipeOf(d).features.flatMap((f) =>
+        f.type === 'reminder' && f.fields['date'] ? [f.fields['date']] : [],
+      )
       return keys.length
         ? active(w, d.slug).flatMap((r) =>
             keys.flatMap((k) => {
@@ -625,11 +678,26 @@ function HomeView({ id }: { id: string }) {
     />
   )
 }
+function widgetChoices(objects: Definition[]) {
+  const options = new Map<string, string>()
+  for (const d of objects)
+    if (d.enabled)
+      for (const f of recipeOf(d).features)
+        if (['completion', 'projects', 'goals'].includes(f.type))
+          options.set(
+            `${f.type}:${d.slug}`,
+            `${d.label} · ${f.type === 'completion' ? 'task list' : f.type}`,
+          )
+  return options
+}
 export function Layout() {
   const w = useWorkspace()
   const [prefs, set] = useState(w.prefs)
   const widgets = prefs.widgets
-  const order = [...new Set([...widgets, ...Object.keys(registry), ...w.views.map((v) => v.id)])]
+  const choices = widgetChoices(w.objects)
+  const order = [
+    ...new Set([...widgets, ...Object.keys(registry), ...choices.keys(), ...w.views.map((v) => v.id)]),
+  ]
   function move(id: string, to: number) {
     const next = widgets.filter((x) => x !== id)
     next.splice(to, 0, id)
@@ -646,7 +714,7 @@ export function Layout() {
       </label>
       {order.map((id, i) => {
         const enabled = widgets.includes(id)
-        const label = w.views.find((v) => v.id === id)?.label ?? id
+        const label = w.views.find((v) => v.id === id)?.label ?? choices.get(id) ?? id
         return (
           <div
             className="row"

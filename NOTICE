@@ -19,6 +19,8 @@ https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 https://github.com/ryanStark24/sfgraph
 
 Studio includes Inter and Source Serif 4 through Fontsource (SIL OFL 1.1).
+Its barcode decoder is zxing-wasm (MIT), a WebAssembly build of
+ZXing-C++ (Apache-2.0): https://github.com/zxing-cpp/zxing-cpp
 See third-party.txt in the Studio build or studio-third-party.txt in
 release downloads for bundled dependency notices.
 The static site includes Funnel Sans and Funnel Display through Fontsource
@@ -27,8 +29,13 @@ the Taste frontend system, layout, motion and visual assets in
 apps/site/public/ (MIT; see apps/site/LICENSE-taste.txt). The site
 ships the icon and Taste notices in its own third-party.txt.
 https://github.com/Leonxlnx/taste-skill/tree/v2.5.1
-The image includes Node.js, Debian packages, PostgreSQL client tools,
-ONNX Runtime, sharp and dynamically linked libvips and dependencies.
+The image includes Node.js, Wolfi packages, PostgreSQL client tools and
+libpq, ONNX Runtime, sharp and dynamically linked libvips and dependencies.
+See /usr/local/share/doc/node/LICENSE and
+/usr/local/share/doc/postgresql/COPYRIGHT inside the image. The Dockerfile
+pins the Node image and PostgreSQL source archive. Wolfi package versions
+are listed in the per-platform SPDX inventories. Package sources and build
+recipes: https://github.com/wolfi-dev/os
 For libvips source and build information see:
 https://github.com/lovell/sharp-libvips
 https://github.com/libvips/libvips

@@ -1,7 +1,17 @@
 ---
 import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
-import { aiQuestions, audiences, controls, database, limits, retrieval, tools } from '../lib/ai'
+import {
+  aiQuestions,
+  audiences,
+  controls,
+  database,
+  limits,
+  photos,
+  photosNote,
+  retrieval,
+  tools,
+} from '../lib/ai'
 import { answers, breadcrumbs } from '../lib/schema'
 import { doc, url } from '../lib/product'
 import '../styles/catalog.css'
@@ -67,7 +77,22 @@ const description =
       </a>
     </section>
     <section>
-      <h2>Eight tools for any MCP client</h2>
+      <h2>Turn a photo into records</h2>
+      <p class="lead">{photosNote}</p>
+      <div class="choices thirds">
+        {photos.map(([title, body]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </section>
+        ))}
+      </div>
+      <a class="plain" href={doc('inventory')}>
+        Home inventory guide
+      </a>
+    </section>
+    <section>
+      <h2>{tools.length} tools for MCP clients on main</h2>
       <p class="lead">
         Point your assistant at <code>https://your-server/api/v1/mcp</code>. It sees only the tools its
         access allows. An optional sandbox also lets it run code against permitted records.

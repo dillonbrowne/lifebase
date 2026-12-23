@@ -39,7 +39,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'People, money and meals are ready to use',
-        'Add modules such as contacts, finance and recipes instead of building each database from an empty page.',
+        'Use built-in modules such as contacts, finance and recipes instead of building each database from an empty page.',
         'modules',
       ],
       [
@@ -210,7 +210,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Useful collections from the start',
-        'Install modules for contacts, books, trips, recipes and finance, then change the fields to suit you.',
+        'Use the modules for contacts, books, trips, recipes and finance, then change the fields to suit you.',
         'modules',
       ],
       [
@@ -331,7 +331,7 @@ export const alternatives: readonly Alternative[] = [
     ],
     move: [
       'Export your contacts from Monica as vCard files.',
-      'Install the Contacts module in Lifebase, then import the files under Settings → Import & export.',
+      'Check that Contacts is enabled in Lifebase, then import the files under Settings → Import & export.',
       'Check names, birthdays and photos. Notes, reminders and relationships are not part of a vCard, so copy the ones you need.',
     ],
     questions: [
@@ -442,7 +442,7 @@ export const alternatives: readonly Alternative[] = [
     reasons: [
       [
         'Start with a workspace, not a blank table',
-        'Notes, tasks, projects and people are ready. Add only the modules you need.',
+        'Notes, tasks, projects and people are ready. Hide any collections you don’t need.',
         'modules',
       ],
       [
@@ -685,7 +685,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'People and money are included',
-        'Add contacts, finance, recipes and other modules instead of building each database.',
+        'Use contacts, finance, recipes and other built-in modules instead of building each database.',
         'modules',
       ],
     ],
@@ -860,7 +860,7 @@ export const alternatives: readonly Alternative[] = [
     ],
     move: [
       'In Dex, open Settings → Workflow → Sync & Import/Export. Contacts and timeline notes download as separate CSV files.',
-      'Install the Contacts module in Lifebase, rename the CSV columns to match its fields, and import a few people first.',
+      'Check that Contacts is enabled in Lifebase, rename the CSV columns to match its fields, and import a few people first.',
       'Check names, emails and birthdays, then import the rest.',
     ],
     questions: [

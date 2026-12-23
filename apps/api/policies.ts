@@ -8,6 +8,7 @@ import { administrator, member, changed } from '../../packages/permissions'
 import { conversionChecks } from '../../packages/permissions/conversion'
 import { definitions } from '../../packages/db/repository'
 import { readField } from '../../packages/contracts/productivity'
+import { useFeature } from '../../packages/contracts/features'
 import type { Entry } from '../../packages/contracts'
 import {
   bind,
@@ -282,16 +283,18 @@ app.openapi(
           ].includes(q.action)
         ) {
           const d = (await definitions()).find((x) => x.slug === q.kind)
-          if (d?.module?.id === 'finance' && d.module.source === 'transactions')
+          const tx = useFeature(d, 'transactions'),
+            standard = useFeature(d, 'standards')
+          if (tx)
             list.push({
               label: 'Transaction is editable',
-              passed: readField(d, record.value, 'status') !== 'Posted',
+              passed: readField(tx, record.value, 'status') !== 'Posted',
             })
-          if (d?.module?.id === 'codex' && d.module.source === 'standards')
+          if (standard)
             list.push({
               label: 'Standard approval policy',
               passed:
-                readField(d, record.value, 'status') !== 'Approved' ||
+                readField(standard, record.value, 'status') !== 'Approved' ||
                 (permits('codex.approve', q.kind) && canReadAllFields(q.kind)),
             })
         }

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import manifest from '../package.json' with { type: 'json' }
@@ -43,10 +46,57 @@ const kubectl = (command, input) =>
   run('kubectl', ['--context', args.context, '-n', namespace, ...command], input)
 const apply = (...items) =>
   kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items }))
+// Managed servers often use a private CA. Earlier charts have no setting for one.
 const settings = {
   url: origin,
   existingSecret: 'lifebase',
   image: locate(args.image),
+  ...(!previous && { database: { ca: { configMap: 'database-ca' } } }),
+}
+function certificates() {
+  const dir = mkdtempSync(join(tmpdir(), 'lifebase-chart-'))
+  const file = (name) => join(dir, name)
+  const openssl = (...command) => run('openssl', command)
+  try {
+    const key = ['-newkey', 'rsa:2048', '-nodes']
+    openssl(
+      'req',
+      '-x509',
+      ...key,
+      '-days',
+      '2',
+      '-subj',
+      '/CN=Chart test CA',
+      '-keyout',
+      file('ca.key'),
+      '-out',
+      file('ca.pem'),
+    )
+    openssl('req', ...key, '-subj', '/CN=postgres', '-keyout', file('tls.key'), '-out', file('tls.csr'))
+    writeFileSync(file('names'), 'subjectAltName=DNS:postgres')
+    openssl(
+      'x509',
+      '-req',
+      '-days',
+      '2',
+      '-in',
+      file('tls.csr'),
+      '-CA',
+      file('ca.pem'),
+      '-CAkey',
+      file('ca.key'),
+      '-CAcreateserial',
+      '-extfile',
+      file('names'),
+      '-out',
+      file('tls.crt'),
+    )
+    return Object.fromEntries(
+      ['ca.pem', 'tls.key', 'tls.crt'].map((x) => [x, readFileSync(file(x), 'utf8')]),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 const values = (extra) => JSON.stringify({ ...settings, ...extra })
 const helm = (command, extra, source = chart) =>
@@ -137,6 +187,7 @@ async function maintenance() {
 
 const label = { app: 'postgres' }
 try {
+  const tls = certificates()
   kubectl(['create', 'namespace', namespace])
   apply(
     {
@@ -144,6 +195,8 @@ try {
       kind: 'Secret',
       metadata: { name: 'postgres' },
       stringData: {
+        'tls.key': tls['tls.key'],
+        'tls.crt': tls['tls.crt'],
         POSTGRES_PASSWORD: secret(),
         // The least privileged account documented in the chart README.
         'init.sql': `create role lifebase_runtime nologin noinherit;
@@ -168,6 +221,12 @@ try {
     },
     {
       apiVersion: 'v1',
+      kind: 'ConfigMap',
+      metadata: { name: 'database-ca' },
+      data: { 'ca.pem': tls['ca.pem'] },
+    },
+    {
+      apiVersion: 'v1',
       kind: 'Service',
       metadata: { name: 'postgres' },
       spec: { selector: label, ports: [{ port: 5432 }] },
@@ -181,9 +240,14 @@ try {
         template: {
           metadata: { labels: label },
           spec: {
+            // PostgreSQL accepts a root-owned key that only its group can read.
+            securityContext: { fsGroup: 999 },
             containers: [
               {
                 name: 'postgres',
+                args: ['ssl=on', 'ssl_cert_file=/tls/tls.crt', 'ssl_key_file=/tls/tls.key'].flatMap(
+                  (x) => ['-c', x],
+                ),
                 image:
                   'pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061',
                 env: [
@@ -198,6 +262,7 @@ try {
                   periodSeconds: 1,
                 },
                 volumeMounts: [
+                  { name: 'tls', mountPath: '/tls' },
                   {
                     name: 'init',
                     mountPath: '/docker-entrypoint-initdb.d/init.sql',
@@ -206,7 +271,10 @@ try {
                 ],
               },
             ],
-            volumes: [{ name: 'init', secret: { secretName: 'postgres' } }],
+            volumes: [
+              { name: 'init', secret: { secretName: 'postgres' } },
+              { name: 'tls', secret: { secretName: 'postgres', defaultMode: 0o640 } },
+            ],
           },
         },
       },
@@ -234,6 +302,20 @@ try {
     `${previous ? 'Previous release' : 'Current'} chart:`,
     'install, helm test, sign-in, record and attachment passed without a superuser',
   )
+
+  if (!previous) {
+    const untrusted = [
+      'LIFEBASE_ROLE=migrate',
+      'LIFEBASE_DATABASE_CA=/etc/ssl/certs/ca-certificates.crt',
+    ]
+    const start = ['node', '--import', 'tsx', 'apps/api/server.ts']
+    assert.throws(
+      () => kubectl(['exec', 'deployment/lifebase-api', '--', 'env', ...untrusted, ...start]),
+      ({ stderr }) =>
+        /"code":"[A-Z_]*(CERT|SIGNATURE)[A-Z_]*","hint":/.test(stderr) && !stderr.includes(database),
+    )
+    console.log('An untrusted database certificate was refused and explained')
+  }
 
   const scaled = { api: { replicas: 2 }, metrics: { enabled: true } }
   upgrade(scaled)

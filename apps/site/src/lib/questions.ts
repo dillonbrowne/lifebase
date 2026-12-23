@@ -17,6 +17,10 @@ export const questions = [
     'Search runs locally by default. Remote embeddings and chat require a provider you configure.',
   ],
   [
+    'Can Lifebase track what is in my storage boxes?',
+    'Yes, with the Home inventory module. Scan barcodes, turn a photo of an open box into a list and print QR labels. You can nest boxes inside rooms or shelves.',
+  ],
+  [
     'Can Lifebase sync with Android?',
     'Yes. Connect calendars, tasks and contacts over CalDAV and CardDAV with a sync app such as DAVx⁵. You can also add the Exchange account to an Android app that supports ActiveSync. That route is a preview, and what syncs depends on the app.',
   ],

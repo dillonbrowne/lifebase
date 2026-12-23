@@ -4,12 +4,12 @@ Use Docker with Compose v2 or newer on Linux amd64 or arm64, including Docker De
 
 ## Install a published release
 
-Download all assets for one tag into a new directory. With GitHub CLI, cosign and GNU coreutils:
+Download all assets for one tag into a new directory. Set `TAG` below to the exact release you are installing, including any `-rc.N` suffix. This example uses GitHub CLI, cosign and GNU coreutils:
 
 ```sh
 repo=dillonbrowne/lifebase
-gh release list --repo "$repo"
-# Set TAG to a published tag from the list.
+TAG=v2026.12.0-rc.2
+gh release verify "$TAG" --repo "$repo"
 gh release download "$TAG" --repo "$repo"
 gh attestation verify SHA256SUMS --repo "$repo"
 sha256sum -c SHA256SUMS
@@ -46,6 +46,8 @@ Check **Settings → System health**. Lifebase bypasses unavailable caches and r
 To disable, remove the bundled container with `docker compose -f compose.yaml -f valkey.compose.yaml rm -sf valkey` if used. Clear `LIFEBASE_CACHE_URL`, omit the overlay and run `docker compose up -d` with your usual project name and other options. Existing external entries expire automatically.
 
 ## Upgrade an installation
+
+**Collection recipes (after RC2):** the migration adds a daily-date projection and replaces the journal-only uniqueness index. PostgreSQL checks the owner, workspace, collection and mapped date, including writes outside Studio. Existing definition JSON, field IDs and module selections stay in place. The runtime reads older bindings until you save a recipe. Complete the application and worker rollout before creating recipes. To roll back, restore the matching pre-upgrade database and application together.
 
 **First upgrade to the shared runtime:** stop the old application before starting the new image. Use the original database host, port and database name, the same public origin and bootstrap password, and retain the original secrets, attachments and backup volumes. Native installations should set `LIFEBASE_BACKUPS_DIR` to their existing snapshot directory (previous default `.lifebase/backups`). Keep `LIFEBASE_FILES_DIR` and `LIFEBASE_BACKUP_CONFIG_DIR` pointing at their previous locations. Allow enough PostgreSQL and WAL space for the imported files.
 

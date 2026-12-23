@@ -1,6 +1,17 @@
-import { aiQuestions, audiences, controls, database, limits, retrieval, tagline, tools } from './ai'
+import {
+  aiQuestions,
+  audiences,
+  controls,
+  database,
+  limits,
+  photos,
+  photosNote,
+  retrieval,
+  tagline,
+  tools,
+} from './ai'
 import { alternatives, checked } from './alternatives'
-import { catalog, doc, library, repo, url } from './product'
+import { catalog, collectionTools, doc, library, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
 import { groups, linked, pages } from './docs'
 import { questions } from './questions'
@@ -34,7 +45,7 @@ const product: Page[] = [
       summary,
       `- Source code: ${repo}`,
       `- ${link('Install with Docker', doc('install'))}`,
-      `- ${link('Kubernetes with Helm', doc('helm'))}`,
+      `- ${link('Install on Kubernetes', doc('helm'))}`,
       '## What it includes',
       features.map(({ name, summary }) => `- **${name}:** ${summary}`).join('\n'),
       '## Questions',
@@ -53,6 +64,9 @@ const product: Page[] = [
       pairs(retrieval),
       '## Why pgvector matters',
       pairs(database),
+      '## Turn a photo into records',
+      pairs(photos),
+      `${photosNote} ${link('Guide', doc('inventory'))}`,
       `## MCP tools\n\nConnect a client to \`https://your-server/api/v1/mcp\`. ${link('Setup guide', doc('api'))}`,
       table(['Tool', 'What it does'], tools),
       '## Agent controls',
@@ -66,7 +80,7 @@ const product: Page[] = [
   {
     path: url('features/'),
     title: 'Lifebase features and modules',
-    note: 'Every feature, what each phone connection syncs, and the optional modules.',
+    note: 'Every feature, what each phone connection syncs, and the built-in modules.',
     body: [
       ...features.flatMap(({ name, summary, items }) => [
         `## ${name}`,
@@ -78,14 +92,14 @@ const product: Page[] = [
         ['Connection', ...syncColumns],
         syncMethods.map((cells) => cells.map((text) => text || 'Not included')),
       ),
-      `## Collections and ${library.length} optional modules`,
+      `## Collections and ${library.length} built-in modules`,
       ...catalog.map(
         (item) =>
           `### ${item.name}\n\n${item.summary}\n\n${list(
-            item.manifest.objects.map(
-              (object) =>
-                `**${object.label}:** ${object.fields.map((field) => field.label).join(', ') || 'Title and document'}`,
-            ),
+            item.manifest.objects.map((object) => {
+              const tools = collectionTools(object.slug)
+              return `**${object.label}:** ${object.fields.map((field) => field.label).join(', ') || 'Title and document'}${tools.length ? `. Tools: ${tools.join(' · ')}` : ''}`
+            }),
           )}`,
       ),
     ].join('\n\n'),

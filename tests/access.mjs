@@ -127,6 +127,16 @@ try {
     const b = await bob('collaboration')
     assert.notEqual(a.tenant, b.tenant)
     assert.equal((await bob('workspace')).records.length, 0)
+    const modules = async (user) => (await user('objects')).filter((d) => d.module)
+    const personal = await modules(bob)
+    assert.equal(new Set(personal.map((d) => d.module.id)).size, 13)
+    assert(personal.every((d) => d.enabled))
+    await bob('modules/inventory', { enabled: false }, 200, {}, 'PATCH')
+    assert.deepEqual(
+      await modules(bob),
+      personal.map((d) => (d.module.id === 'inventory' ? { ...d, enabled: false } : d)),
+    )
+    assert((await modules(alice)).every((d) => d.enabled))
     const dailyProfile = await bob('permissions', {
       name: 'Daily tagging',
       policy: {
@@ -473,10 +483,20 @@ try {
     })
     const notes = (await bob('objects')).find((o) => o.slug === 'notes')
     await bob('objects', notes, 403)
+    await bob('modules/inventory', { enabled: false }, 403, {}, 'PATCH')
     await alice('records/' + privateNote.id, undefined, 404)
+    const retyped = {
+      ...notes,
+      fields: notes.fields.map((f) => (f.key === 'folder' ? { ...f, type: 'number' } : f)),
+    }
+    await alice('objects', retyped, 400)
+    // Even after unbinding the text-only slot, Bob's private record must block retyping.
     await alice(
       'objects',
-      { ...notes, fields: notes.fields.map((f) => (f.key === 'folder' ? { ...f, type: 'number' } : f)) },
+      {
+        ...retyped,
+        recipe: { ...notes.recipe, features: notes.recipe.features.map((f) => ({ ...f, fields: {} })) },
+      },
       409,
     )
     await alice('collaboration/' + child.id, { action: 'move', space: null, inherit: false })

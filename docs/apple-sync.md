@@ -35,7 +35,7 @@ Use **Quick setup** for the four standard collections. To choose your own object
 
 **One record, several uses.** Show Trips as events by departure date and as notes with instructions. Both folders refer to the same records. Use one writable Exchange folder per object on a device. **Create**, **Edit** and **Move to trash** are separate grants. Creation requires compatible required fields and a record that matches the folder. Deleting in a trash-enabled folder moves the original to Lifebase trash across all representations. Leaving a filter, pausing or removing a mapping only withdraws the representation.
 
-**Privacy and repair.** Custom folders require export, schema and full field read access; finance module objects are excluded. Field replacement, incompatible schema changes or permission loss can stop sync. Check **Manage collections**, correct or remove the affected mapping and save. Field changes can require the client to refresh that folder. Revocation blocks future requests but cannot erase an offline copy.
+**Privacy and repair.** Custom folders require export, schema and full field read access. Collections with financial features are excluded, including copies. Field replacement, incompatible schema changes or permission loss can stop sync. Check **Manage collections**, correct or remove the affected mapping and save. Field changes can require the client to refresh that folder. Revocation blocks future requests but cannot erase an offline copy.
 
 **Client support.** Up to 32 folders are supported per connection. Additional calendars, contact lists, reminder lists and notes folders are a preview pending physical iPhone validation. Native apps may hide secondary folders or allow local edits to a read-only folder that the server rejects. Test with disposable records first. If a folder is missing, try a separate read-only connection under **Connection type** with one custom folder selected. Avoid connecting the same records twice.
 
@@ -84,7 +84,7 @@ For notifications, generate a VAPID key pair once (`pnpm exec web-push generate-
 
 **Settings → API → Apple Shortcuts & Siri** shows the endpoint, request fields and instructions for each available workflow. Choose **Use these permissions**, review the REST-only grant and issue a separate expiring key for each shortcut. In Shortcuts use **Get Contents of URL** with `Authorization: Bearer <API key>` and POST. Use JSON except for multipart uploads. Replace examples with variables, name the shortcut and ask Siri to run it. Remove keys before sharing shortcut definitions.
 
-Recipes cover notes, tasks, dictation, Safari, files, daily journals, search, Ask Lifebase, habit check-ins and draft expenses. Habits and Finance appear when installed. A draft expense key cannot post a transaction. Ask uses the configured AI provider and the key's authorized notes. Revoke these API keys under **API**, separately from device passwords.
+Recipes cover notes, tasks, dictation, Safari, files, daily journals, search, Ask Lifebase, habit check-ins and draft expenses. Habits and Finance appear when enabled. A draft expense key cannot post a transaction. Ask uses the configured AI provider and the key's authorized notes. Revoke these API keys under **API**, separately from device passwords.
 
 ## Check a deployment
 

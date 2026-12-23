@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, expect, it, describe, vi } from 'vitest'
 import { z } from 'zod'
 import { definition, record, workspace, hit, day } from '../packages/contracts'
-import { property, object } from '../packages/module-sdk'
+import { property, object, copyModule } from '../packages/module-sdk'
 
 // Use an isolated database; never clear the operator's live workspace.
 const url = process.env['TEST_DATABASE_URL']
@@ -32,6 +32,10 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       'LIFEBASE_EMBED_DIMENSIONS',
       'LIFEBASE_EMBED_KEY',
       'LIFEBASE_CHAT_KEY',
+      'LIFEBASE_VISION_PROVIDER',
+      'LIFEBASE_VISION_URL',
+      'LIFEBASE_VISION_MODEL',
+      'LIFEBASE_VISION_KEY',
       'OPENROUTER_API_KEY',
       'OPENAI_API_KEY',
     ])
@@ -47,8 +51,220 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
   afterAll(async () => {
     await (await import('../packages/db')).db.$client.end()
   })
+  it('executes independent recipes against mapped properties while the originals are disabled', async () => {
+    const originals = (await import('../packages/core/seed')).initial(false).objects
+    const fields = Object.fromEntries(
+      originals.map((d) => [
+        d.slug,
+        Object.fromEntries(d.fields.map((f) => [f.key, 'custom_' + f.key])),
+      ]),
+    )
+    const prefix = 'custom_' + sample
+    const name = (s: string) => prefix + '_' + s
+    const manifest = copyModule('Workshop', prefix, originals, {}, fields)
+    const installed = await call('modules', manifest)
+    expect(installed.status, await installed.text()).toBe(200)
+    const toggle = async (enabled: boolean) => {
+      for (const id of new Set(originals.flatMap((o) => (o.module ? [o.module.id] : []))))
+        expect((await call(`modules/${id}`, { enabled }, 'PATCH')).status).toBe(200)
+      for (const o of originals.filter((d) => !d.module))
+        expect((await call('objects', { ...o, enabled })).status).toBe(200)
+    }
+    const make = async (kind: string, data: unknown) =>
+      record.parse(await (await call('records', { kind: name(kind), title: kind, data })).json())
+    try {
+      await toggle(false)
+      const isolated = workspace.parse(await (await call('workspace')).json())
+      expect(
+        isolated.objects
+          .filter((o) => o.enabled)
+          .map((o) => o.slug)
+          .sort(),
+      ).toEqual(originals.map((o) => name(o.slug)).sort())
+      for (const d of originals) {
+        const created = await make(d.slug, {})
+        expect(created.kind).toBe(name(d.slug))
+        expect(
+          (await call(`records/${created.id}`, { version: 1, title: 'Independent ' + d.label }, 'PATCH'))
+            .status,
+        ).toBe(200)
+      }
+      const item = await call('inventory/items', {
+        kind: name('inventory'),
+        items: [{ title: 'Drill', barcode: 'TAG' }],
+      })
+      expect(await item.json()).toMatchObject({
+        records: [{ kind: name('inventory'), data: { custom_barcode: 'TAG' } }],
+      })
+      const recipe = await make('recipes', {
+        custom_servings: 2,
+        custom_ingredients: { rows: [{ ingredient: 'Paint', quantity: '3' }] },
+      })
+      const list = await call('modules/run', {
+        action: 'shopping',
+        source: recipe.id,
+        version: 1,
+        title: 'Supplies',
+        servings: 1,
+      })
+      expect(await list.json()).toMatchObject({
+        kind: name('shopping_lists'),
+        data: { custom_items: { rows: [{ item: '1 1/2 Paint' }] } },
+      })
+      const template = await make('checklist_templates', {
+        custom_items: { rows: [{ item: 'Inspect', done: true }] },
+      })
+      expect(
+        await (
+          await call('modules/run', {
+            action: 'checklist',
+            source: template.id,
+            version: 1,
+            title: 'Run',
+          })
+        ).json(),
+      ).toMatchObject({
+        kind: name('checklists'),
+        data: { custom_template: [template.id], custom_items: { rows: [{ done: false }] } },
+      })
+      const daily = async () =>
+        record.parse(await (await call('daily', { date: day(), kind: name('journal') })).json())
+      const [first, second] = await Promise.all([daily(), daily()])
+      expect(first).toEqual(second)
+      expect(first.data).toEqual({ custom_date: day() })
+      expect(
+        (await call('records', { kind: first.kind, title: 'Duplicate', data: first.data })).status,
+      ).toBe(409)
+      const task = await make('tasks', {
+        custom_status: 'To do',
+        custom_due: '2028-01-31',
+        custom_repeat: 'Monthly',
+      })
+      expect(
+        (await call('records/' + task.id, { data: { ...task.data, custom_status: 'Done' } }, 'PATCH'))
+          .status,
+      ).toBe(200)
+      const rows = workspace.parse(await (await call('workspace')).json()).records
+      expect(
+        rows
+          .filter((r) => r.kind === task.kind && r.id !== task.id && r.title === task.title)
+          .map((r) => r.data),
+      ).toMatchObject([{ custom_due: '2028-02-29', custom_status: 'To do' }])
+      const rule = {
+        id: crypto.randomUUID(),
+        kind: name('vehicles'),
+        destination: task.kind,
+        event: 'created',
+        action: 'task',
+        value: 'Service {{title}}',
+        filter: null,
+        field: '',
+        enabled: true,
+        label: 'Maintenance',
+      }
+      expect((await call('rules', rule, 'PUT')).status).toBe(200)
+      try {
+        const vehicle = await make('vehicles', { custom_year: 2026 })
+        const result = workspace.parse(await (await call('workspace')).json())
+        expect(result.records.filter((r) => r.links.some((l) => l.to === vehicle.id))).toMatchObject([
+          {
+            kind: task.kind,
+            title: 'Service vehicles',
+            data: { custom_status: 'To do', custom_due: day() },
+          },
+        ])
+      } finally {
+        await call('rules/' + rule.id, undefined, 'DELETE')
+      }
+      const feed = {
+        kind: name('people'),
+        format: 'vcf',
+        text: `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${sample}\r\nFN:Remapped\r\nEMAIL:mapped@example.org\r\nEND:VCARD\r\n`,
+      }
+      expect(await (await call('import/feed', feed)).json()).toEqual({ count: 1 })
+      expect(await (await call('import/feed', feed)).json()).toEqual({ count: 0 })
+      expect(
+        workspace
+          .parse(await (await call('workspace')).json())
+          .records.find((r) => r.title === 'Remapped'),
+      ).toMatchObject({ kind: feed.kind, data: { custom_email: 'mapped@example.org' } })
+      const account = await make('accounts', { custom_opening_balance: 'USD 5.00' })
+      const tx = await make('transactions', {
+        custom_type: 'Income',
+        custom_amount: 'USD 2.00',
+        custom_account: [account.id],
+        custom_status: 'Posted',
+        custom_date: day(),
+      })
+      expect((await call('records/' + tx.id, { title: 'Changed' }, 'PATCH')).status).toBe(409)
+      const reversal = { ...tx.data, custom_type: 'Expense', custom_reverses: [tx.id] }
+      await make('transactions', reversal)
+      expect((await call('records', { title: 'Again', kind: tx.kind, data: reversal })).status).toBe(409)
+      expect(
+        (await call('records/' + account.id, { data: { custom_opening_balance: 'USD 1.00' } }, 'PATCH'))
+          .status,
+      ).toBe(409)
+      const ledger = isolated.objects.find((d) => d.slug === tx.kind)
+      expect((await call('objects', { ...ledger, recipe: { version: 1, features: [] } })).status).toBe(
+        403,
+      )
+      const standard = await make('standards', {
+        custom_status: 'Approved',
+        custom_rule: 'Keep history',
+      })
+      expect(await (await call('codex/resolve', { kind: standard.kind })).json()).toMatchObject({
+        rules: [{ id: standard.id, rule: 'Keep history' }],
+      })
+    } finally {
+      await toggle(true)
+      await call('modules/' + prefix, { enabled: false }, 'PATCH')
+    }
+  })
   it('generates OpenAPI for the schema and record lifecycle', async () => {
     expect(await (await call('openapi.json')).json()).toHaveProperty('paths./api/v1/records/{id}.patch')
+  })
+  it('reprojects existing dates atomically and rejects duplicate restore previews and untrashing', async () => {
+    const slug = 'log_' + sample
+    const base = object(slug, 'Log', 'Book', '#556677', [
+      property('Start', 'date'),
+      property('End', 'date'),
+      property('Clash', 'date'),
+    ])
+    const mapped = (date: string) => ({
+      ...base,
+      slug,
+      recipe: { version: 1, features: [{ type: 'daily', id: 'log', version: 1, fields: { date } }] },
+    })
+    expect((await call('objects', mapped('start'))).status).toBe(200)
+    const a = '2027-10-01',
+      b = '2027-10-02'
+    const add = async (start: string, end: string) =>
+      record.parse(
+        await (
+          await call('records', { kind: slug, title: start, data: { start, end, clash: a } })
+        ).json(),
+      )
+    const one = await add(a, b),
+      two = await add(b, a)
+    expect((await call('objects', mapped('end'))).status).toBe(200)
+    expect((await call('objects', mapped('clash'))).status).toBe(409)
+    const onDay = async () => record.parse(await (await call('daily', { kind: slug, date: a })).json())
+    expect((await onDay()).id).toBe(two.id)
+    const copy = record.parse(await (await call('records/' + two.id + '/duplicate', {})).json())
+    expect(copy.data).toEqual({ start: b, clash: a })
+    expect((await call('records/' + two.id, { trashed: true }, 'PATCH')).status).toBe(200)
+    const replacement = await onDay()
+    expect(replacement.id).not.toBe(two.id)
+    expect((await call('records/' + two.id, { trashed: false }, 'PATCH')).status).toBe(409)
+    const snapshot = workspace.parse(await (await call('workspace')).json())
+    const duplicate = { ...one, id: crypto.randomUUID(), data: replacement.data }
+    const preview = await call('import/preview', {
+      workspace: { ...snapshot, records: [replacement, duplicate] },
+      replace: true,
+    })
+    expect(preview.status).toBe(409)
+    expect(await preview.text()).toContain('Duplicate daily record')
+    expect((await onDay()).id).toBe(replacement.id)
   })
   it('preserves a personal accent in monochrome and rejects invalid colors atomically', async () => {
     const read = async () => workspace.parse(await (await call('workspace')).json()).prefs
@@ -875,6 +1091,41 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       policy: { ...policy, global: ['modules.install', 'schema.objects.create'] },
     })
     expect((await call('modules', module, 'POST', builder)).status).toBe(200)
+    expect((await call('modules/inventory', { enabled: false }, 'PATCH', builder)).status).toBe(403)
+  })
+  it('persists disabled modules through migration and restores their saved views and data', async () => {
+    const read = async () => workspace.parse(await (await call('workspace')).json())
+    const item = record.parse(
+      await (await call('records', { kind: 'inventory', title: 'Toolbox ' + sample })).json(),
+    )
+    const view = {
+      id: crypto.randomUUID(),
+      kind: item.kind,
+      label: 'Tools',
+      layout: 'Table',
+      columns: ['quantity'],
+      filters: [],
+      sort: 'title',
+      group: '',
+      desc: false,
+    }
+    expect((await call('views', view, 'PUT')).status).toBe(200)
+    const before = await read()
+    const toggle = (enabled: boolean) => call('modules/inventory', { enabled }, 'PATCH')
+    expect((await call('modules/not_a_module', { enabled: false }, 'PATCH')).status).toBe(404)
+    expect((await toggle(false)).status).toBe(200)
+    await (await import('../packages/db')).migrate()
+    const off = await read()
+    expect(off.objects).toEqual(
+      before.objects.map((d) => (d.module?.id === 'inventory' ? { ...d, enabled: false } : d)),
+    )
+    expect(off.views).not.toContainEqual(view)
+    expect(off.records).toContainEqual(item)
+    expect((await toggle(true)).status).toBe(200)
+    const restored = await read()
+    expect(restored.objects).toEqual(before.objects)
+    expect(restored.views).toContainEqual(view)
+    expect(restored.records).toContainEqual(item)
   })
   it('applies automations and advances recurring tasks once', async () => {
     const w = workspace.parse(await (await call('workspace')).json())
@@ -955,23 +1206,29 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       const path = z.string().parse(url)
       if (path.endsWith('/models'))
         return Response.json({
-          data: [{ id: path.includes('/embeddings/') ? 'vector' : 'chat' }],
+          data: path.includes('/embeddings/')
+            ? [{ id: 'vector' }]
+            : [
+                { id: 'chat', architecture: { input_modalities: ['text'] } },
+                { id: 'sees', architecture: { input_modalities: ['text', 'image'] } },
+              ],
         })
       if (z.string().parse(init?.body).includes('denied'))
         return Response.json({ error: { message: secret } }, { status: 401 })
       return Response.json({ data: [{ embedding: Array(3072).fill(0.5) }] })
     })
     try {
-      for (const [purpose, id] of [
-        ['embedding', 'vector'],
-        ['chat', 'chat'],
-      ]) {
-        expect(await (await call(path + '/models', { ...input, purpose })).json()).toEqual([
-          { id, title: id },
-        ])
+      for (const [purpose, ids] of [
+        ['embedding', ['vector']],
+        ['chat', ['chat', 'sees']],
+        ['vision', ['sees']],
+      ] as const) {
+        expect(await (await call(path + '/models', { ...input, purpose })).json()).toEqual(
+          ids.map((id) => ({ id, title: id })),
+        )
       }
       expect(await (await call(path + '/test', input)).json()).toEqual({ size: 3072 })
-      const [url, init] = remote.mock.calls[2] ?? []
+      const [url, init] = remote.mock.calls[3] ?? []
       expect(url).toBe('https://openrouter.ai/api/v1/embeddings')
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${secret}`)
       expect(JSON.parse(z.string().parse(init?.body))).toEqual({

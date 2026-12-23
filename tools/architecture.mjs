@@ -22,6 +22,38 @@ function sources(dir = '') {
 }
 const files = sources()
 const issues = []
+// Runtime behavior must also work after copying a collection, including
+// when an administrator changes both its slug and its module identity.
+const runtime = [
+  ...files
+    .filter((name) => !['Recipes.tsx', 'ModuleLibrary.tsx'].includes(name))
+    .map((name) => 'apps/studio/' + name),
+  'apps/api/sync.ts',
+  'apps/api/records.ts',
+  'apps/api/inventory.ts',
+  'apps/api/policies.ts',
+  'packages/core/finance.ts',
+  'packages/core/productivity.ts',
+  'packages/core/service.ts',
+  'packages/ai/index.ts',
+  'packages/permissions/changes.ts',
+  'packages/permissions/automations.ts',
+  'packages/core/inventory.ts',
+  'packages/core/dav.ts',
+  'packages/core/exchange/records.ts',
+  'packages/contracts/sync.ts',
+  'packages/contracts/sync-mappings.ts',
+  'packages/operations/catalog.ts',
+]
+for (const file of runtime) {
+  const text = readFileSync(file, 'utf8')
+  if (
+    /\.module\??\.(?:id|source)\b|\b(?:slug|kind)\s*[!=]==?\s*['"](?:notes|journal|tasks|projects|people|meetings|recipes|transactions|inventory)['"]/.test(
+      text,
+    )
+  )
+    issues.push(`${file}: select behavior by feature, not by collection or package identity`)
+}
 for (const name of files) {
   const source = ts.createSourceFile(
     name,

@@ -4,12 +4,14 @@ export const menu = {
   'Get started': [
     ['overview', 'About Lifebase', '#lifebase'],
     ['install', 'Install with Docker', '#quick-start'],
+    ['helm', 'Install on Kubernetes', 'deploy/helm/lifebase/README.md'],
     ['accounts', 'Accounts and sign-in', 'docs/ACCOUNTS.md'],
     ['start', 'Your first project', 'docs/first-project.md'],
   ],
   'Use Studio': [
     ['organize', 'Import and organize', 'docs/organize.md'],
     ['modules', 'Personal modules', 'docs/modules.md'],
+    ['inventory', 'Home inventory', 'docs/INVENTORY.md'],
     ['sharing', 'Share a page', 'docs/sharing.md'],
     ['iphone', 'iPhone and mobile', 'docs/apple-sync.md'],
     ['workflows', 'Studio shortcuts and tools', 'docs/STUDIO.md'],
@@ -22,7 +24,6 @@ export const menu = {
     ['upgrades', 'Upgrades and recovery', 'docs/UPGRADES.md'],
     ['scaling', 'Configuration and caching', 'docs/CONFIGURATION.md'],
     ['cluster', 'Run a cluster', 'docs/CLUSTER.md'],
-    ['helm', 'Kubernetes with Helm', 'deploy/helm/lifebase/README.md'],
     ['monitor', 'Monitoring', 'docs/OBSERVABILITY.md'],
   ],
   'Build and extend': [

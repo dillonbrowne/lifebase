@@ -17,6 +17,8 @@ Vite serves Studio on http://127.0.0.1:5173, proxying the API on port 4310. With
 
 ## Checks
 
+For reusable collection behavior, declare slots, required options, target roles and multiplicity in `packages/contracts/recipes.ts`. Add catalog and legacy defaults in `packages/contracts/features.ts`. Keep execution in the app; never evaluate code from a manifest. Select an instance and read its mapped properties. `pnpm architecture` checks runtime code for identity-based dispatch. `tests/recipes.test.ts` remaps every collection, `tests/api.test.ts` disables the originals and exercises the copies in PostgreSQL, and `tests/modules-ui.mjs` builds and reuses a timer in Studio.
+
 CI builds Studio once per run and shares that artifact with the test matrix and release packaging. A PR limited to the README, guides, guide images or site content runs the website, quality (including unit tests), dependency, security and CodeQL checks. The gate also verifies contributor rights. Mixed changes, tooling, manifests, merge queues and every `main` build take the full path. Scheduled and manual runs add browser, scale, performance, backup and upgrade drills.
 
 ### CI performance

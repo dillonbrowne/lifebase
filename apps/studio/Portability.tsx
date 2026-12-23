@@ -6,6 +6,8 @@ import {
   Form,
   Input,
   Button,
+  Select,
+  Option,
 } from '../../packages/ui'
 import { useState } from 'react'
 import { strToU8 } from 'fflate'
@@ -14,18 +16,21 @@ import { toast } from 'sonner'
 import { Download } from 'lucide-react'
 import { api, close, problem, refresh, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
-function download(name: string, bytes: Uint8Array) {
+import { findFeature } from '../../packages/contracts/features'
+export function download(name: string, bytes: Uint8Array) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([new Uint8Array(bytes)]))
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
-async function importArchive(files: File[]) {
+async function importArchive(files: File[], destinations: Record<string, string>) {
   const feed = files[0]
   if (files.length === 1 && feed && /\.(ics|vcf)$/i.test(feed.name)) {
+    const format = feed.name.toLowerCase().endsWith('.ics') ? 'ics' : 'vcf'
     return api.feed({
-      format: feed.name.toLowerCase().endsWith('.ics') ? 'ics' : 'vcf',
+      format,
+      kind: destinations[format === 'ics' ? 'calendar' : 'contacts'] || undefined,
       text: await feed.text(),
     })
   }
@@ -44,6 +49,28 @@ export function Portability() {
   const can = useCapabilities()
   const w = useWorkspace(),
     [busy, set] = useState(false)
+  const [destinations, choose] = useState<Record<string, string>>({})
+  function destination(role: 'calendar' | 'contacts' | 'capture', label: string) {
+    const options = w.objects.filter((o) => o.enabled && findFeature(o, role))
+    if (options.length < 2) return null
+    return (
+      <label>
+        {label}
+        <Select
+          aria-label={label}
+          value={destinations[role] ?? ''}
+          onValueChange={(kind) => choose({ ...destinations, [role]: kind })}
+        >
+          <Option value="">Default destination</Option>
+          {options.map((o) => (
+            <Option key={o.slug} value={o.slug}>
+              {o.label}
+            </Option>
+          ))}
+        </Select>
+      </label>
+    )
+  }
   function work(p: Promise<unknown>) {
     set(true)
     void p.catch(problem).finally(() => set(false))
@@ -78,6 +105,8 @@ export function Portability() {
             Choose Markdown, text, CSV, an iCalendar or vCard file, an Obsidian or Notion Markdown ZIP,
             or a Lifebase backup.
           </p>
+          {destination('calendar', 'iCalendar destination')}
+          {destination('contacts', 'vCard destination')}
           <label className="row">
             <FilePicker
               disabled={busy}
@@ -87,7 +116,7 @@ export function Portability() {
                 const list = Array.from(e.target.files ?? [])
                 if (list.length)
                   work(
-                    importArchive(list).then(async (result) => {
+                    importArchive(list, destinations).then(async (result) => {
                       if (result) {
                         await refresh()
                         close()
@@ -104,6 +133,7 @@ export function Portability() {
         <Disclosure>
           <DisclosureTitle>Import a page from the Notion API</DisclosureTitle>
           <p>Share the page with your integration and configure LIFEBASE_NOTION_TOKEN on the server.</p>
+          {destination('capture', 'Notion destination')}
           <Form
             className="row mt-3"
             onSubmit={(e) => {
@@ -111,7 +141,7 @@ export function Portability() {
               const id = new FormData(e.currentTarget).get('page')
               work(
                 api
-                  .notion(z.string().parse(id))
+                  .notion(z.string().parse(id), destinations['capture'] || undefined)
                   .then(refresh)
                   .then(() => toast.success('Notion page synced')),
               )

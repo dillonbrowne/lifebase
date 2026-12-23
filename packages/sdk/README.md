@@ -31,3 +31,29 @@ console.log(await api.search('train tickets'))
 ```
 
 Run the script with `pnpm exec tsx`. For generated operation types see `packages/sdk/generated.d.ts`. To generate a client in another language use `openapi.json`. The browser-only account helpers are in `packages/sdk/accounts.ts`. Module authors can import `defineModule`, `object` and `property` from `packages/module-sdk` and inspect `packages/module-sdk/library.ts` for working examples.
+
+## Compose a module
+
+The post-RC2 client kit supports versioned, declarative recipes. This example uses the cooking timer outside the kitchen and gives the copy its own property key.
+
+```ts
+import { attachFeature, copyModule, object, planModule, registry } from './packages/module-sdk'
+
+const base = object('Inspections', 'Inspection', 'Clipboard', '#336655')
+const guide = attachFeature(base, 'steps', {}, undefined, 'Run inspection')
+const module = copyModule(
+  'Workshop',
+  'workshop',
+  [guide],
+  {},
+  {
+    inspections: { steps: 'procedure' },
+  },
+)
+console.log(registry.steps, planModule(module, []))
+// With an authorized Lifebase client: await api.install(module)
+```
+
+Use `featureTypes` and `spec(type)` for required slots, optional mappings, options, multiplicity and destination roles. `attachFeature` accepts a slot-to-property map, creates missing required properties and validates the result. Use `extractComponent`, `insertComponent` and `updateComponent` for nested, versioned snapshots. `dependencies(definition, objects)` checks destination roles and reverse relations. `planModule` previews an installation against current definitions; the server validates the whole transaction again.
+
+To upgrade, increment `package.revision` and bind every existing source to `{ target, from, fields }` using its installed revision and mappings. Leave new collections unbound. Keep old mapped properties and add optional ones. The installer preserves existing records, local settings and permission identities.

@@ -67,6 +67,25 @@ server (component values), waitForDatabase, env, volumes and mounts.
 {{- $values := .root.Values }}
 {{- $metrics := and .server $values.metrics.enabled }}
 {{- $_ := include "lifebase.host" .root -}}
+{{- $ca := $values.database.ca }}
+{{- if and $ca.configMap $ca.secret }}
+{{- fail "set only one of database.ca.configMap and database.ca.secret" }}
+{{- end }}
+{{- $hasCa := or $ca.configMap $ca.secret }}
+{{- if and $hasCa (hasKey $values.config "LIFEBASE_DATABASE_CA") }}
+{{- fail "config.LIFEBASE_DATABASE_CA conflicts with database.ca" }}
+{{- end }}
+{{- $caMounts := list }}
+{{- $caVolumes := list }}
+{{- if $hasCa }}
+{{- $caMounts = list (dict "name" "database-ca" "mountPath" "/etc/lifebase/database-ca" "readOnly" true) }}
+{{- $items := list (dict "key" $ca.key "path" "ca.pem") }}
+{{- if $ca.secret }}
+{{- $caVolumes = list (dict "name" "database-ca" "secret" (dict "secretName" $ca.secret "items" $items)) }}
+{{- else }}
+{{- $caVolumes = list (dict "name" "database-ca" "configMap" (dict "name" $ca.configMap "items" $items)) }}
+{{- end }}
+{{- end }}
 metadata:
   labels:
     {{- with $values.podLabels }}
@@ -122,6 +141,11 @@ spec:
               key: {{ ternary $values.database.key "DATABASE_URL" (ne $values.database.existingSecret "") }}
       securityContext:
         {{- include "lifebase.securityContext" . | nindent 8 }}
+      {{- with $values.extraVolumeMounts }}
+      # The connection string can name a mounted CA file.
+      volumeMounts:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
   {{- end }}
   containers:
     - name: {{ .component }}
@@ -136,6 +160,9 @@ spec:
         - { name: LIFEBASE_URL, value: {{ $values.url | quote }} }
         - { name: LIFEBASE_STORAGE, value: {{ $values.storage }} }
         - { name: PORT, value: '4310' }
+        {{- if $hasCa }}
+        - { name: LIFEBASE_DATABASE_CA, value: /etc/lifebase/database-ca/ca.pem }
+        {{- end }}
         {{- with $values.database.existingSecret }}
         - name: DATABASE_URL
           valueFrom: { secretKeyRef: { name: {{ . }}, key: {{ $values.database.key }} } }
@@ -189,7 +216,7 @@ spec:
         {{- include "lifebase.securityContext" . | nindent 8 }}
       volumeMounts:
         - { name: tmp, mountPath: /tmp }
-        {{- with concat $values.extraVolumeMounts (.mounts | default list) }}
+        {{- with concat $values.extraVolumeMounts $caMounts (.mounts | default list) }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
   volumes:
@@ -199,7 +226,7 @@ spec:
       {{- else }}
       emptyDir: {}
       {{- end }}
-    {{- with concat $values.extraVolumes (.volumes | default list) }}
+    {{- with concat $values.extraVolumes $caVolumes (.volumes | default list) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   {{- with $values.nodeSelector }}

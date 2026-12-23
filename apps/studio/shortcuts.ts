@@ -1,14 +1,16 @@
 import { credentialOptions, type Action } from '../../packages/contracts/permissions'
 import type { Definition } from '../../packages/contracts'
+import { selectFeature, destination } from '../../packages/contracts/features'
+import { mapped } from '../../packages/contracts/productivity'
 
 export function shortcutRecipes(objects: Definition[]) {
   const all = objects.filter((d) => d.enabled)
-  const notes = all.find((d) => d.slug === 'notes')
-  const tasks = all.find((d) => d.slug === 'tasks')
-  const habits = all.find((d) => d.module?.id === 'habits' && d.module.source === 'habit_log')
-  const routines = all.find((d) => d.module?.id === 'habits' && d.module.source === 'habits')
-  const transactions = all.find((d) => d.module?.id === 'finance' && d.module.source === 'transactions')
-  const journal = all.find((d) => d.slug === 'journal')
+  const notes = selectFeature(all, 'capture')
+  const tasks = selectFeature(all, 'completion')
+  const routines = selectFeature(all, 'habits')
+  const habits = routines && destination(all, routines, 'log')
+  const transactions = selectFeature(all, 'transactions')
+  const journal = selectFeature(all, 'daily')
   const recipes: {
     label: string
     path: string
@@ -47,33 +49,33 @@ export function shortcutRecipes(objects: Definition[]) {
     })
   }
   const fields = (d: Definition | undefined, data: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(data).map(([key, v]) => [d?.module?.fields[key] ?? key, v]))
+    Object.fromEntries(Object.entries(data).map(([key, v]) => [d ? mapped(d, key) : key, v]))
   add(
     notes,
     'Capture a note',
     'records',
-    { kind: 'notes', title: 'Title', body: 'Text', tags: ['inbox'] },
+    { kind: notes?.slug, title: 'Title', body: 'Text', tags: ['inbox'] },
     'Ask for Input twice, for the title and text.',
   )
   add(
     tasks,
     'Add a reminder',
     'records',
-    { kind: 'tasks', title: 'Task', data: { status: 'To do', due: 'YYYY-MM-DD' } },
+    { kind: tasks?.slug, title: 'Task', data: fields(tasks, { status: 'To do', due: 'YYYY-MM-DD' }) },
     'Ask for a task and format the selected date as yyyy-MM-dd.',
   )
   add(
     notes,
     'Dictate a note',
     'records',
-    { kind: 'notes', title: 'Voice note', body: 'Dictated Text', tags: ['inbox'] },
+    { kind: notes?.slug, title: 'Voice note', body: 'Dictated Text', tags: ['inbox'] },
     'Run Dictate Text. Use its output as the body.',
   )
   add(
     notes,
     'Save from Safari',
     'records',
-    { kind: 'notes', title: 'Page title', body: 'Page URL', tags: ['inbox'] },
+    { kind: notes?.slug, title: 'Page title', body: 'Page URL', tags: ['inbox'] },
     'Show in Share Sheet for Safari web pages. Get Name and URL from Shortcut Input.',
   )
   add(
@@ -81,14 +83,14 @@ export function shortcutRecipes(objects: Definition[]) {
     'Upload a file',
     'files',
     { file: 'Shortcut Input' },
-    'Accept files in the Share Sheet. Send Form data with a File field named file. Then POST JSON to /api/v1/records with kind notes, a title and body [File](/api/v1/files/ID), replacing ID with the returned id.',
+    `Accept files in the Share Sheet. Send Form data with a File field named file. Then POST JSON to /api/v1/records with kind ${notes?.slug}, a title and body [File](/api/v1/files/ID), replacing ID with the returned id.`,
     ['files.upload', 'records.create'],
   )
   add(
     journal,
     'Open daily journal',
     'daily',
-    { date: 'YYYY-MM-DD' },
+    { date: 'YYYY-MM-DD', kind: journal?.slug },
     'Format Current Date as yyyy-MM-dd. Open the result at /#/page/ followed by its id.',
     ['records.read', 'records.create'],
   )
@@ -96,7 +98,7 @@ export function shortcutRecipes(objects: Definition[]) {
     notes,
     'Find notes',
     'search',
-    { q: 'Search term', kind: 'notes' },
+    { q: 'Search term', kind: notes?.slug },
     'Ask for Input, then Quick Look the returned excerpts.',
     ['records.read', 'search.read'],
   )

@@ -14,6 +14,8 @@ The canonical repository is public. Build from a reviewed commit of protected `m
 2. Run the non-publishing rehearsal below. Review the generated source archive and licenses, checksums, dependency and secret scans and CodeQL results. CI checks Git, Helm, Docker and archive paths with synthetic files. From a clean build run `node tools/check-distribution.ts --docker` after `bash tools/release-assets.sh` to repeat the distribution checks.
 3. Run `bash tools/github-controls.sh --verify-public` and confirm the dependency review step on a public PR. A branch in this repository is sufficient. GitHub asks for workflow approval if an external contributor submits a fork PR. Check the private report form and GHCR package visibility for the image and `charts/lifebase` before announcing downloads. New packages start private.
 
+The production filesystem uses signed Wolfi packages with their installed package database, the pinned Node binary and three source-built PostgreSQL utilities with libpq. Check [PostgreSQL security updates](https://www.postgresql.org/support/security/) separately: the OS scanner cannot track a source build. Update the upstream archive, checksum and expected version together. CI checks the running tools against that source and includes them in both SPDX inventories. Promotion rejects a missing or nonempty vulnerability inventory for either architecture.
+
 ## Review policy
 
 The required gate includes the [website and documentation checks](SITE.md). The website deploys automatically when `main` passes that gate. Registry publication needs its own dispatch and owner approval.
@@ -44,7 +46,7 @@ The cache suite starts a disposable Valkey instance from the optional overlay. C
 
 Run **Lifebase → Run workflow** on `main` with **publish unchecked** for the hosted rehearsal. Nightly and manual jobs include backups, three browser engines, scale, performance and previous-version upgrade tests; push and manual runs test both native Linux architectures. Review Trivy output, SPDX inventories, test evidence, quality/coverage and OpenAPI assets. If a required job fails, fix and restart from the reviewed commit.
 
-Leave **publish_image** and **deploy_site** unchecked too. Record the full SHA and run ID. Manual runs also upgrade from the signed pre-RC image, exercise five APIs and two workers through rolling replacements and save `vulnerabilities-ARCH.json` in each image artifact. Review every severity and unfixed advisory before approving a release. The non-publishing gate exercises final packaging with both SPDX inventories and a synthetic index digest. It checks rendered Helm and Compose images and verifies every checksum. This digest is only a test fixture. Only promotion uses the signed index.
+Leave **publish_image** and **deploy_site** unchecked too. Record the full SHA and run ID. Manual runs also upgrade from the signed pre-RC and RC1 images, upgrade the published RC1 chart, exercise five APIs and two workers through rolling replacements and save `vulnerabilities-ARCH.json` in each image artifact. Review every severity and unfixed advisory before approving a release. The non-publishing gate exercises final packaging with both SPDX inventories and a synthetic index digest. It checks rendered Helm and Compose images and verifies every checksum. This digest is only a test fixture. Only promotion uses the signed index.
 
 To test the Helm chart, import a local image into a disposable cluster. The check creates and deletes its own namespace in the context you name:
 
@@ -76,7 +78,7 @@ Copy `dist/release/compose.yaml` and `dist/release/env.example` to a fresh direc
 
 ## Promote
 
-For the first candidate, `2026.12.0-rc.1`, review the existing changelog. For later releases, fetch tags on a clean branch from `main` and run `pnpm release:next`, or `pnpm release:next --rc` for a candidate. It sets the version in `package.json` and `deploy/helm/lifebase/Chart.yaml` and drafts a `CHANGELOG.md` entry from the commits since the last release. CI rejects the draft until you replace its TODO line. A candidate and its stable release share a number within a month; a release in a later month starts at `.0`. Include actual changes, breaking changes, migrations, recovery guidance and known limitations. Review `pnpm release:notes` and the CI summary, then open a pull request. Merge only after CI and review.
+Fetch tags on a clean branch from `main` and run `pnpm release:next`, or `pnpm release:next --rc` for a candidate. It sets the version in `package.json` and `deploy/helm/lifebase/Chart.yaml` and drafts a `CHANGELOG.md` entry from the commits since the last release. CI rejects the draft until you replace its TODO line. A candidate and its stable release share a number within a month; a release in a later month starts at `.0`. Include actual changes, breaking changes, migrations, recovery guidance and known limitations. Review `pnpm release:notes` and the CI summary, then open a pull request. Merge only after CI and review.
 
 To publish, the owner dispatches **Lifebase** on protected public `main` with **publish checked** and **version** equal to the exact package version without `v`. Review the full run, commit, version and evidence, then approve the `release` deployment. The same owner can dispatch and approve while there is a single maintainer. Admin bypass is disabled. A new attempt needs a fresh dispatch and approval.
 
@@ -85,6 +87,40 @@ The promotion job checks both tested archives, SPDX inventories, version, revisi
 Verify the downloaded files, image, signatures and readiness on a clean host using [UPGRADES.md](UPGRADES.md). Confirm the release tag points to the checked SHA and inspect both platforms with `docker buildx imagetools inspect`. Test a backup, restore drill and collector delivery before announcing.
 
 If promotion fails after a registry write, inspect the staged index and existing tags before retrying. Do not overwrite a version or reuse a tag with different bytes. Repair missing assets from the original attested build or issue a newer release. For a bad release, mark the affected version in release notes, direct operators to the previous verified digest and pre-upgrade recovery point, and publish a fix.
+
+If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
+
+## RC2 verification record
+
+[v2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2) was published on December 22, 2026 as an immutable prerelease. [Install or upgrade](UPGRADES.md) and [report an independent result](https://github.com/dillonbrowne/lifebase/issues/48).
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `425f81ec4cdb33f42df5a1e9b4a545843be4ffbc` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/85462570) | `sha256:468c5912d5d013b9cba71675f10d0aca421e99a27d59da0636d6893bf2e7ac65` |
+| OCI chart manifest | `sha256:001cb781dc8eaf79dd29582f9cc220a46ff78fb1d37e9bee20de64583ddf7e60` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/85462636) | `sha256:209b2b1a9be0dbe0ab78b2aa48bf15d859299a5ca03836bfb38f0838b1016dc4` |
+
+The [publication run](https://github.com/dillonbrowne/lifebase/actions/runs/51182831635) verified upgrades and rollback from the public RC1 image on both architectures. Both RC2 inventories contain `domutils` 4.1.0 and both vulnerability scans returned zero findings at publication.
+
+All 27 public downloads matched their attestations. The signed OCI chart matched the downloaded archive. A clean Compose install retained records, attachments, sessions, passkeys and sync cursors through split Compose, Helm with one and five APIs, and a return to combined Compose. The standalone client, backup, restore and access revocation checks passed.
+
+## RC1 verification record
+
+[v2026.12.0-rc.1](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.1) was published on December 22, 2026 as an immutable prerelease.
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `3ffdc7dd43a1afcee5e18076022deee85ec61c23` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/85349424) | `sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821` |
+| OCI chart manifest | `sha256:369c7f68c32d923b9916b4a3ddd6ae9dd42962da510c5faaba55fc6f448ecf02` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/85349572) | `sha256:a9ec6d7106703abe89e12e30447aa0164afa0d4c7b63a8b0643ced7d4691e386` |
+
+The [original run](https://github.com/dillonbrowne/lifebase/actions/runs/51130624354) signed the image and attested 27 files before Helm failed to tag the uploaded chart. The [approved recovery](https://github.com/dillonbrowne/lifebase/actions/runs/51145260564) signed the original chart. GitHub denied the workflow token permission to create the release, so the owner account completed the release step with the same attested files and source commit.
+
+GitHub release verification, anonymous downloads, both signatures and the chart archive comparison passed. The downloaded client type-checked and read a custom collection. A fresh Compose installation retained records, revisions, access and attachments through split Compose, Helm with one and five APIs, and a return to combined Compose. These were controlled tests on one host. Independent installations and the observation period are separate requirements.
+
+**Dependency update:** Both RC1 inventories contain `domutils` 3.2.2. Five denial-of-service advisories cover [subset removal](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [search](https://github.com/advisories/GHSA-qx47-vpjg-465w), [text extraction](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [element lookup](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj) and [node comparison](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp). The Exchange parser uses streaming callbacks, and review of the IMAP Notes conversion path found no calls to the affected helpers. [Upgrade to RC2](UPGRADES.md#upgrade-an-installation) for the fixed dependency.
 
 ## Qualify a candidate for stable
 

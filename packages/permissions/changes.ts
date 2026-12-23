@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as same } from 'node:util'
+import { governed } from '../contracts/features'
 import type { Definition, Entry, Patch } from '../contracts'
 import { principal } from '../db'
 import { Problem } from '../core/service'
@@ -6,6 +7,10 @@ import { canReadAllFields, fieldAllowed, globalPermission, permits, requireActio
 import { conversionChecks } from './conversion'
 
 export function checkDefinition(next: Definition, old?: Definition, creating = new Set<string>()) {
+  if (old && !same(governed(old), governed(next)))
+    throw new Problem('Use the installer for governed capabilities', 403)
+  if (principal().policy && !same(old?.recipe, next.recipe) && (old || next.recipe?.features.length))
+    throw new Problem('Workspace administrator required to configure features', 403)
   if (old && !same(old.module, next.module))
     throw new Problem('Use the module installer to change bindings', 403)
   if (

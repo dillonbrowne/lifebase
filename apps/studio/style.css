@@ -971,6 +971,14 @@ main,
   padding-top: 12px;
   gap: 8px;
 }
+.recipeList {
+  max-height: min(32vh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.recipeList label {
+  min-height: 44px;
+}
 .kit {
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
@@ -2244,5 +2252,241 @@ textarea.source {
   }
   .page .property.brief {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+.inventoryContents {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+.inventoryContents > .action {
+  display: flex;
+  gap: 12px;
+  min-height: 48px;
+  padding: 5px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.inventoryContents > .action:hover {
+  background: var(--soft);
+}
+.inventoryContents img {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.scanEntry input {
+  flex: 1;
+  min-width: 0;
+}
+.viewfinder {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  height: min(46dvh, 380px);
+}
+.viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.viewfinder > span {
+  position: absolute;
+  inset: 26% 10%;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax #0006;
+  pointer-events: none;
+}
+.viewfinder > button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+}
+.scanner[hidden] {
+  display: none;
+}
+.inventoryPhoto {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.draftItems .disclosure,
+.itemForm .disclosure {
+  margin: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .takePhoto {
+    display: none;
+  }
+}
+.stack.destination,
+.stack.readPhoto {
+  gap: 6px;
+}
+.draftItems .panel {
+  padding: 10px;
+  gap: 8px;
+}
+.draftItems .quantityField {
+  width: 68px;
+  flex: none;
+}
+.stack.labelChoices {
+  gap: 4px;
+  max-height: 38dvh;
+  overflow: auto;
+}
+.labelChoices .row {
+  min-height: 32px;
+}
+.inventoryLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid #999;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.inventoryLabel img {
+  width: 26mm;
+  height: 26mm;
+  flex: none;
+}
+.inventoryLabel div {
+  min-width: 0;
+}
+.inventoryLabel strong,
+.inventoryLabel span {
+  display: block;
+}
+.inventoryLabel span {
+  font-size: 12px;
+}
+.printSheet {
+  display: none;
+}
+@media (max-width: 700px) {
+  .modal:has(.inventoryTool, .itemForm) {
+    inset: 0;
+    transform: none;
+    width: 100%;
+    top: var(--visible-top, 0);
+    bottom: auto;
+    height: var(--visible-height, 100dvh);
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .modal:has(.itemForm, .inventoryTool .formFooter, .inventoryTool.recordForm) {
+    padding-bottom: 0;
+  }
+  :is(.itemForm, .inventoryTool) .formFooter {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .inventoryActions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .inventoryActions > button {
+    flex-direction: column;
+    gap: 5px;
+    height: auto;
+    min-height: 60px !important;
+    padding: 8px 4px;
+    font-size: 13px;
+    white-space: normal;
+  }
+}
+/* Phones either way up, and tablets. */
+@media (max-width: 700px), (pointer: coarse) {
+  .modal:has(.inventoryTool, .itemForm)
+    :is(.dialogHead button, .btn, .selectTrigger, summary, .filePicker) {
+    min-height: 44px;
+  }
+  /* iPhone zooms the page when a smaller field takes focus. */
+  .modal:has(.inventoryTool, .itemForm) :is(input:not(.checkbox), textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .modal:has(.inventoryTool, .itemForm) :is(label.row, .labelChoices .row) {
+    min-height: 44px;
+  }
+  .modal:has(.inventoryTool, .itemForm) :is(.dialogHead button, .draftItems .panel > .row > button) {
+    min-width: 44px;
+  }
+  .draftItems .includeItem {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+  }
+  .draftItems .checkbox {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+  .draftItems .panel > .row {
+    gap: 6px;
+  }
+  .draftItems .quantityField {
+    width: 56px;
+  }
+  .inventoryActions > button {
+    min-height: 44px;
+  }
+}
+/* A phone on its side: camera on the left, controls on the right. */
+@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  .modal:has(.inventoryTool, .itemForm) {
+    inset: 0;
+    transform: none;
+    width: 100%;
+    height: var(--visible-height, 100dvh);
+    max-height: none;
+    border-radius: 0;
+  }
+  .viewfinder {
+    height: 62dvh;
+  }
+  .inventoryTool:has(.viewfinder):has(.scanner:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .inventoryTool > .scanner {
+    grid-row: 1 / span 6;
+  }
+}
+@media print {
+  body:has(> .printSheet) > :not(.printSheet) {
+    display: none !important;
+  }
+  html:has(.printSheet),
+  body:has(> .printSheet) {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .printSheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80mm, 1fr));
+    gap: 4mm;
+  }
+  .printSheet .inventoryLabel {
+    break-inside: avoid;
   }
 }

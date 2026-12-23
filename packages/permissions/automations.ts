@@ -61,7 +61,9 @@ export async function automationAllowed(
   creating: boolean,
   personal = false,
   required?: 'finance.post' | 'codex.approve',
+  task?: { kind: string; status: string; due: string },
 ) {
+  if (item.action === 'task' && !task) return false
   const caller = principal()
   const [bound] = await tx.execute(
     personal
@@ -77,8 +79,7 @@ export async function automationAllowed(
     credential: item.id,
     restrictions: bound['restrictions'],
   })
-  const source = rule(r.kind, agent),
-    target = rule('tasks', agent)
+  const source = rule(r.kind, agent)
   if (
     required &&
     (source?.readFields || !permits(required, r.kind, agent) || !permits(required, r.kind))
@@ -101,13 +102,15 @@ export async function automationAllowed(
   )
     return false
   if (item.action === 'task') {
+    if (!task) return false
+    const target = rule(task.kind, agent)
     if (
       !allowed('records:create') ||
-      !permits('records.create', 'tasks') ||
-      !permits('records.create', 'tasks', agent) ||
-      !['$title', '$links', 'status', 'due'].every(
+      !permits('records.create', task.kind) ||
+      !permits('records.create', task.kind, agent) ||
+      !['$title', '$links', task.status, task.due].every(
         (k) =>
-          fieldAllowed('tasks', k, true) && (!target?.writeFields || target.writeFields.includes(k)),
+          fieldAllowed(task.kind, k, true) && (!target?.writeFields || target.writeFields.includes(k)),
       )
     )
       return false

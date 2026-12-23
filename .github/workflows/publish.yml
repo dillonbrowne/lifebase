@@ -12,7 +12,7 @@ permissions: {}
 concurrency: lifebase-registry
 jobs:
   promote:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
+    if: inputs.version != '' && github.event_name == 'workflow_dispatch' && github.repository == 'dillonbrowne/lifebase' && github.ref == 'refs/heads/main' && github.ref_protected && !github.event.repository.private && github.actor == 'dillonbrowne' && github.triggering_actor == 'dillonbrowne'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     environment: release
@@ -61,6 +61,7 @@ jobs:
           cd images
           for arch in amd64 arm64; do
             sha256sum -c "$arch.sha256"
+            jq -e '. == []' "vulnerabilities-$arch.json"
             jq -e '.spdxVersion and (.packages | length > 0)' "sbom-$arch.spdx.json"
             docker load -i "$arch.tar"
             test "$(docker image inspect "lifebase:$arch" -f '{{.Architecture}}')" = "$arch"
@@ -142,32 +143,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
-          mkdir published
-          pull() { helm pull "oci://$CHART" --version "$VERSION" -d published > chart.log 2>&1; }
-          if ! pull; then
-            # The first release has no package yet. A login that may push may also
-            # pull, so denied means missing here, or the push below fails too.
-            grep -Eiq 'not found|manifest unknown|name unknown|404|denied|403' chart.log || { cat chart.log >&2; exit 1; }
-            helm push "dist/release/lifebase-$VERSION.tgz" "oci://${CHART%/*}"
-            pull
-          fi
-          # Never sign contents different from the attested release archive.
-          cmp "dist/release/lifebase-$VERSION.tgz" "published/lifebase-$VERSION.tgz"
-          tar -xzOf "published/lifebase-$VERSION.tgz" lifebase/values.yaml | grep -Fqx "  digest: $RELEASE_DIGEST"
-          digest=$(sed -n 's/^Digest: //p' chart.log)
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          cosign sign --yes "$CHART@$digest"
-          cosign verify --certificate-identity-regexp '^https://github\.com/dillonbrowne/lifebase/\.github/workflows/(ci|publish)\.yml@refs/heads/main$' --certificate-oidc-issuer https://token.actions.githubusercontent.com "$CHART@$digest"
+          bash tools/publish-chart.sh
       - name: Publish GitHub Release
         if: '!inputs.image_only'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          args=(--latest)
-          if [[ "$VERSION" == *-* ]]; then args=(--prerelease --latest=false); fi
-          printf '\n### Verified build\n\nImage: %s@%s\n\nHelm chart: oci://%s, version %s\n\nCommit: %s. Verify SHA256SUMS and read UPGRADES.md before upgrading.\n' "$IMAGE" "$RELEASE_DIGEST" "$CHART" "$VERSION" "$GITHUB_SHA" >> release-notes.md
-          gh release create "v$VERSION" dist/release/* --target "$GITHUB_SHA" --title "Lifebase $VERSION" --notes-file release-notes.md "${args[@]}"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" | jq -e '.immutable and (.draft | not)'
+        run: bash tools/publish-release.sh

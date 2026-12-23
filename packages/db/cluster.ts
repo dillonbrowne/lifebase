@@ -175,7 +175,10 @@ export async function openControl(migrate = runtime.migrate) {
     [keys.account, env['LIFEBASE_PASSWORD'] ?? '', runtime.origin],
     row?.value,
   )
-  if (!signature || (!row && !migrate)) throw Error('Inconsistent deployment secrets or public origin')
+  if (!signature || (!row && !migrate))
+    throw Object.assign(Error('Inconsistent deployment secrets or public origin'), {
+      code: 'DEPLOYMENT_SETTINGS_CHANGED',
+    })
   await refreshSelection()
   // Bind only after verifying an existing installation's encrypted settings.
   // A failed first migration must be retryable with the correct key.

@@ -19,10 +19,12 @@ import {
   Layers,
   PanelRight,
   SquarePen,
+  ScanBarcode,
   Inbox,
   Search,
 } from 'lucide-react'
 import { Toaster } from 'sonner'
+import { inventoryObject, placeType } from '../../packages/contracts/inventory'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { Sidebar, setCollapsed, useDesktop } from './Sidebar'
@@ -151,7 +153,11 @@ function Studio() {
     path = useLocation().pathname
   const [section = 'home', id = ''] = path.slice(1).split('/')
   const { data: directory } = useDirectory()
-  const permissions = useMemo(() => capabilities(api.account, directory), [directory])
+  const permissions = useMemo(
+    () => capabilities(api.account, directory, w.objects),
+    [directory, w.objects],
+  )
+  const capture = permissions.capture ?? ''
   const canWrite = permissions.create
   const space = directory?.spaces.find((x) => section === 'space' && x.id === id)
   const subset = new Set(
@@ -180,6 +186,10 @@ function Studio() {
           : all.filter((x) => subset.has(x.id))
   const title =
     r?.title ?? view?.label ?? space?.name ?? def?.label ?? titles[screen] ?? 'Page unavailable'
+  // Only the scan shortcut depends on module availability. Toggling inventory in
+  // Settings must not trigger the navigation effect and close the dialog.
+  const inventory = screen === 'scan' ? inventoryObject(w.objects)?.slug : undefined
+  const scanning = def?.enabled && permissions.createKind(def.slug) ? inventoryObject([def]) : undefined
   const desktop = useDesktop()
   const compact = desktop && s.collapsed
   const drawer = !desktop && s.mobile
@@ -210,21 +220,27 @@ function Studio() {
           if (desktop) setCollapsed(!s.collapsed)
           else s.sidebar(!s.mobile)
         } else if (k !== hot.capture || canWrite)
-          show(k === hot.capture ? 'capture' : 'search', k === hot.capture ? 'notes' : '')
+          show(k === hot.capture ? 'capture' : 'search', k === hot.capture ? capture : '')
       }
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [s, w.prefs.shortcuts, canWrite, desktop])
+  }, [s, w.prefs.shortcuts, canWrite, desktop, capture])
+  const captureRoute = screen === 'capture' ? capture : ''
   useEffect(() => {
     close()
     if (sessionStorage.getItem('devicePair')) show('settings', 'Device sync')
     document.querySelector('main')?.scrollTo(0, 0)
     if (screen === 'capture' || screen === 'search') {
       history.replace('/home')
-      window.requestAnimationFrame(() => show(screen, screen === 'capture' ? 'notes' : ''))
+      window.requestAnimationFrame(() => show(screen, captureRoute))
     }
-  }, [path, screen])
+    // A Home Screen shortcut or bookmark can open the scanner directly.
+    if (screen === 'scan') {
+      history.replace(inventory ? '/object/' + inventory : '/home')
+      if (inventory) window.requestAnimationFrame(() => show('inventory', `scan::${inventory}`))
+    }
+  }, [path, screen, inventory, captureRoute])
   const current = r && !r.favorite ? 'object/' + r.kind : path.slice(1) || 'home'
   const objects = sortedObjects(w).filter((x) => x.enabled)
   return (
@@ -377,6 +393,14 @@ function Studio() {
                 <Suspense>
                   <Page key={id} r={r} />
                 </Suspense>
+              ) : def?.module && !def.enabled && screen === 'object' ? (
+                <div className="content">
+                  <h1>{def.label}</h1>
+                  <p>
+                    This collection is disabled. A workspace administrator can enable it in Settings →
+                    Modules.
+                  </p>
+                </div>
               ) : def && screen !== 'page' ? (
                 <Collection key={path} d={def} saved={view} />
               ) : (
@@ -384,7 +408,7 @@ function Studio() {
                   <div className="row between">
                     <h1>{title}</h1>
                     {screen === 'inbox' && canWrite ? (
-                      <Button onClick={() => show('capture', 'notes')}>
+                      <Button onClick={() => show('capture', capture)}>
                         <SquarePen />
                         Capture
                       </Button>
@@ -430,11 +454,25 @@ function Studio() {
                 <Search />
                 Search
               </Button>
-              {canWrite && (
-                <Button onClick={() => show('capture', 'notes')}>
-                  <SquarePen />
-                  Capture
+              {scanning ? (
+                <Button
+                  onClick={() =>
+                    show(
+                      'inventory',
+                      `scan:${r && placeType(scanning, r) !== 'Item' ? r.id : ''}:${scanning.slug}`,
+                    )
+                  }
+                >
+                  <ScanBarcode />
+                  Scan
                 </Button>
+              ) : (
+                canWrite && (
+                  <Button onClick={() => show('capture', capture)}>
+                    <SquarePen />
+                    Capture
+                  </Button>
+                )
               )}
               <Button
                 variant="ghost"
@@ -479,6 +517,11 @@ if (root)
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
       <PromptHost />
-      <Toaster position="bottom-right" closeButton />
+      <Toaster
+        position="bottom-right"
+        closeButton
+        // Stay clear of the navigation and form buttons at the bottom of a phone.
+        mobileOffset={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}
+      />
     </QueryClientProvider>,
   )

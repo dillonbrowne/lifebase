@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi'
 import { and, desc, eq, gt, sql } from 'drizzle-orm'
 import { db, records, revisions, config, types } from '../../packages/db'
+import { findFeature } from '../../packages/contracts/features'
 import {
   state,
   workspaceChanges,
@@ -11,6 +12,7 @@ import {
   define,
   queryRecords,
   installModule,
+  setModuleEnabled,
   createOnce,
   dailyNote,
   bulkEdit,
@@ -147,6 +149,18 @@ app.openapi(
   }),
   async (c) => c.json(await installModule(c.req.valid('json')), 200),
 )
+app.openapi(
+  route('setModuleEnabled', 'Objects', 'Enable or disable all collections in a module', 'owner', {
+    method: 'patch',
+    path: `${base}/modules/{id}`,
+    request: {
+      params: z.object({ id: key }),
+      ...body(z.strictObject({ enabled: z.boolean() })),
+    },
+    responses: ok(success),
+  }),
+  async (c) => c.json(await setModuleEnabled(c.req.valid('param').id, c.req.valid('json').enabled), 200),
+)
 const page = z.object({
   kind: key.optional(),
   after: id.optional(),
@@ -209,10 +223,11 @@ app.openapi(
   route('dailyNote', 'Records', 'Open or create a daily note atomically', 'write', {
     method: 'post',
     path: `${base}/daily`,
-    request: body(z.object({ date: z.iso.date() })),
+    request: body(z.object({ date: z.iso.date(), kind: key.optional() })),
     responses: ok(record),
   }),
-  async (c) => c.json(await dailyNote(c.req.valid('json').date, c.var.actor), 200),
+  async (c) =>
+    c.json(await dailyNote(c.req.valid('json').date, c.var.actor, c.req.valid('json').kind), 200),
 )
 app.openapi(
   route('bulkEdit', 'Records', 'Edit up to 100 records atomically', 'write', {
@@ -233,15 +248,17 @@ app.openapi(
   async (c) => {
     const r = await get(c.req.valid('param').id)
     requireAction('records.duplicate', r.kind)
-    if (r.folderPath) {
-      const d = (await metadata(db, true)).objects.find((x) => x.slug === r.kind)
-      if (!d || !hierarchyEnabled(d)) delete r.folderPath
-    }
+    const [row] = await db.select().from(types).where(eq(types.slug, r.kind))
+    const d = row?.value
+    if (r.folderPath && (!d || !hierarchyEnabled(d))) delete r.folderPath
+    const data = { ...r.data }
+    const date = findFeature(d, 'daily')?.fields['date']
+    if (date) delete data[date]
     return c.json(
       await save(
         {
           ...r,
-          data: r.kind === 'journal' ? {} : r.data,
+          data,
           title: r.title.slice(0, 293) + ' (copy)',
           trashed: false,
         },

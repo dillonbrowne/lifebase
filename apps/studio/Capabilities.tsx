@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { isFinancial, selectFeature } from '../../packages/contracts/features'
 import type { Directory } from '../../packages/contracts/access'
 import type { Definition } from '../../packages/contracts'
 import type { Action, WorkspaceAction } from '../../packages/contracts/permissions'
@@ -6,7 +7,7 @@ import { conversionChecks } from '../../packages/permissions/conversion'
 
 // A single snapshot for menus, drag targets, shortcuts, tables and the editor.
 // The server always rechecks the current grant on write.
-export function capabilities(account: boolean, d?: Directory) {
+export function capabilities(account: boolean, d?: Directory, objects: Definition[] = []) {
   const owner = !account || d?.role === 'owner'
   const admin = owner || d?.administrator === true
   const writer = admin || d?.role === 'editor'
@@ -35,15 +36,24 @@ export function capabilities(account: boolean, d?: Directory) {
     createKind(d.slug) &&
     allow(d.slug, 'schema.read') &&
     fullRead(d.slug) &&
-    d.module?.id !== 'finance'
+    d.recipe?.offline !== false &&
+    !isFinancial(d)
   const field = (kind: string, key: string) =>
     !d?.policy || rule(kind)?.writeFields?.includes(key) !== false
   const create = writer && (!d?.policy || d.policy.objects.some((x) => createKind(x.kind)))
-  const dailyNote =
-    createKind('journal') &&
-    allow('journal', 'records.read') &&
-    field('journal', 'date') &&
-    rule('journal')?.readFields?.includes('date') !== false
+  const writableObjects = objects.filter((o) => o.enabled && createKind(o.slug))
+  const capture = selectFeature(writableObjects, 'capture')?.slug
+  const task = selectFeature(writableObjects, 'completion')
+  const daily = selectFeature(objects, 'daily')
+  const date = daily?.instance?.fields['date']
+  const dailyNote = !!(
+    daily &&
+    date &&
+    createKind(daily.slug) &&
+    allow(daily.slug, 'records.read') &&
+    field(daily.slug, date) &&
+    rule(daily.slug)?.readFields?.includes(date) !== false
+  )
   const design = (kind: string) =>
     !d?.policy
       ? admin
@@ -77,6 +87,8 @@ export function capabilities(account: boolean, d?: Directory) {
     captureLocally,
     convert,
     dailyNote,
+    capture,
+    task,
     design,
     field,
     edit,

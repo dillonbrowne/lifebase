@@ -50,6 +50,8 @@ const expected = [
   'recovery.webp',
 ]
 assert.deepEqual(assets.sort(), expected.sort(), 'Missing or unexpected files in release staging')
+const install = readFileSync(join(out, 'UPGRADES.md'), 'utf8')
+assert.deepEqual(install.match(/^TAG=.*$/gm), [`TAG=v${manifest.version}`], 'Wrong download tag')
 const license = readFileSync('LICENSE', 'utf8')
 assert.equal(readFileSync(join(out, 'LICENSE'), 'utf8'), license)
 for (const kind of ['client', 'source']) {

@@ -18,7 +18,7 @@ build() {
   local cache=(--cache-from "type=gha,version=2,scope=$scope")
   # Refresh OS packages on the scheduled build even if no sources changed.
   if [[ "$GITHUB_EVENT_NAME" == schedule && "$mode" == max ]]; then
-    cache+=(--no-cache-filter runtime)
+    cache+=(--no-cache-filter 'filesystem,pgtools,runtime')
   fi
   if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REF_PROTECTED" == true &&
         "$GITHUB_REPOSITORY" == dillonbrowne/lifebase ]]; then
@@ -65,11 +65,15 @@ scan() {
     # Review all severities, including unfixed advisories. Never archive secret matches.
     trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
       --scanners vuln --format json "$image" |
-      jq -e '[.Results[] | .Vulnerabilities[]? | {VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Status}]' > "vulnerabilities-$ARCH.json"
+      jq -e 'select(.Metadata.OS.Family == "wolfi" and any(.Results[]; .Class == "os-pkgs") and any(.Results[]; .Class == "lang-pkgs")) |
+        [.Results[] | .Vulnerabilities[]? | {VulnerabilityID, PkgName, InstalledVersion, FixedVersion, Severity, Status}]' > "vulnerabilities-$ARCH.json"
     jq 'group_by(.Severity) | map({severity: .[0].Severity, count: length})' "vulnerabilities-$ARCH.json"
+    trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+      --scanners secret --exit-code 1 "$image"
+  else
+    trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
+      --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
   fi
-  trivy image --image-src docker --cache-dir "$RUNNER_TEMP/trivy" --timeout 10m \
-    --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$image"
   summary "Trivy vulnerabilities and secrets: $((SECONDS - start))s"
 }
 
@@ -112,6 +116,17 @@ if [[ -n "$base" ]]; then
     public=ghcr.io/dillonbrowne/lifebase@sha256:6a546aa3083bfd71164f7057bf1f8a8f439f95a5e6098ebc711cbec215036842
     docker pull "$public"
     compose "$public"
+    # Exercise the actual public RC1 bytes, including its chart's image pin.
+    rc1=ghcr.io/dillonbrowne/lifebase@sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821
+    docker pull "$rc1"
+    compose "$rc1"
+    if [[ "$ARCH" == amd64 ]]; then
+      archive="$RUNNER_TEMP/lifebase-2026.12.0-rc.1.tgz"
+      helm pull oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.1 -d "$RUNNER_TEMP"
+      echo "b1c68b185c99d9eb4fb9fe44e00a48dd0173a62f6976d9753e410c40cb1c542b  $archive" | sha256sum -c -
+      node tools/chart-check.mjs --context kind-chart --image "$image" \
+        --previous-chart "$archive" --previous-image "${rc1%@*}:2026.12.0-rc.1"
+    fi
   fi
 fi
 if (( $(available) < 8 * 1024 * 1024 )); then

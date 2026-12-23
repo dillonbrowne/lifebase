@@ -13,6 +13,13 @@ import {
   pushCommand,
 } from '../contracts/sync'
 import { codexQuery, codexResult, moduleRun, type CodexQuery } from '../contracts/productivity'
+import {
+  barcodeProduct,
+  inventoryAdd,
+  inventoryAdded,
+  photoDraft,
+  type PhotoMode,
+} from '../contracts/inventory'
 import { oidcTeam, serviceStatus } from '../contracts/permissions'
 import {
   keyInfo,
@@ -362,6 +369,29 @@ export class Lifebase {
   runModule(input: z.input<typeof moduleRun>) {
     return this.request('/modules/run', record, 'POST', moduleRun.parse(input))
   }
+  addInventory(input: z.input<typeof inventoryAdd>, idempotencyKey?: string) {
+    return this.request(
+      '/inventory/items',
+      inventoryAdded,
+      'POST',
+      inventoryAdd.parse(input),
+      undefined,
+      idempotencyKey,
+    )
+  }
+  readInventoryPhoto(file: File, mode: PhotoMode = 'contents', kind?: string) {
+    const data = new FormData()
+    data.set('file', file)
+    return this.request(
+      '/inventory/photo?mode=' + mode + (kind ? '&kind=' + encodeURIComponent(kind) : ''),
+      photoDraft,
+      'POST',
+      data,
+    )
+  }
+  lookupBarcode(code: string, kind?: string) {
+    return this.request('/inventory/barcode', barcodeProduct, 'POST', { code, kind })
+  }
   create(data: Input, idempotencyKey?: string) {
     return this.request('/records', record, 'POST', data, undefined, idempotencyKey)
   }
@@ -398,8 +428,8 @@ export class Lifebase {
   duplicate(id: string) {
     return this.request(`/records/${id}/duplicate`, record, 'POST')
   }
-  daily(date: string) {
-    return this.request('/daily', record, 'POST', { date })
+  daily(date: string, kind?: string) {
+    return this.request('/daily', record, 'POST', { date, kind })
   }
   bulk(changes: { id: string; patch: Patch }[]) {
     return this.request('/records/bulk', z.array(record), 'POST', changes)
@@ -429,8 +459,10 @@ export class Lifebase {
         pending: z.number(),
         failed: z.number(),
         chat: z.string(),
+        vision: z.string().default(''),
         protected: z.boolean(),
         embeddingName: z.string(),
+        productLookup: z.boolean().default(false),
       }),
     )
   }
@@ -550,11 +582,14 @@ export class Lifebase {
   install(data: z.input<typeof moduleSchema>) {
     return this.request('/modules', moduleSchema, 'POST', moduleSchema.parse(data))
   }
-  feed(data: { format: 'ics' | 'vcf'; text: string }) {
+  setModuleEnabled(id: string, enabled: boolean) {
+    return this.request('/modules/' + encodeURIComponent(id), result, 'PATCH', { enabled })
+  }
+  feed(data: { format: 'ics' | 'vcf'; text: string; kind?: string | undefined }) {
     return this.request('/import/feed', z.object({ count: z.number() }), 'POST', data)
   }
-  notion(id: string) {
-    return this.request('/notion', z.object({ count: z.number() }), 'POST', { id })
+  notion(id: string, kind?: string) {
+    return this.request('/notion', z.object({ count: z.number() }), 'POST', { id, kind })
   }
   preview(w: Workspace, replace = false) {
     return this.request('/import/preview', z.object({ count: z.number() }), 'POST', {

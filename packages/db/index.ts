@@ -451,11 +451,68 @@ const migrations = [
       primary key(connection,client), unique(connection,slot));
     alter table exchange_clients enable row level security;
     create policy own_client on exchange_clients using(connection::text=current_setting('lb.credential',true));`,
+  sql`create function lb_governance(d jsonb) returns jsonb language sql immutable as $$
+    select case when d ? 'recipe' then
+      (select f from jsonb_array_elements(d#>'{recipe,features}') f where f->>'type' in ('transactions','accounts','credit_cards','budgets','standards') limit 1)
+    when d#>>'{module,id}'='finance' or (d#>>'{module,id}'='codex' and d#>>'{module,source}'='standards')
+      then jsonb_build_object('type',d#>>'{module,source}','fields',d#>'{module,fields}') end
+  $$;
+  create or replace function lb_guard_postings() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+    declare binding jsonb; target uuid;
+    begin
+      if tg_op='UPDATE' then
+        if old.value is not distinct from new.value and old.kind=new.kind then return new; end if;
+        select lb_governance(value) into binding from object_types where tenant=old.tenant and slug=old.kind;
+        if binding->>'type'='transactions' and old.value->'data'->>(binding#>>'{fields,status}')='Posted' then
+          raise exception 'Immutable posting' using errcode='42501';
+        end if;
+      end if;
+      select lb_governance(value) into binding from object_types where tenant=new.tenant and slug=new.kind;
+      if binding->>'type'='transactions' and new.value->'data'->>(binding#>>'{fields,status}')='Posted' then
+        target=(new.value->'data'->(binding#>>'{fields,reverses}')->>0)::uuid;
+        if target is not null then insert into posted_reversals values(target,new.id); end if;
+      end if;
+      return new;
+    end $$;`,
+  // A projected column lets PostgreSQL arbitrate concurrent writes from every
+  // path (including ordinary edits, imports and restorations from trash).
+  sql`create function lb_daily_key(d jsonb) returns text language sql immutable as $$
+      select case when d ? 'recipe' then
+        (select f#>>'{fields,date}' from jsonb_array_elements(d#>'{recipe,features}') f where f->>'type'='daily' limit 1)
+        when d->>'slug'='journal' and not (d ? 'module') then 'date' end
+    $$;
+    alter table records add column daily_date text;
+    update records r set daily_date=r.value->'data'->>lb_daily_key(t.value)
+      from object_types t where r.tenant=t.tenant and r.kind=t.slug
+        and r.value->>'trashed'='false' and lb_daily_key(t.value) is not null;
+    -- Check after the whole statement, so swapping mapped dates is atomic.
+    alter table records add constraint daily_record unique(tenant,owner_id,kind,daily_date)
+      deferrable initially immediate;
+    drop index journal_day;
+    create function lb_project_date() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+    begin
+      if new.value->>'trashed'='true' then new.daily_date=null; return new; end if;
+      select new.value->'data'->>lb_daily_key(t.value) into new.daily_date
+        from object_types t where t.tenant=new.tenant and t.slug=new.kind;
+      return new;
+    end $$;
+    create trigger project_date before insert or update of kind,value,daily_date on records
+      for each row execute function lb_project_date();
+    create function lb_refresh_dates() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
+    begin
+      if lb_daily_key(old.value) is distinct from lb_daily_key(new.value) then
+        update records set daily_date=null where tenant=new.tenant and kind=new.slug;
+      end if;
+      return new;
+    end $$;
+    create trigger refresh_dates after update of value on object_types for each row execute function lb_refresh_dates();`,
 ]
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`
   if (Number(row?.['version']) > migrations.length)
-    throw Error('This database requires a newer Lifebase release')
+    throw Object.assign(Error('This database requires a newer Lifebase release'), {
+      code: 'DATABASE_TOO_NEW',
+    })
 }
 export async function checkSchema() {
   const [row] = await rootDB.$client`select max(version) as version from schema_migrations`
@@ -469,7 +526,9 @@ export async function migrate() {
     )
     const versions = await tx.execute<{ version: number }>(sql`select version from schema_migrations`)
     if (versions.some((row) => row.version > migrations.length))
-      throw Error('This database requires a newer Lifebase release')
+      throw Object.assign(Error('This database requires a newer Lifebase release'), {
+        code: 'DATABASE_TOO_NEW',
+      })
     for (const [index, migration] of migrations.entries()) {
       const version = index + 1
       if (versions.some((row) => row.version === version)) continue

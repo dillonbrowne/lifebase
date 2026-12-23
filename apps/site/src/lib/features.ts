@@ -25,8 +25,12 @@ export const features = [
       ],
       ['Ask AI', 'Get matching excerpts locally, or connect a chat model for written answers.'],
       [
+        'Photo to inventory',
+        'Photograph an open box and review a list of what is inside before saving. Use your chat model or a separate one for photos.',
+      ],
+      [
         'Your choice of model',
-        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search and chat.',
+        'OpenRouter, OpenAI, Ollama or a compatible service, chosen separately for search, chat and photos.',
       ],
       ['Financial privacy', 'Finance records are not sent to outside AI providers unless you opt in.'],
     ],
@@ -39,7 +43,7 @@ export const features = [
     items: [
       [
         'MCP server',
-        'Eight tools let AI assistants search, read, create and update records over OAuth or an API key.',
+        'AI assistants can search, read, create and update records over OAuth or an API key.',
       ],
       [
         'Structured memory',
@@ -187,6 +191,10 @@ export const features = [
         'Send a thought or task to Inbox from anywhere in Studio with a keyboard shortcut.',
       ],
       ['Photos and voice memos', 'Capture from your camera or record up to three minutes of audio.'],
+      [
+        'Barcode scanning',
+        'Add belongings with a phone camera or USB reader, then print QR labels for your boxes.',
+      ],
       ['Email to Inbox', 'Turn forwarded messages into notes with a mail forwarder.'],
       ['Daily journal', "Open or create today's entry in one step."],
       [
@@ -359,6 +367,7 @@ export const alternatives = [
       ['Exports', 'https://www.notion.com/help/export-your-content'],
       ['Offline pages', 'https://www.notion.com/help/use-pages-offline'],
       ['Property access', 'https://www.notion.com/help/database-property-access'],
+      ['Property types', 'https://www.notion.com/help/database-properties'],
     ],
   },
   {
@@ -368,6 +377,7 @@ export const alternatives = [
       ['Local files', 'https://obsidian.md/help/Files+and+folders/How+Obsidian+stores+data'],
       ['Bases', 'https://obsidian.md/help/bases'],
       ['Sync', 'https://obsidian.md/help/sync-notes'],
+      ['Barcode plugin', 'https://community.obsidian.md/plugins/qrcode-barcode-scanner'],
     ],
   },
   {
@@ -376,6 +386,7 @@ export const alternatives = [
     sources: [
       ['Self-hosting', 'https://baserow.io/docs/installation/install-with-docker'],
       ['Views', 'https://baserow.io/user-docs/overview-of-baserow-views'],
+      ['Field types', 'https://baserow.io/user-docs/baserow-field-overview'],
       ['Table exports', 'https://baserow.io/user-docs/export-tables'],
       ['Field permissions', 'https://baserow.io/blog/baserow-1-33-release-notes'],
     ],
@@ -457,6 +468,16 @@ export const comparison = [
     'Build it yourself',
     'Build it or use plugins',
     'Build it yourself',
+    'Not its purpose',
+    'Not its purpose',
+  ],
+  [
+    'Barcode scanning',
+    doc('inventory'),
+    'Built in, by camera or USB reader',
+    'Third-party tools',
+    'Community plugin, from images',
+    'Not built in',
     'Not its purpose',
     'Not its purpose',
   ],

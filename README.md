@@ -186,7 +186,7 @@ New workspaces start with all 13 modules enabled. In **Settings → Modules**, d
 | **Homelab** | Hosts, services, domains and renewals |
 | **Codex** | Coding standards, snippets and decisions your AI tools can look up |
 
-On `main`, [build a collection from reusable features](docs/modules.md#build-a-collection-from-reusable-features) in Studio. For example, reuse the cooking timer in a vehicle inspection, or duplicate an entire module without copying its records. You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
+[Build a collection from reusable features](docs/modules.md#build-a-collection-from-reusable-features) in Studio. For example, reuse the cooking timer in a vehicle inspection, or duplicate an entire module without copying its records. You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
 
 ### Sharing and sign-in
 
@@ -283,6 +283,8 @@ Start on one machine and grow when you need to.
 - **Mem0** if you are a developer adding memory to your own AI product.
 
 Lifebase asks more of you: you run the server, keep it updated and look after backups. It's also a release candidate and has no native mobile app. Comparison last checked in December 2026.
+
+See what you can do with it: [sync an iPhone](https://www.lifebase.dev/use-cases/iphone-sync/), [give AI agents a memory](https://www.lifebase.dev/use-cases/ai-memory/), [keep a personal CRM](https://www.lifebase.dev/use-cases/personal-crm/), [track your belongings](https://www.lifebase.dev/use-cases/home-inventory/), [replace several apps with one](https://www.lifebase.dev/use-cases/all-in-one/) or [build your own modules](https://www.lifebase.dev/use-cases/build-your-own/).
 
 Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/), [Baserow](https://www.lifebase.dev/alternatives/baserow/), [Khoj](https://www.lifebase.dev/alternatives/khoj/), [Mem0](https://www.lifebase.dev/alternatives/mem0/), [AppFlowy](https://www.lifebase.dev/alternatives/appflowy/), [Capacities](https://www.lifebase.dev/alternatives/capacities/), [Dex](https://www.lifebase.dev/alternatives/dex/), [AFFiNE](https://www.lifebase.dev/alternatives/affine/), [Memos](https://www.lifebase.dev/alternatives/memos/), [Plane](https://www.lifebase.dev/alternatives/plane/), [Joplin](https://www.lifebase.dev/alternatives/joplin/), [SiYuan](https://www.lifebase.dev/alternatives/siyuan/), [Logseq](https://www.lifebase.dev/alternatives/logseq/), [Outline](https://www.lifebase.dev/alternatives/outline/), [Trilium](https://www.lifebase.dev/alternatives/trilium/) or [Nextcloud](https://www.lifebase.dev/alternatives/nextcloud/), including when to stay with each.
 

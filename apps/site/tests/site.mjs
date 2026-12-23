@@ -195,6 +195,9 @@ try {
           'compare/',
           'alternatives/',
           'alternatives/notion/',
+          'use-cases/',
+          'use-cases/iphone-sync/',
+          'use-cases/home-inventory/',
         ].includes(slug)
       )
         continue
@@ -222,6 +225,9 @@ try {
           'compare/',
           'alternatives/',
           'alternatives/notion/',
+          'use-cases/',
+          'use-cases/iphone-sync/',
+          'use-cases/home-inventory/',
         ].includes(slug)
       )
         await page.screenshot({ path: `${out}/${width}-${slug.replaceAll('/', '-') || 'home'}.png` })

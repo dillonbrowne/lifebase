@@ -1,0 +1,38 @@
+---
+import Site from '../../layouts/Site.astro'
+import Intro from '../../components/Intro.astro'
+import { ArrowRight } from 'lucide-react'
+import { breadcrumbs } from '../../lib/schema'
+import { url } from '../../lib/product'
+import { useCases } from '../../lib/useCases'
+import '../../styles/catalog.css'
+const title = 'What you can do with Lifebase'
+const description =
+  'Sync your iPhone, give AI agents a memory, keep up with people, track what’s in every box, or replace several self-hosted apps with one.'
+---
+
+<Site
+  title="What you can do with Lifebase · Self-hosted use cases"
+  description={description}
+  schema={[
+    breadcrumbs([
+      ['Lifebase', url()],
+      ['Use cases', url('use-cases/')],
+    ]),
+  ]}
+>
+  <div class="wrap compare">
+    <Intro title={title} description={description} href={url('features/')} label="All features" />
+    <div class="choices">
+      {useCases.map((item) => (
+        <section>
+          <h2>{item.name}</h2>
+          <p>{item.description}</p>
+          <a href={url(`use-cases/${item.slug}/`)}>
+            {item.name} <ArrowRight size={17} />
+          </a>
+        </section>
+      ))}
+    </div>
+  </div>
+</Site>

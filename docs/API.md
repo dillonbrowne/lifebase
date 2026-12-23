@@ -56,7 +56,7 @@ Await every call. Limits per execution: 10 seconds, 64 MiB guest memory, 50 meth
 
 ## Collection recipes
 
-On post-RC2 builds, `GET /api/v1/objects` returns each permitted definition. Its optional `recipe` contains a version, feature instances, presentation settings and reusable components. `module` describes installation history. Use the [client kit](../packages/sdk/README.md#compose-a-module) to build a recipe. Send definitions to `POST /api/v1/objects` or a complete manifest to `POST /api/v1/modules`. An explicit empty feature list means no features. Older definitions without a recipe use their original defaults.
+Starting in RC3, `GET /api/v1/objects` returns each permitted definition with an optional `recipe` containing a version, feature instances, presentation settings and reusable components. `module` describes installation history. Use the [client kit](../packages/sdk/README.md#compose-a-module) to build a recipe. Send definitions to `POST /api/v1/objects` or a complete manifest to `POST /api/v1/modules`. An explicit empty feature list means no features. Older definitions without a recipe use their original defaults.
 
 Pass the collection slug as `kind` to `/daily`, `/inventory/items`, `/inventory/barcode`, `/codex/resolve`, `/import/feed`, `/email` and `/notion`. For `/inventory/photo` pass it in the query string. In `/modules/run` supply the source record ID, source version, action, title and the instance ID as `feature` when more than one instance handles that action. The configured destination determines where the result is saved. In a create-task automation, `destination` identifies the collection with task completion. Existing rules default to Tasks.
 

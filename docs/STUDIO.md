@@ -46,7 +46,7 @@ In **Settings → Appearance**, choose Color (Forest green by default) or Monoch
 
 ## Modules
 
-New workspaces on `main` start with all [built-in modules](modules.md) enabled. **Settings → Modules** lets administrators disable or re-enable a whole module, change sidebar visibility and order, and install JSON manifests such as [the reading club example](../examples/reading-club.json). TypeScript modules use `defineModule`, `object` and `property` from `@lifebase/module-sdk`. Installation validates the complete manifest in one transaction. Modules are declarative data, not downloaded code.
+New workspaces start with all [built-in modules](modules.md) enabled. **Settings → Modules** lets administrators disable or re-enable a whole module, change sidebar visibility and order, and install JSON manifests such as [the reading club example](../examples/reading-club.json). TypeScript modules use `defineModule`, `object` and `property` from `@lifebase/module-sdk`. Installation validates the complete manifest in one transaction. Modules are declarative data, not downloaded code.
 
 ### Install and update
 

@@ -92,6 +92,21 @@ If promotion fails after a registry write, inspect the staged index and existing
 
 If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
 
+## RC3 verification record
+
+[v2026.12.0-rc.3](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3) was published on December 23, 2026 UTC as an immutable prerelease. [Upgrade with Helm](../deploy/helm/lifebase/README.md#upgrade) or [install with Compose](UPGRADES.md).
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `413db1e9dc9b83854908d843ecb00094c3fb737a` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/85592094) | `sha256:73473d498859961df58190fb7f317befaa0037515997ee4a133c5d378e1f27fa` |
+| OCI chart manifest | `sha256:d8d6e85bec060e07db715e3fb2ca0971021b19177ba02868b4a6e9a63411a62e` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/85592124) | `sha256:18da2f8577c68ae3619c32c77e126ca51dda620f346ea208c15cf8b31b6d4023` |
+
+The [rehearsal](https://github.com/dillonbrowne/lifebase/actions/runs/51228947207) and [publication](https://github.com/dillonbrowne/lifebase/actions/runs/51232118343) tested Compose upgrades and rollback from RC1 and RC2 on both architectures. All 33 collections retained their features. Kubernetes upgrades from both public charts passed. Five APIs and two workers retained a session, record and attachment through rolling replacement.
+
+Both image scans returned zero findings at publication. All 27 public downloads matched their attestations. The signed OCI chart matched the release archive byte for byte. Its install and upgrade manifests used the same signed image digest as Compose. [Report an independent installation or upgrade](https://github.com/dillonbrowne/lifebase/issues/48).
+
 ## RC2 verification record
 
 [v2026.12.0-rc.2](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.2) was published on December 22, 2026 as an immutable prerelease. [Install or upgrade](UPGRADES.md) and [report an independent result](https://github.com/dillonbrowne/lifebase/issues/48).

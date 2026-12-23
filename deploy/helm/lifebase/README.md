@@ -120,7 +120,7 @@ ingress:
 Install a [published version](https://github.com/dillonbrowne/lifebase/releases). Use the exact chart version without the leading `v`, including the `-rc.N` suffix. The published chart pins the API, worker and Jobs to the same signed image digest. Leave `image` out of your local values.
 
 ```sh
-helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
+helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.3 -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
 ```
 
 The migration waits a few minutes for PostgreSQL to accept connections, so you can install while an operator is still creating the server.
@@ -225,7 +225,7 @@ After a failed first installation, run `helm uninstall lifebase -n lifebase`, fi
 Read the release notes and take a verified recovery point. Use your existing release name, namespace, values file and Secret. Keep the original URL, database and keys. Remove old `image` overrides from your file and avoid `--reuse-values`, which can carry the previous digest forward. To install or upgrade, specify the exact published chart version:
 
 ```sh
-helm upgrade --install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION \
+helm upgrade --install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.3 \
   -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait --timeout 10m
 helm test lifebase -n lifebase
 ```
@@ -243,12 +243,12 @@ Activating a restored copy, rolling back to the previous database and converting
 ```sh
 chart=oci://ghcr.io/dillonbrowne/charts/lifebase   # or deploy/helm/lifebase, without --version
 values="$HOME/.config/lifebase/values.local.yaml"
-helm upgrade lifebase $chart --version VERSION -n lifebase -f "$values" \
+helm upgrade lifebase $chart --version 2026.12.0-rc.3 -n lifebase -f "$values" \
   --set api.replicas=0 --set worker.replicas=0
 kubectl -n lifebase wait --for=delete pod --timeout=90s \
   -l 'app.kubernetes.io/instance=lifebase,app.kubernetes.io/component in (api,worker)'
 
-helm template lifebase $chart --version VERSION -n lifebase -f "$values" \
+helm template lifebase $chart --version 2026.12.0-rc.3 -n lifebase -f "$values" \
   --show-only templates/maintenance.yaml \
   --set maintenance.action=activate --set maintenance.targetDatabase=EXACT_DATABASE_NAME |
   kubectl create -f -
@@ -256,7 +256,7 @@ kubectl -n lifebase wait --for=condition=complete --timeout=300s job \
   -l app.kubernetes.io/component=maintenance
 
 # Migrates the selected database and starts the pods again.
-helm upgrade lifebase $chart --version VERSION -n lifebase -f "$values" --wait
+helm upgrade lifebase $chart --version 2026.12.0-rc.3 -n lifebase -f "$values" --wait
 ```
 
 Actions are `activate`, `rollback`, `backup`, `attachments` and `import-settings`. The last two are for legacy data. [Upgrade in place before scaling](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md#scale-an-installation). Delete finished maintenance Jobs before starting another.

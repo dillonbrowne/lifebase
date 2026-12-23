@@ -18,7 +18,7 @@ for guide in CLUSTER UPGRADES BACKUPS; do
 done
 cp deploy/helm/lifebase/values.yaml "$out/helm-defaults.yaml"
 sed -e 's|](values.yaml)|](helm-defaults.yaml)|g' \
-    -e "s/--version VERSION/--version $version/g" \
+    -e "/^helm /s/--version [0-9][0-9a-z.-]*/--version $version/" \
     -e 's|](https://github.com/dillonbrowne/lifebase/blob/main/docs/CLUSTER.md|](CLUSTER.md|g' \
     -e 's|](https://github.com/dillonbrowne/lifebase/blob/main/.env.example)|](env.example)|g' \
     deploy/helm/lifebase/README.md > "$out/HELM.md"

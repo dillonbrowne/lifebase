@@ -15,6 +15,7 @@ import { catalog, collectionTools, doc, library, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
 import { groups, linked, pages } from './docs'
 import { questions } from './questions'
+import { useCases } from './useCases'
 
 // Every page has a Markdown copy beside it. tests/site.mjs checks that none is missing.
 const origin = import.meta.env.SITE
@@ -155,6 +156,36 @@ const options: Page[] = [
     ].join('\n\n'),
   })),
 ]
+const uses: Page[] = [
+  {
+    path: url('use-cases/'),
+    title: 'What you can do with Lifebase',
+    note: 'The most common reasons to run it, each with setup steps and limits.',
+    body: useCases
+      .map((item) => `## ${link(item.name, url(`use-cases/${item.slug}/`))}\n\n${item.answer}`)
+      .join('\n\n'),
+  },
+  ...useCases.map((item) => ({
+    path: url(`use-cases/${item.slug}/`),
+    title: item.heading,
+    note: item.description,
+    body: [
+      item.answer,
+      `## ${item.why}`,
+      list(
+        item.points.map(([title, body, guide]) => `**${title}.** ${body} ${link('Guide', doc(guide))}`),
+      ),
+      ...(item.table ? [`## ${item.table.title}`, table(item.table.head, item.table.rows)] : []),
+      `## ${item.start}`,
+      item.steps.map((step, i) => `${i + 1}. ${step}`).join('\n'),
+      link(item.guide[0], doc(item.guide[1])),
+      '## What to know first',
+      list(item.limits),
+      '## Questions',
+      faq(item.questions),
+    ].join('\n\n'),
+  })),
+]
 const guides: Page[] = [
   {
     path: doc(),
@@ -180,7 +211,7 @@ const guides: Page[] = [
 const render = ({ path, title, body }: Page) =>
   `# ${title}\n\nSource: ${absolute(path)}\n\n${body.trim()}\n`
 export const documents = new Map(
-  [...product, ...options, ...guides].map((page) => [page.path, render(page)]),
+  [...product, ...uses, ...options, ...guides].map((page) => [page.path, render(page)]),
 )
 
 const entries = (items: Page[]) =>
@@ -199,6 +230,10 @@ Every page on this site has a Markdown copy. Add \`index.md\` to the page addres
 ## Product
 
 ${entries(product)}
+
+## Use cases
+
+${entries(uses)}
 
 ## Alternatives
 

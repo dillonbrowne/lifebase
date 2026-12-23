@@ -1,0 +1,146 @@
+---
+import Site from '../../layouts/Site.astro'
+import Intro from '../../components/Intro.astro'
+import { alternatives } from '../../lib/alternatives'
+import { answers, breadcrumbs } from '../../lib/schema'
+import { doc, url } from '../../lib/product'
+import { useCases } from '../../lib/useCases'
+import '../../styles/catalog.css'
+export function getStaticPaths() {
+  return useCases.map((item) => ({ params: { slug: item.slug }, props: { item } }))
+}
+const { item } = Astro.props
+const files = import.meta.glob<{ default: ImageMetadata }>('../../../../../docs/images/*.webp', {
+  eager: true,
+})
+const images = item.images.map(([file, alt]) => {
+  const image = files[`../../../../../docs/images/${file}`]
+  if (!image) throw new Error(`Missing image: ${file}`)
+  return { ...image.default, alt }
+})
+const related = item.related.map((slug) => {
+  const match = alternatives.find((other) => other.slug === slug)
+  if (!match) throw new Error(`Unknown alternative: ${slug}`)
+  return match
+})
+---
+
+<Site
+  title={item.title}
+  description={item.description}
+  schema={[
+    breadcrumbs([
+      ['Lifebase', url()],
+      ['Use cases', url('use-cases/')],
+      [item.name, url(`use-cases/${item.slug}/`)],
+    ]),
+    answers(item.questions),
+  ]}
+>
+  <div class="wrap compare versus">
+    <Intro
+      title={item.heading}
+      description={item.answer}
+      href={doc(item.guide[1])}
+      label={item.guide[0]}
+    />
+    {images.length > 1 ? (
+      <div class="shots several" role="region" aria-label="Screenshots" tabindex="0">
+        {images.map(({ src, width, height, alt }) => (
+          <img src={src} width={width} height={height} alt={alt} />
+        ))}
+      </div>
+    ) : (
+      images.map(({ src, width, height, alt }) => (
+        <div class="shots">
+          <img src={src} width={width} height={height} alt={alt} />
+        </div>
+      ))
+    )}
+    <section>
+      <h2>{item.why}</h2>
+      <div class="choices">
+        {item.points.map(([title, body, guide]) => (
+          <section>
+            <h3>{title}</h3>
+            <p>{body}</p>
+            <a href={doc(guide)} aria-label={`Read the guide: ${title}`}>
+              Read the guide
+            </a>
+          </section>
+        ))}
+      </div>
+    </section>
+    {item.table && (
+      <section>
+        <h2>{item.table.title}</h2>
+        <div
+          class:list={['table-scroll', item.table.head[1] !== 'In Lifebase' && 'even']}
+          role="region"
+          aria-label={item.table.title}
+          tabindex="0"
+        >
+          <table>
+            <thead>
+              <tr>
+                {item.table.head.map((label) => (
+                  <th scope="col">{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {item.table.rows.map(([label, ...cells]) => (
+                <tr>
+                  <th scope="row">{label}</th>
+                  {cells.map((text) => (
+                    <td>{text}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+    <section class="pair">
+      <div>
+        <h2>{item.start}</h2>
+        <ol>
+          {item.steps.map((text) => (
+            <li>{text}</li>
+          ))}
+        </ol>
+        <a href={doc(item.guide[1])}>{item.guide[0]}</a>
+      </div>
+      <div>
+        <h2>What to know first</h2>
+        <ul>
+          {item.limits.map((text) => (
+            <li>{text}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+    <section>
+      <h2>Questions</h2>
+      <div class="choices">
+        {item.questions.map(([question, answer]) => (
+          <section>
+            <h3>{question}</h3>
+            <p>{answer}</p>
+          </section>
+        ))}
+      </div>
+    </section>
+    <nav class="jump" aria-label="Related pages">
+      {useCases
+        .filter((other) => other !== item)
+        .map((other) => (
+          <a href={url(`use-cases/${other.slug}/`)}>{other.name}</a>
+        ))}
+      {related.map((other) => (
+        <a href={url(`alternatives/${other.slug}/`)}>{other.name} alternative</a>
+      ))}
+    </nav>
+  </div>
+</Site>

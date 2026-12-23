@@ -548,7 +548,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'One app for the rest of your life',
-        'Sync your phone’s calendar, reminders and contacts, and add finance, trips or inventory. In versions after RC2, you can reuse their features in your own collections without code.',
+        'Sync your phone’s calendar, reminders and contacts, and add finance, trips or inventory. You can reuse their features in your own collections without code.',
         'modules',
       ],
     ],
@@ -630,7 +630,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Context from your whole life',
-        'Agents can use your tasks, people, trips and notes, not only past conversations. In versions after RC2, you can build a new kind of record from reusable features.',
+        'Agents can use your tasks, people, trips and notes, not only past conversations. You can build a new kind of record from reusable features.',
         'modules',
       ],
     ],
@@ -707,7 +707,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'One app for more of your life',
-        'Contacts, finance, recipes, trips and inventory are built in and linked. In versions after RC2, you can reuse their features in your own collections without code.',
+        'Contacts, finance, recipes, trips and inventory are built in and linked. You can reuse their features in your own collections without code.',
         'modules',
       ],
     ],
@@ -935,7 +935,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Reuse features without code',
-        'In versions after RC2, you can add the recipe timer to an inspection checklist, save the result as a component and use it in another collection.',
+        'You can add the recipe timer to an inspection checklist, save the result as a component and use it in another collection.',
         'modules',
       ],
       [
@@ -1033,7 +1033,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Add only what you need',
-        'Disable the modules you don’t use. In versions after RC2, you can combine features from different modules into your own collection without code.',
+        'Disable the modules you don’t use. You can combine features from different modules into your own collection without code.',
         'modules',
       ],
     ],
@@ -1105,7 +1105,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Shape it to your project',
-        'Add properties and views to any collection. In versions after RC2, you can also reuse checklists, timers and other features as components.',
+        'Add properties and views to any collection. You can also reuse checklists, timers and other features as components.',
         'modules',
       ],
       [
@@ -1190,7 +1190,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Build the collection you need',
-        'Use modules for recipes, trips, inventory and more. In versions after RC2, you can mix their features into your own collections without code.',
+        'Use modules for recipes, trips, inventory and more. You can mix their features into your own collections without code.',
         'modules',
       ],
     ],
@@ -1265,7 +1265,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Modules instead of a blank database',
-        'Start with ready-made collections. In versions after RC2, you can recombine their features and save them as versioned components.',
+        'Start with ready-made collections. You can recombine their features and save them as versioned components.',
         'modules',
       ],
     ],
@@ -1340,7 +1340,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Reusable building blocks',
-        'In versions after RC2, you can save properties and tools as a component, place it in several collections and choose when to update each one.',
+        'You can save properties and tools as a component, place it in several collections and choose when to update each one.',
         'modules',
       ],
     ],
@@ -1413,7 +1413,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Extend it without code',
-        'Enable modules for the rest of your household. In versions after RC2, you can combine their features into new collections.',
+        'Enable modules for the rest of your household. You can combine their features into new collections.',
         'modules',
       ],
     ],
@@ -1481,7 +1481,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Customize without scripting',
-        'In versions after RC2, administrators can combine features into components and reuse them. Trilium offers more power if you want to write code.',
+        'Administrators can combine features into components and reuse them. Trilium offers more power if you want to write code.',
         'modules',
       ],
       [
@@ -1568,7 +1568,7 @@ export const alternatives: readonly Alternative[] = [
       ],
       [
         'Add a new kind of record without another app',
-        'In versions after RC2, you can build a collection from existing features instead of installing and updating a separate app for it.',
+        'You can build a collection from existing features instead of installing and updating a separate app for it.',
         'modules',
       ],
     ],

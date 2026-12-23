@@ -21,6 +21,7 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 ## Search engines and AI agents
 
 - **Alternative pages** come from `apps/site/src/lib/alternatives.ts`. Add an entry to create the page, its Markdown copy, structured data and sitemap entry. Check every claim against the vendor's own site, link that source, say when the other product is the better choice and update the `checked` date.
+- **Use case pages** come from `apps/site/src/lib/useCases.ts` and work the same way. Open with a direct answer, show a real screenshot from `docs/images/` and list the limits. Add a page only when it answers a different question from the existing ones.
 - **Markdown copies** sit beside every page at `index.md`, such as `/features/index.md`. Each page links to its copy with `rel="alternate"`. GitHub Pages cannot choose a format from the `Accept` header, so agents request the address directly.
 - **`/llms.txt`** lists those copies by topic, following the [llms.txt proposal](https://llmstxt.org/). `/llms-full.txt` joins them into one file without the license.
 - **Structured data** describes the software, breadcrumbs and questions already visible on a page. Do not add ratings, reviews or claims a reader cannot see.

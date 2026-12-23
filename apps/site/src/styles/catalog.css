@@ -215,6 +215,13 @@
   margin-top: 12px;
   font-size: 15px;
 }
+.group + .group {
+  margin-top: 56px;
+}
+.group h3 {
+  font-size: 24px;
+  font-weight: 500;
+}
 .versus .intro p {
   max-width: 68ch;
 }

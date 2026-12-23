@@ -2,8 +2,16 @@ import type { Slug } from './guides'
 
 // Check each source before changing a claim about another product.
 export const checked = 'December 2026'
+export const groups = [
+  'All-in-one workspaces',
+  'Notes and wikis',
+  'Databases and projects',
+  'People, files and calendars',
+  'AI memory and search',
+] as const
 type Alternative = {
   slug: string
+  group: (typeof groups)[number]
   name: string
   heading: string
   title: string
@@ -19,6 +27,7 @@ type Alternative = {
 export const alternatives: readonly Alternative[] = [
   {
     slug: 'notion',
+    group: 'All-in-one workspaces',
     name: 'Notion',
     heading: 'An open source Notion alternative you host yourself',
     title: 'Open source, self-hosted Notion alternative · Lifebase',
@@ -107,6 +116,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'obsidian',
+    group: 'Notes and wikis',
     name: 'Obsidian',
     heading: 'An open source Obsidian alternative with a real database',
     title: 'Open source Obsidian alternative with a database · Lifebase',
@@ -190,6 +200,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'airtable',
+    group: 'Databases and projects',
     name: 'Airtable',
     heading: 'A self-hosted Airtable alternative for your personal life',
     title: 'Self-hosted, open source Airtable alternative · Lifebase',
@@ -273,6 +284,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'monica',
+    group: 'People, files and calendars',
     name: 'Monica',
     heading: 'A Monica alternative that connects people to everything else',
     title: 'Self-hosted Monica CRM alternative · Lifebase',
@@ -355,6 +367,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'anytype',
+    group: 'All-in-one workspaces',
     name: 'Anytype',
     heading: 'An Anytype alternative that runs on your server',
     title: 'Self-hosted Anytype alternative, open source · Lifebase',
@@ -432,6 +445,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'baserow',
+    group: 'Databases and projects',
     name: 'Baserow',
     heading: 'A Baserow alternative for personal records and notes',
     title: 'Baserow alternative for personal use · Lifebase',
@@ -508,6 +522,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'khoj',
+    group: 'AI memory and search',
     name: 'Khoj',
     heading: 'A Khoj alternative with a workspace built in',
     title: 'Self-hosted Khoj alternative · Lifebase',
@@ -532,9 +547,9 @@ export const alternatives: readonly Alternative[] = [
         'ai',
       ],
       [
-        'It reaches your phone’s own apps',
-        'One Exchange account syncs Notes, Reminders, Calendar and Contacts on an iPhone.',
-        'iphone',
+        'One app for the rest of your life',
+        'Sync your phone’s calendar, reminders and contacts, and add finance, trips or inventory. In versions after RC2, you can reuse their features in your own collections without code.',
+        'modules',
       ],
     ],
     stay: [
@@ -584,6 +599,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'mem0',
+    group: 'AI memory and search',
     name: 'Mem0',
     heading: 'A Mem0 alternative you can read and edit yourself',
     title: 'Self-hosted Mem0 alternative for personal AI memory · Lifebase',
@@ -611,6 +627,11 @@ export const alternatives: readonly Alternative[] = [
         'Limits for each agent',
         'Choose which collections, fields and actions each agent gets, and review what it did in the audit log.',
         'permissions',
+      ],
+      [
+        'Context from your whole life',
+        'Agents can use your tasks, people, trips and notes, not only past conversations. In versions after RC2, you can build a new kind of record from reusable features.',
+        'modules',
       ],
     ],
     stay: [
@@ -660,6 +681,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'appflowy',
+    group: 'All-in-one workspaces',
     name: 'AppFlowy',
     heading: 'An AppFlowy alternative for your whole life',
     title: 'Open source AppFlowy alternative · Lifebase',
@@ -684,8 +706,8 @@ export const alternatives: readonly Alternative[] = [
         'iphone',
       ],
       [
-        'People and money are included',
-        'Use contacts, finance, recipes and other built-in modules instead of building each database.',
+        'One app for more of your life',
+        'Contacts, finance, recipes, trips and inventory are built in and linked. In versions after RC2, you can reuse their features in your own collections without code.',
         'modules',
       ],
     ],
@@ -703,12 +725,16 @@ export const alternatives: readonly Alternative[] = [
         'Apps are AGPL-3.0. The current server has a commercial license',
       ],
       ['Self-hosted users', 'No seat limit', 'One seat and three guests on the free tier'],
-      ['Apps', 'Browser and installable web app', 'Windows, macOS, Linux, iPhone, Android and web'],
-      ['AI agents', 'Built-in MCP server', 'MCP server included with self-hosting'],
+      [
+        'Apps',
+        'Browser and installable web app',
+        'Windows, macOS, Linux, iPhone, Android and web. Free self-hosting is web only',
+      ],
+      ['AI agents', 'Built-in MCP server', 'MCP server with a paid self-hosted license'],
       ['Personal CRM', 'Built in', 'Build it yourself'],
     ],
     move: [
-      'Export documents from AppFlowy as Markdown and databases as CSV.',
+      'Export the documents and databases you need from AppFlowy. Lifebase imports Markdown and CSV.',
       'In Lifebase, open Settings → Import & export and import a few files first.',
       'Check links, dates and images, then recreate relations and views.',
     ],
@@ -729,11 +755,16 @@ export const alternatives: readonly Alternative[] = [
         'https://github.com/AppFlowy-IO/AppFlowy-SelfHost-Commercial#readme',
       ],
       ['Archived open server', 'https://github.com/AppFlowy-IO/AppFlowy-Cloud#readme'],
+      [
+        'AppFlowy MCP server',
+        'https://github.com/AppFlowy-IO/AppFlowy-SelfHost-Commercial/blob/main/docs/docker-compose.md#ai-apps-mcp',
+      ],
       ['AppFlowy pricing', 'https://appflowy.com/pricing'],
     ],
   },
   {
     slug: 'capacities',
+    group: 'Notes and wikis',
     name: 'Capacities',
     heading: 'A Capacities alternative on your own server',
     title: 'Open source, self-hosted Capacities alternative · Lifebase',
@@ -806,6 +837,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'dex',
+    group: 'People, files and calendars',
     name: 'Dex',
     heading: 'An open source alternative to Dex',
     title: 'Open source, self-hosted Dex CRM alternative · Lifebase',
@@ -878,6 +910,710 @@ export const alternatives: readonly Alternative[] = [
       ['Dex MCP server', 'https://getdex.com/docs/ai/mcp-server'],
       ['Dex contact sync', 'https://getdex.com/integrations/two-way-sync/'],
       ['Dex data export', 'https://getdex.com/docs/workflows/export'],
+    ],
+  },
+  {
+    slug: 'affine',
+    group: 'All-in-one workspaces',
+    name: 'AFFiNE',
+    heading: 'An AFFiNE alternative for everyday life',
+    title: 'Self-hosted AFFiNE alternative · Lifebase',
+    description:
+      'Lifebase is an open source, self-hosted AFFiNE alternative for personal life. Keep notes, tasks, people and money together, and sync them with your phone’s apps.',
+    answer:
+      'Lifebase and AFFiNE both put documents and databases in one workspace you can host yourself. AFFiNE is the stronger choice for whiteboards and visual thinking, with native apps. Lifebase covers more of everyday life: contacts, finance, recipes, trips and home inventory come built in, and calendars, reminders and contacts sync with your phone.',
+    reasons: [
+      [
+        'More than documents and whiteboards',
+        'Start with modules for people, tasks, money, travel, recipes and your home. They share one database, so a trip can link to its people, bookings and costs.',
+        'modules',
+      ],
+      [
+        'Your phone’s own apps stay in sync',
+        'Lifebase is an Exchange, CalDAV and CardDAV server. Edit an event, reminder or contact on your phone and it changes in Lifebase.',
+        'iphone',
+      ],
+      [
+        'Reuse features without code',
+        'In versions after RC2, you can add the recipe timer to an inspection checklist, save the result as a component and use it in another collection.',
+        'modules',
+      ],
+      [
+        'The whole server is AGPL-3.0',
+        'Every part of Lifebase has the same open source license. AFFiNE’s server code has separate license terms from the rest of its repository.',
+        'license',
+      ],
+    ],
+    stay: [
+      'You think on a whiteboard and want documents, drawings and slides on one canvas.',
+      'You want native desktop and mobile apps, or a hosted service.',
+      'Your team writes together in real time.',
+    ],
+    rows: [
+      [
+        'Made for',
+        'One person, a household or a small group',
+        'Individuals and teams who write, draw and plan',
+      ],
+      ['Hosting', 'Your own server', 'AFFiNE Cloud, your own server or local desktop use'],
+      ['Source code', 'Open source, AGPL-3.0', 'Mostly MIT, with separate terms for server code'],
+      ['Whiteboard', 'Canvas view for arranging records', 'Full whiteboard with drawing and slides'],
+      [
+        'Database views',
+        'Table, list, board, calendar, gallery, timeline, graph and canvas',
+        'Table, Kanban and calendar',
+      ],
+      [
+        'Calendar',
+        'Runs its own calendar server for your phone',
+        'Links Google and CalDAV calendars to its journal',
+      ],
+      ['Contacts and finance', 'Built in', 'Build it yourself'],
+      ['AI agents', 'Built-in MCP server for every module', 'Built-in MCP server for documents'],
+      ['Apps', 'Browser and installable web app', 'Web, Windows, macOS, Linux, iPhone and Android'],
+    ],
+    move: [
+      'Export the pages you want to keep from AFFiNE as Markdown.',
+      'In Lifebase, open Settings → Import & export and import a few files first.',
+      'Check headings, links and images. Whiteboards don’t transfer, so export any you need as images and attach them.',
+    ],
+    questions: [
+      [
+        'Does Lifebase have a whiteboard like AFFiNE?',
+        'No. Its Canvas view arranges records you already have. For drawing and freeform boards, AFFiNE is the better choice.',
+      ],
+      [
+        'Can AFFiNE sync with a calendar?',
+        'Yes. AFFiNE’s server can link Google and CalDAV calendars. Lifebase works the other way: your phone connects to Lifebase, which is the calendar and contacts server.',
+      ],
+    ],
+    sources: [
+      ['AFFiNE overview', 'https://github.com/toeverything/AFFiNE#readme'],
+      ['AFFiNE license', 'https://github.com/toeverything/AFFiNE/blob/canary/LICENSE'],
+      ['AFFiNE plans', 'https://affine.pro/pricing'],
+      [
+        'AFFiNE calendar connections',
+        'https://github.com/toeverything/AFFiNE/tree/canary/packages/backend/server/src/plugins/calendar',
+      ],
+      [
+        'AFFiNE database views',
+        'https://github.com/toeverything/AFFiNE/tree/canary/blocksuite/affine/data-view/src/view-presets',
+      ],
+      [
+        'AFFiNE MCP server',
+        'https://github.com/toeverything/AFFiNE/tree/canary/packages/backend/server/src/plugins/copilot/mcp',
+      ],
+    ],
+  },
+  {
+    slug: 'memos',
+    group: 'Notes and wikis',
+    name: 'Memos',
+    heading: 'A Memos alternative with room for the rest of your life',
+    title: 'Self-hosted Memos alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted Memos alternative for when quick notes aren’t enough. Capture a thought, then link it to tasks, people, events and projects.',
+    answer:
+      'Memos is a light, quick place to write short notes in a timeline. Lifebase also captures quick notes, but every note can have properties, links and views, and it sits beside your tasks, contacts, calendar and finances. Choose Memos for simplicity. Choose Lifebase when your notes keep turning into things you need to organize.',
+    reasons: [
+      [
+        'Notes can become something more',
+        'Capture a thought, then turn it into a task, link it to a person or add it to a project. Memos connects notes with tags and links.',
+        'organize',
+      ],
+      [
+        'Search by meaning runs on your server',
+        'The search model is bundled and needs no API key. Memos is adding search by meaning in its 26.12 release candidate, using an AI provider you choose.',
+        'ai',
+      ],
+      [
+        'It reaches your phone’s own apps',
+        'Sync iPhone Notes, Reminders, Calendar and Contacts through one Exchange account.',
+        'iphone',
+      ],
+      [
+        'Add only what you need',
+        'Disable the modules you don’t use. In versions after RC2, you can combine features from different modules into your own collection without code.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You want one small container that stores its data in a single folder.',
+      'A chronological stream of short notes is all you need.',
+      'You want to publish short posts from your notes.',
+    ],
+    rows: [
+      ['Made for', 'Organizing notes and the rest of your life', 'Capturing everyday thoughts'],
+      ['Hosting', 'Your own server with PostgreSQL', 'Your own server, with SQLite by default'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, MIT'],
+      [
+        'Organization',
+        'Typed properties, relations, folders and eight views',
+        'Timeline, tags and saved views',
+      ],
+      [
+        'Search by meaning',
+        'Built in, runs locally',
+        'In 26.12 release candidates, with your AI provider',
+      ],
+      ['AI agents', 'Built-in MCP server for every module', 'Built-in MCP server for memos'],
+      ['Tasks, calendar and contacts', 'Built in, with phone sync', 'Not its purpose'],
+      ['Web clipper', 'No browser extension', 'Chrome and Firefox'],
+    ],
+    move: [
+      'As a Memos administrator, open Settings → Export & Import and choose Export memos.',
+      'Unpack the ZIP, then import its Markdown files into Lifebase from Settings → Import & export.',
+      'Check dates, tags and attachments on a few notes. Memos stores some of these details in separate JSON files, which Lifebase doesn’t read.',
+    ],
+    questions: [
+      [
+        'Is Lifebase as light as Memos?',
+        'No. Memos can run as a single container with SQLite. Lifebase needs PostgreSQL and more memory because it includes search, sync and many more kinds of records.',
+      ],
+      [
+        'Can I still write quick notes?',
+        'Yes. Quick capture saves a note without choosing where it belongs, and you can sort it later from the Inbox.',
+      ],
+    ],
+    sources: [
+      ['Memos overview', 'https://github.com/usememos/memos#readme'],
+      ['Memos export and import', 'https://usememos.com/docs/usage/export-import'],
+      ['Memos AI settings', 'https://usememos.com/docs/admin/instance-settings'],
+      ['Memos MCP server', 'https://usememos.com/docs/integrations/mcp'],
+    ],
+  },
+  {
+    slug: 'plane',
+    group: 'Databases and projects',
+    name: 'Plane',
+    heading: 'A Plane alternative for personal projects',
+    title: 'Self-hosted Plane alternative for personal projects · Lifebase',
+    description:
+      'Lifebase is a self-hosted Plane alternative for personal and household projects. Plan tasks beside your notes, calendar, contacts and money, without team overhead.',
+    answer:
+      'Plane is project management software for teams, with work items, cycles, modules and analytics. Lifebase suits projects in your own life, such as a renovation, a move or a job search, where tasks sit beside notes, people, events and costs. It doesn’t replace Plane for a software team that plans in sprints.',
+    reasons: [
+      [
+        'Projects connect to the rest of your life',
+        'Link a renovation task to the contractor, the quote, the appointment and the expense. They are all records in the same workspace.',
+        'organize',
+      ],
+      [
+        'Tasks appear on your phone',
+        'Sync tasks with your phone’s reminders app, and events with its calendar.',
+        'iphone',
+      ],
+      [
+        'Shape it to your project',
+        'Add properties and views to any collection. In versions after RC2, you can also reuse checklists, timers and other features as components.',
+        'modules',
+      ],
+      [
+        'Notes and search are included',
+        'Write full documents and find them by meaning, with a search model that runs on your server.',
+        'ai',
+      ],
+    ],
+    stay: [
+      'Your team plans in cycles and needs burn-down charts, estimates or intake.',
+      'You are replacing Jira or Linear at work.',
+      'You want a hosted service with paid support.',
+    ],
+    rows: [
+      ['Made for', 'One person, a household or a small group', 'Teams managing projects'],
+      ['Hosting', 'Your own server', 'Plane Cloud or your own server'],
+      [
+        'Source code',
+        'Open source, AGPL-3.0',
+        'Community Edition is AGPL-3.0. Plane also sells a Commercial Edition',
+      ],
+      [
+        'Task views',
+        'Table, list, board, calendar and timeline',
+        'List, board, calendar, table and Gantt',
+      ],
+      ['Sprints and burn-down charts', 'No', 'Yes, as cycles'],
+      ['Documents', 'Every record is a document', 'Pages, with a wiki on paid plans'],
+      ['AI agents', 'Built-in MCP server for every module', 'Official MCP server for projects'],
+      ['Contacts, finance and home records', 'Built in', 'Not its purpose'],
+    ],
+    move: [
+      'Export your work items from Plane as CSV.',
+      'In Lifebase, open Settings → Import & export and import a few rows into Tasks.',
+      'Map status, priority and due dates, then link tasks to their projects. Cycles, estimates and activity history don’t have a direct match.',
+    ],
+    questions: [
+      [
+        'Can Lifebase replace Plane at work?',
+        'Usually not. Plane is built for teams and does much more for planning and reporting. Lifebase fits personal and household projects.',
+      ],
+      [
+        'Does Lifebase have boards and due dates?',
+        'Yes. Tasks have a status, priority, due date, project and repeat schedule, and you can view them as a table, list, board, calendar or timeline.',
+      ],
+    ],
+    sources: [
+      ['Plane overview', 'https://github.com/makeplane/plane#readme'],
+      ['Plane plans', 'https://plane.so/pricing'],
+      ['Plane MCP server', 'https://developers.plane.so/dev-tools/mcp-server'],
+      [
+        'Plane work item export',
+        'https://github.com/makeplane/plane/blob/preview/apps/api/plane/bgtasks/export_task.py',
+      ],
+    ],
+  },
+  {
+    slug: 'joplin',
+    group: 'Notes and wikis',
+    name: 'Joplin',
+    heading: 'A Joplin alternative that organizes more than notes',
+    title: 'Self-hosted Joplin alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted Joplin alternative with databases, tasks, a personal CRM and phone calendar sync. See what you gain and when Joplin is the better choice.',
+    answer:
+      'Joplin is a private, offline-first notes app with native apps and end-to-end encrypted sync. Lifebase is a wider workspace on your own server, where notes share a database with tasks, people, events and finances. Choose Joplin if encrypted notes on every device matter most. Choose Lifebase to replace several apps with one.',
+    reasons: [
+      [
+        'Notes with structure',
+        'Give notes typed properties and relations, then view them as a table, board, calendar or timeline.',
+        'organize',
+      ],
+      [
+        'It works with the apps already on your phone',
+        'Sync iPhone Notes, Reminders, Calendar and Contacts through one Exchange account.',
+        'iphone',
+      ],
+      [
+        'One server for people and AI agents',
+        'Agents connect to your server from anywhere you allow. Joplin’s MCP server runs inside its desktop app on your computer.',
+        'api',
+      ],
+      [
+        'Build the collection you need',
+        'Use modules for recipes, trips, inventory and more. In versions after RC2, you can mix their features into your own collections without code.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You need end-to-end encrypted sync.',
+      'You want native apps that keep every note available offline.',
+      'You want to sync through Dropbox, OneDrive, WebDAV or S3 instead of running a server.',
+    ],
+    rows: [
+      ['Made for', 'Notes and the rest of your life', 'Private notes and to-dos'],
+      ['Hosting', 'Your own server', 'Your devices, with a choice of sync services'],
+      [
+        'Source code',
+        'Open source, AGPL-3.0',
+        'Apps are AGPL-3.0. Joplin Server has a personal use license',
+      ],
+      ['Apps', 'Browser and installable web app', 'Windows, macOS, Linux, iPhone, Android and terminal'],
+      ['Offline', 'Encrypted copy of chosen collections in the browser', 'Every note on every device'],
+      ['End-to-end encryption', 'No. Your server can read your data', 'Yes'],
+      ['Search by meaning', 'Built in, runs on your server', 'Built in on most desktops, runs locally'],
+      ['Databases and views', 'Typed properties and eight views', 'Notebooks and tags'],
+      ['Calendar and contacts', 'Built in, with phone sync', 'To-dos with alarms'],
+    ],
+    move: [
+      'In Joplin’s desktop app, export your notebooks as Markdown with their attachments.',
+      'ZIP the folder and import it in Lifebase from Settings → Import & export.',
+      'Check a nested notebook, an internal link and an image. Keep a JEX export as your original backup.',
+    ],
+    questions: [
+      [
+        'Is Lifebase end-to-end encrypted like Joplin?',
+        'No. Your Lifebase server reads your records to search and sync them. Joplin is the better choice if the server must not be able to read your notes.',
+      ],
+      ['Can I import a JEX file?', 'No. Export Markdown from Joplin instead.'],
+    ],
+    sources: [
+      ['Joplin sync', 'https://joplinapp.org/help/apps/sync/'],
+      ['Joplin import and export', 'https://joplinapp.org/help/apps/import_export/'],
+      ['Joplin semantic search', 'https://joplinapp.org/help/apps/ai_semantic_search'],
+      ['Joplin MCP server', 'https://joplinapp.org/help/apps/ai_mcp'],
+      [
+        'Joplin Server license',
+        'https://github.com/laurent22/joplin/blob/dev/packages/server/LICENSE.md',
+      ],
+    ],
+  },
+  {
+    slug: 'siyuan',
+    group: 'Notes and wikis',
+    name: 'SiYuan',
+    heading: 'A SiYuan alternative for notes, people and plans',
+    title: 'Self-hosted SiYuan alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted SiYuan alternative that adds a personal CRM, finance and phone sync to linked notes. Compare hosting, sync, databases and AI access.',
+    answer:
+      'SiYuan and Lifebase both combine linked documents, databases and AI agent access in software you can host yourself. SiYuan goes deeper on writing and study, with block references, flashcards, PDF annotation and native apps. Lifebase goes wider, with built-in contacts, finance, travel and home records and a sync server for your phone.',
+    reasons: [
+      [
+        'Sync is part of the server',
+        'Browsers and phone apps use the same Lifebase server at no extra cost. SiYuan’s sync between devices is a paid feature.',
+        'devices',
+      ],
+      [
+        'Made for a household too',
+        'Create accounts, share pages and limit access by collection or field.',
+        'sharing',
+      ],
+      [
+        'Calendars and contacts included',
+        'Exchange, CalDAV and CardDAV connect Lifebase to your phone’s own apps.',
+        'iphone',
+      ],
+      [
+        'Modules instead of a blank database',
+        'Start with ready-made collections. In versions after RC2, you can recombine their features and save them as versioned components.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You work with individual blocks, embedded queries and very long documents.',
+      'You study with flashcards or annotate PDFs.',
+      'You want native apps that work offline without a server.',
+    ],
+    rows: [
+      ['Made for', 'Organizing your life', 'Personal knowledge management'],
+      ['Hosting', 'Your own server', 'Your devices, or a Docker server used from a browser'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0, with some paid features'],
+      [
+        'Apps',
+        'Browser and installable web app',
+        'Windows, macOS, Linux, iPhone, Android and HarmonyOS',
+      ],
+      ['Sync', 'Included with your server', 'Paid, through S3, WebDAV or SiYuan’s cloud'],
+      ['Links', 'Pages, headings and blocks, with backlinks', 'Blocks and documents, with backlinks'],
+      [
+        'Database views',
+        'Table, list, board, calendar, gallery, timeline, graph and canvas',
+        'Table, gallery, Kanban and calendar',
+      ],
+      ['AI agents', 'Built-in MCP server', 'Built-in MCP server'],
+      ['Contacts and finance', 'Built in', 'Build it yourself'],
+    ],
+    move: [
+      'Export your notebooks from SiYuan as Markdown with their assets.',
+      'Import the ZIP in Lifebase from Settings → Import & export.',
+      'Check block references, embedded queries and databases. Recreate the queries as saved views.',
+    ],
+    questions: [
+      [
+        'Is SiYuan free?',
+        'Local use is free. Syncing through your own storage or SiYuan’s cloud needs a paid license. Lifebase has no paid version, but you pay for the server you run it on.',
+      ],
+      ['Does Lifebase have flashcards?', 'No. SiYuan is the better choice for spaced repetition.'],
+    ],
+    sources: [
+      ['SiYuan overview', 'https://github.com/siyuan-note/siyuan#readme'],
+      ['SiYuan pricing', 'https://b3log.org/siyuan/en/pricing.html'],
+      ['SiYuan database views', 'https://github.com/siyuan-note/siyuan/tree/master/kernel/av'],
+      ['SiYuan MCP server', 'https://github.com/siyuan-note/siyuan/tree/master/kernel/mcp'],
+    ],
+  },
+  {
+    slug: 'logseq',
+    group: 'Notes and wikis',
+    name: 'Logseq',
+    heading: 'A Logseq alternative with a server and phone sync',
+    title: 'Self-hosted Logseq alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted Logseq alternative with linked notes, typed records, a personal CRM and phone sync. See how it differs from Logseq’s outliner and graphs.',
+    answer:
+      'Logseq is an outliner: you write bullet points in a daily journal and connect them with links and tags. Lifebase uses full documents with typed properties, linked to tasks, people, events and money. Choose Logseq if you think in outlines on your own computer. Choose Lifebase for one server that your browser, phone and AI agents all use.',
+    reasons: [
+      [
+        'Structure from the start',
+        'Tasks, people, trips and recipes already have useful properties and views. In Logseq you create your own with tags and properties.',
+        'modules',
+      ],
+      [
+        'Sync without another service',
+        'Every browser and phone uses your server. Logseq’s database sync is for paying supporters, or you can host it yourself.',
+        'devices',
+      ],
+      [
+        'Your phone’s own apps work',
+        'Edit reminders, events and contacts in the apps already on your phone.',
+        'iphone',
+      ],
+      [
+        'Reusable building blocks',
+        'In versions after RC2, you can save properties and tools as a component, place it in several collections and choose when to update each one.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You think in nested bullet points and a daily journal.',
+      'You want notes on your own computer with no server.',
+      'You rely on Logseq’s plugins, flashcards or PDF annotation.',
+    ],
+    rows: [
+      ['Made for', 'Organizing your life', 'Outlining and connected notes'],
+      ['Hosting', 'Your own server', 'Your computer, with optional sync'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0'],
+      ['Writing', 'Documents with headings and blocks', 'Outlines of linked blocks'],
+      [
+        'Structured data',
+        'Typed properties and eight views',
+        'Tags with properties, shown as a table, list or gallery',
+      ],
+      ['Sync', 'Included with your server', 'For paying supporters, or self-hosted'],
+      ['AI agents', 'Built-in MCP server', 'Optional MCP server in the desktop app or CLI'],
+      ['Calendar and contacts sync', 'Exchange, CalDAV and CardDAV', 'Not a listed feature'],
+      ['Status', 'Release candidate', 'The database version is described as beta'],
+    ],
+    move: [
+      'For a Markdown graph, ZIP its folder. For a database graph, open the three-dot menu and choose Export graph → Export as standard Markdown.',
+      'Import it in Lifebase from Settings → Import & export.',
+      'Check journals, block references and tasks. Logseq’s Markdown export leaves out block properties, so re-add the ones you need.',
+    ],
+    questions: [
+      [
+        'Does Lifebase work like an outliner?',
+        'Not in the same way. It has lists and links to blocks, but the main unit is a document. Logseq is better if every thought should be a bullet point.',
+      ],
+      [
+        'What is the Logseq database version?',
+        'It stores a graph in a database instead of Markdown files and adds typed properties and table views. Logseq describes it as beta and recommends backups.',
+      ],
+    ],
+    sources: [
+      ['Logseq overview', 'https://github.com/logseq/logseq#readme'],
+      ['Logseq database version', 'https://github.com/logseq/docs/blob/master/db-version.md'],
+      ['Logseq database changes', 'https://github.com/logseq/docs/blob/master/db-version-changes.md'],
+    ],
+  },
+  {
+    slug: 'outline',
+    group: 'Notes and wikis',
+    name: 'Outline',
+    heading: 'An Outline alternative for a personal or family wiki',
+    title: 'Self-hosted Outline alternative for home · Lifebase',
+    description:
+      'Lifebase is an open source Outline alternative for a personal or family wiki. Sign in without an outside provider and keep tasks, people and records beside documents.',
+    answer:
+      'Outline is a polished wiki for teams that write together. Lifebase works as a personal or family wiki that also holds tasks, contacts, calendars and records with their own properties. It has built-in accounts, so you don’t need a separate sign-in provider. For a company knowledge base, Outline is the better choice.',
+    reasons: [
+      [
+        'Accounts are built in',
+        'Create an administrator and invite your household. Outline asks you to set up a sign-in provider such as Google, Slack, Microsoft or OpenID Connect.',
+        'accounts',
+      ],
+      [
+        'A wiki that can hold data',
+        'Any document can have dates, amounts, people and relations, and appear in a table, board or calendar.',
+        'organize',
+      ],
+      [
+        'Open source license',
+        'Lifebase is AGPL-3.0. Outline uses the Business Source License, which limits offering it as a commercial service and changes to Apache 2.0 later.',
+        'license',
+      ],
+      [
+        'Extend it without code',
+        'Enable modules for the rest of your household. In versions after RC2, you can combine their features into new collections.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'Several people edit the same page at once.',
+      'Your company needs a team wiki with paid support.',
+      'You want a hosted service.',
+    ],
+    rows: [
+      ['Made for', 'A person, household or small group', 'Teams'],
+      ['Hosting', 'Your own server', 'Outline’s cloud or your own server'],
+      ['Source code', 'Open source, AGPL-3.0', 'Source available, Business Source License 1.1'],
+      ['Self-hosted price', 'Free', 'Free Community Edition, with paid editions'],
+      ['Sign-in', 'Built-in accounts, passkeys or OpenID Connect', 'Needs an authentication provider'],
+      [
+        'Working together',
+        'Page sharing, comments and permissions',
+        'Real-time editing, comments and groups',
+      ],
+      ['Structured data', 'Typed properties and eight views', 'Documents in collections'],
+      ['AI agents', 'Built-in MCP server for every module', 'Built-in MCP server for documents'],
+      ['Tasks, calendar and contacts', 'Built in, with phone sync', 'Not its purpose'],
+    ],
+    move: [
+      'As an Outline administrator, open Settings → Export and choose Markdown.',
+      'Import the ZIP in Lifebase from Settings → Import & export.',
+      'Check nested documents, links and images, then set who can open each area.',
+    ],
+    questions: [
+      [
+        'Is Outline open source?',
+        'Its source code is public under the Business Source License 1.1, which isn’t an open source license. Each version changes to Apache 2.0 on a set date.',
+      ],
+      [
+        'Can Lifebase replace a company wiki?',
+        'It can hold shared documents, but Outline is built for teams that edit together. Lifebase is designed for a person, household or small group.',
+      ],
+    ],
+    sources: [
+      ['Outline license', 'https://github.com/outline/outline/blob/main/LICENSE'],
+      ['Outline plans', 'https://www.getoutline.com/pricing'],
+      [
+        'Outline server requirements',
+        'https://docs.getoutline.com/s/hosting/doc/requirements-ULdYnwi4wG',
+      ],
+      ['Outline export', 'https://docs.getoutline.com/s/guide/doc/export-data-Da6C7HqL8M'],
+      ['Outline MCP server', 'https://github.com/outline/outline/tree/main/server/mcp'],
+    ],
+  },
+  {
+    slug: 'trilium',
+    group: 'Notes and wikis',
+    name: 'Trilium',
+    heading: 'A Trilium Notes alternative for more than a knowledge base',
+    title: 'Self-hosted Trilium Notes alternative · Lifebase',
+    description:
+      'Lifebase is a self-hosted Trilium Notes alternative with a personal CRM, finance and phone sync. Compare it with TriliumNext on notes, collections, AI and offline use.',
+    answer:
+      'Trilium Notes, now developed as TriliumNext, is a deep personal knowledge base with a note tree, scripting and offline desktop apps. Lifebase covers notes less deeply but adds ready-made contacts, finance, travel and home records, plus a sync server for your phone’s calendar, reminders and contacts.',
+    reasons: [
+      [
+        'Everyday records are ready to use',
+        'People, tasks, trips, recipes and spending have their own properties and tools. In Trilium you build these with attributes, templates and scripts.',
+        'modules',
+      ],
+      [
+        'Customize without scripting',
+        'In versions after RC2, administrators can combine features into components and reuse them. Trilium offers more power if you want to write code.',
+        'modules',
+      ],
+      [
+        'Your phone’s calendar and contacts',
+        'Exchange, CalDAV and CardDAV sync work with the apps already on your phone.',
+        'iphone',
+      ],
+      [
+        'Search by meaning, without a provider',
+        'A bundled model runs on your server, so you can find a note without its exact words.',
+        'ai',
+      ],
+    ],
+    stay: [
+      'You want one very large note tree where a note can live in several places.',
+      'You write scripts and widgets for your notes.',
+      'You want an offline desktop app or per-note encryption.',
+    ],
+    rows: [
+      ['Made for', 'Organizing your life', 'Large personal knowledge bases'],
+      ['Hosting', 'Your own server', 'Your computer, with an optional sync server'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0'],
+      ['Apps', 'Browser and installable web app', 'Windows, macOS, Linux and Android, plus mobile web'],
+      [
+        'Views',
+        'Table, list, board, calendar, gallery, timeline, graph and canvas',
+        'Calendar, table, Kanban, map and presentation',
+      ],
+      ['Customization', 'Reusable features and modules, no code', 'Attributes, templates and scripts'],
+      ['Reminders', 'Built in, and sync with your phone', 'Built in, shown on each device'],
+      ['AI agents', 'Built-in MCP server', 'Built-in MCP server, off by default'],
+      ['Note encryption', 'No per-note encryption', 'Protected notes'],
+    ],
+    move: [
+      'In Trilium, right-click the top note, choose Export, then This note & subnotes → Text as Markdown.',
+      'Import the ZIP in Lifebase from Settings → Import & export.',
+      'Check the folder tree, links and images. Scripts, cloned notes and protected notes need separate attention.',
+    ],
+    questions: [
+      [
+        'What is the difference between Trilium and TriliumNext?',
+        'TriliumNext is the community project that continues the original Trilium Notes. The app is still called Trilium Notes.',
+      ],
+      [
+        'Can Lifebase run Trilium scripts?',
+        'No. Lifebase uses modules, automation rules and an API instead. Keep Trilium if your scripts are central to how you work.',
+      ],
+    ],
+    sources: [
+      ['Trilium overview', 'https://github.com/TriliumNext/Trilium#readme'],
+      ['Trilium collections', 'https://docs.triliumnotes.org/user-guide/collections'],
+      ['Trilium MCP server', 'https://docs.triliumnotes.org/user-guide/llm/mcp'],
+      [
+        'Trilium export',
+        'https://github.com/TriliumNext/Trilium/blob/main/docs/User%20Guide/User%20Guide/Basic%20Concepts%20and%20Features/Import%20%26%20Export.md',
+      ],
+    ],
+  },
+  {
+    slug: 'nextcloud',
+    group: 'People, files and calendars',
+    name: 'Nextcloud',
+    heading: 'A Nextcloud alternative for notes, tasks and contacts',
+    title: 'Nextcloud alternative for notes, calendar and contacts · Lifebase',
+    description:
+      'Lifebase can replace Nextcloud’s calendar, contacts, tasks and notes with one linked workspace. Keep Nextcloud for file sync, office documents, mail and calls.',
+    answer:
+      'Lifebase can replace the personal organizing side of Nextcloud: calendar, contacts, tasks, boards and notes. In Nextcloud these are separate apps. In Lifebase they are linked records in one database, with search by meaning across them. Lifebase doesn’t sync files or replace Nextcloud’s office, mail and call apps, and you can run both.',
+    reasons: [
+      [
+        'Everything can link to everything',
+        'Open a person to see their events, tasks and notes together. You don’t need to move between separate apps.',
+        'organize',
+      ],
+      [
+        'One Exchange account on iPhone',
+        'Notes, Reminders, Calendar and Contacts sync through a single account. CalDAV and CardDAV work too.',
+        'iphone',
+      ],
+      [
+        'Search by meaning on modest hardware',
+        'The bundled model runs without a graphics card. Nextcloud’s Context Chat asks for at least 12 GB of memory when it runs without one.',
+        'ai',
+      ],
+      [
+        'Add a new kind of record without another app',
+        'In versions after RC2, you can build a collection from existing features instead of installing and updating a separate app for it.',
+        'modules',
+      ],
+    ],
+    stay: [
+      'You mainly need file sync and sharing across computers and phones.',
+      'You edit office documents, read mail or make video calls in it.',
+      'You need an established platform for an organization, with paid support.',
+    ],
+    rows: [
+      ['Made for', 'Organizing your life', 'File sync, sharing and teamwork'],
+      ['Hosting', 'Your own server', 'Your own server or a hosting provider'],
+      ['Source code', 'Open source, AGPL-3.0', 'Open source, AGPL-3.0'],
+      ['Files', 'Attachments on records', 'Full file sync and sharing'],
+      ['Calendar and contacts', 'CalDAV, CardDAV and Exchange ActiveSync', 'CalDAV and CardDAV'],
+      ['Tasks and boards', 'Linked to notes, people and projects', 'Separate Tasks and Deck apps'],
+      ['Search by meaning', 'Built in', 'Optional Context Chat app'],
+      ['AI agents', 'Built-in MCP server', 'MCP server in the Context Agent app'],
+      ['Office, mail and calls', 'No', 'Available as apps'],
+    ],
+    move: [
+      'Export each address book from Contacts settings as vCard and each calendar as an .ics file. Copy your notes as Markdown files.',
+      'In Lifebase, open Settings → Import & export and import a small calendar and a few contacts first.',
+      'Connect one phone to Lifebase and check the results before you turn off Nextcloud’s calendar and contacts sync. Otherwise you may see duplicates.',
+    ],
+    questions: [
+      [
+        'Can Lifebase replace Nextcloud completely?',
+        'Only if you use it for calendar, contacts, tasks and notes. Lifebase stores attachments but doesn’t sync folders between computers.',
+      ],
+      [
+        'Can I run Lifebase and Nextcloud together?',
+        'Yes. Keep files in Nextcloud and personal records in Lifebase. Choose one of them as the calendar and contacts account on your phone.',
+      ],
+    ],
+    sources: [
+      ['Nextcloud overview', 'https://github.com/nextcloud/server#readme'],
+      ['Nextcloud Groupware', 'https://nextcloud.com/groupware/'],
+      [
+        'Nextcloud Context Chat requirements',
+        'https://docs.nextcloud.com/server/latest/admin_manual/ai/app_context_chat.html',
+      ],
+      [
+        'Nextcloud MCP server',
+        'https://docs.nextcloud.com/server/latest/admin_manual/ai/app_context_agent.html',
+      ],
     ],
   },
 ]

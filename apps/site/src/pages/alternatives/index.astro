@@ -2,17 +2,17 @@
 import Site from '../../layouts/Site.astro'
 import Intro from '../../components/Intro.astro'
 import { ArrowRight } from 'lucide-react'
-import { alternatives } from '../../lib/alternatives'
+import { alternatives, groups } from '../../lib/alternatives'
 import { breadcrumbs } from '../../lib/schema'
 import { url } from '../../lib/product'
 import '../../styles/catalog.css'
-const names = alternatives.map((item) => item.name)
-const title = 'An open source alternative to the tools you use now'
-const description = `See how Lifebase compares as a self-hosted alternative to ${names.slice(0, -1).join(', ')} and ${names.at(-1)}, and when you should stay where you are.`
+const title = 'One self-hosted app instead of several'
+const description =
+  'Lifebase keeps notes, tasks, people, money and home records in one app on your server. See which tools it can replace, and when a dedicated one is the better choice.'
 ---
 
 <Site
-  title="Open source Notion and Obsidian alternatives · Lifebase"
+  title="Self-hosted Notion, Obsidian and Nextcloud alternatives · Lifebase"
   description={description}
   schema={[
     breadcrumbs([
@@ -23,16 +23,23 @@ const description = `See how Lifebase compares as a self-hosted alternative to $
 >
   <div class="wrap compare">
     <Intro title={title} description={description} href={url('compare/')} label="Compare in one table" />
-    <div class="choices">
-      {alternatives.map((item) => (
-        <section>
-          <h2>{item.name}</h2>
-          <p>{item.description}</p>
-          <a href={url(`alternatives/${item.slug}/`)}>
-            {item.name} alternative <ArrowRight size={17} />
-          </a>
-        </section>
-      ))}
-    </div>
+    {groups.map((group) => (
+      <section class="group">
+        <h2>{group}</h2>
+        <div class="choices">
+          {alternatives
+            .filter((item) => item.group === group)
+            .map((item) => (
+              <section>
+                <h3>{item.name}</h3>
+                <p>{item.description}</p>
+                <a href={url(`alternatives/${item.slug}/`)}>
+                  {item.name} alternative <ArrowRight size={17} />
+                </a>
+              </section>
+            ))}
+        </div>
+      </section>
+    ))}
   </div>
 </Site>

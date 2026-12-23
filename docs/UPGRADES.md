@@ -8,7 +8,7 @@ Download all assets for one tag into a new directory. Set `TAG` below to the exa
 
 ```sh
 repo=dillonbrowne/lifebase
-TAG=v2026.12.0-rc.2
+TAG=v2026.12.0-rc.3
 gh release verify "$TAG" --repo "$repo"
 gh release download "$TAG" --repo "$repo"
 gh attestation verify SHA256SUMS --repo "$repo"
@@ -47,7 +47,7 @@ To disable, remove the bundled container with `docker compose -f compose.yaml -f
 
 ## Upgrade an installation
 
-**Collection recipes (after RC2):** the migration adds a daily-date projection and replaces the journal-only uniqueness index. PostgreSQL checks the owner, workspace, collection and mapped date, including writes outside Studio. Existing definition JSON, field IDs and module selections stay in place. The runtime reads older bindings until you save a recipe. Complete the application and worker rollout before creating recipes. To roll back, restore the matching pre-upgrade database and application together.
+**Collection recipes (RC3):** the migration adds a daily-date projection and replaces the journal-only uniqueness index. PostgreSQL checks the owner, workspace, collection and mapped date, including writes outside Studio. Existing definition JSON, field IDs and module selections stay in place. The runtime reads older bindings until you save a recipe. Complete the application and worker rollout before creating recipes. To roll back, restore the matching pre-upgrade database and application together.
 
 **First upgrade to the shared runtime:** stop the old application before starting the new image. Use the original database host, port and database name, the same public origin and bootstrap password, and retain the original secrets, attachments and backup volumes. Native installations should set `LIFEBASE_BACKUPS_DIR` to their existing snapshot directory (previous default `.lifebase/backups`). Keep `LIFEBASE_FILES_DIR` and `LIFEBASE_BACKUP_CONFIG_DIR` pointing at their previous locations. Allow enough PostgreSQL and WAL space for the imported files.
 

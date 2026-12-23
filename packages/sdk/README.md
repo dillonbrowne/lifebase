@@ -34,7 +34,7 @@ Run the script with `pnpm exec tsx`. For generated operation types see `packages
 
 ## Compose a module
 
-The post-RC2 client kit supports versioned, declarative recipes. This example uses the cooking timer outside the kitchen and gives the copy its own property key.
+The RC3 client kit supports versioned, declarative recipes. This example uses the cooking timer outside the kitchen and gives the copy its own property key.
 
 ```ts
 import { attachFeature, copyModule, object, planModule, registry } from './packages/module-sdk'

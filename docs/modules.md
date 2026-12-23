@@ -1,14 +1,14 @@
 # Set up personal modules
 
-New workspaces on `main` start with all 13 built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
+Starting in RC3, new workspaces have all 13 built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
 
 Disabling a module hides its collections and saved views without deleting records, attachments, mappings or customizations. Use **Workspace objects** to show or hide individual collections and change their order. Visibility does not replace access permissions.
 
-Upgrades keep your existing setup. On RC2 or in an older workspace, use **Preview** to install a missing module or update it. Review its collections and map compatible fields before confirming. For example, attach Contacts to People to keep your existing people and their links.
+Upgrades keep your existing setup. Use **Preview** to install a missing module or update it. Review its collections and map compatible fields before confirming. For example, attach Contacts to People to keep your existing people and their links.
 
 ## Build a collection from reusable features
 
-The recipe editor is on `main`, after RC2. Each of the 33 collections is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
+The recipe editor requires RC3 or later. Each of the 33 collections is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
 
 Try an inspection checklist with the same step timer used in Recipes:
 

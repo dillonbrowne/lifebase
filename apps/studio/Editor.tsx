@@ -69,6 +69,10 @@ import {
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import { blocks } from './Blocks'
 
+function visibleBottom() {
+  const view = window.visualViewport
+  return view ? view.offsetTop + view.height : innerHeight
+}
 function Embedded({ node, deleteNode }: NodeViewProps) {
   const w = useWorkspace(),
     key = String(node.attrs['source'])
@@ -425,6 +429,8 @@ export function EditorArea({
             <IconButton
               disabled={title === 'Attach file' && !upload}
               title={title}
+              // Keep the caret, and the on-screen keyboard, where they are.
+              onMouseDown={(e) => e.preventDefault()}
               onClick={action}
               key={title}
             >
@@ -511,8 +517,11 @@ export function EditorArea({
         <div
           className="menu suggestions"
           style={{
-            left: Math.min(coords.left, innerWidth - 250),
-            top: Math.min(coords.bottom + 8, innerHeight - 220),
+            left: Math.max(8, Math.min(coords.left, innerWidth - 250)),
+            // Open upward when the list would sit behind the on-screen keyboard.
+            ...(coords.bottom + 220 > visibleBottom() && coords.top > 230
+              ? { bottom: innerHeight - coords.top + 8 }
+              : { top: Math.min(coords.bottom + 8, innerHeight - 220) }),
           }}
         >
           {choices.map((x, i) => (

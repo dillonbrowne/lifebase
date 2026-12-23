@@ -13,13 +13,16 @@ import {
   TextLink,
   Button,
   IconButton,
+  useCompact,
 } from '../../packages/ui'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
   ArrowUp,
   ArrowDown,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Trash2,
   Settings2,
@@ -828,8 +831,27 @@ export default function Settings() {
   )
   const tab = available(selected) ? selected : 'General'
   const Panel = tabs[tab][1]
+  const compact = useCompact()
+  // Phones show the list of sections, then one section at a time.
+  const [listing, list] = useState(!arg)
+  const workspace = useRef<HTMLDivElement>(null)
+  function open(key: keyof typeof tabs) {
+    set(key)
+    list(false)
+    if (compact)
+      requestAnimationFrame(() => {
+        workspace.current?.closest('.modal')?.scrollTo(0, 0)
+        workspace.current?.querySelector<HTMLButtonElement>('.allSettings')?.focus()
+      })
+  }
+  function back() {
+    list(true)
+    requestAnimationFrame(() =>
+      workspace.current?.querySelector<HTMLButtonElement>('nav [aria-current]')?.focus(),
+    )
+  }
   return (
-    <div className="settingsWorkspace">
+    <div className="settingsWorkspace" ref={workspace} data-listing={listing}>
       <nav aria-label="Settings sections">
         {(Object.keys(tabs) as Array<keyof typeof tabs>).map((key) => {
           if (!available(key)) return null
@@ -839,17 +861,24 @@ export default function Settings() {
               variant="ghost"
               key={key}
               aria-current={tab === key ? 'page' : undefined}
-              onClick={() => set(key)}
+              onClick={() => open(key)}
             >
               <Icon size={16} />
               {key}
+              {compact && <ChevronRight className="ml-auto" size={16} />}
             </Button>
           )
         })}
       </nav>
       <section aria-label={tab} tabIndex={0} key={tab}>
+        {compact && (
+          <Button variant="ghost" className="allSettings" onClick={back}>
+            <ChevronLeft />
+            All settings
+          </Button>
+        )}
         {tab === 'Security' && (
-          <Button variant="outline" onClick={() => set('Device sync')}>
+          <Button variant="outline" onClick={() => open('Device sync')}>
             <Smartphone />
             App passwords
           </Button>

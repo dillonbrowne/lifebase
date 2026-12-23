@@ -114,7 +114,17 @@ await isolated(async ({ origin }) => {
     )
     assert(paths.includes('/'))
     assert(!paths.some((path) => path.startsWith('/api')))
+    // Extras stay out of the first download, then keep working offline once used.
+    assert(paths.length < 80, `${paths.length} files in the first download`)
+    const extra = (await (await context.request.get('/sw.js')).text()).match(
+      /\/assets\/KaTeX_Main-Regular-[\w-]+\.ttf/,
+    )[0]
+    assert(!paths.includes(extra))
+    const read = (path) => page.evaluate(async (path) => (await fetch(path)).ok, path)
+    assert(await read(extra))
+    await page.waitForFunction((path) => caches.match(path).then(Boolean), extra)
     await context.setOffline(true)
+    assert(await read(extra))
     await page.setViewportSize({ width: 390, height: 844 })
     await page.reload()
     await page.getByLabel('Offline passphrase').fill('incorrect-passphrase')

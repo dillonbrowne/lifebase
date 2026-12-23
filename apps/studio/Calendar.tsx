@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Entry } from '../../packages/contracts'
 import { valueText } from '../../packages/contracts/structured'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button, IconButton, Action, Select, Option, DatePicker } from '../../packages/ui'
+import { Button, IconButton, Action, Select, Option, DatePicker, useCompact } from '../../packages/ui'
 import { day, shift, type Field } from '../../packages/contracts'
 import { RecordRow } from './Home'
 import { change, openRecord, Glyph } from './store'
@@ -38,7 +38,8 @@ function PeriodNavigation({
 const localDate = (value: string) => new Date(value + 'T12:00:00')
 export function Timeline({ rows, field }: { rows: Entry[]; field: Field }) {
   const can = useCapabilities()
-  const [length, setLength] = useState(14)
+  const compact = useCompact()
+  const [length, setLength] = useState(compact ? 7 : 14)
   const [start, setStart] = useState(() => shift(-2))
   const [hover, preview] = useState('')
   const days = Array.from({ length }, (_, i) => shift(i, localDate(start)))
@@ -75,8 +76,8 @@ export function Timeline({ rows, field }: { rows: Entry[]; field: Field }) {
         <div
           className="schedule"
           style={{
-            gridTemplateColumns: `minmax(215px,1fr) repeat(${length},minmax(44px,1fr))`,
-            minWidth: 215 + length * 44,
+            gridTemplateColumns: `minmax(var(--schedule-label),1fr) repeat(${length},minmax(44px,1fr))`,
+            minWidth: `calc(var(--schedule-label) + ${length * 44}px)`,
           }}
         >
           <strong className="scheduleLabel">{field.label}</strong>
@@ -147,7 +148,10 @@ export function Timeline({ rows, field }: { rows: Entry[]; field: Field }) {
       </div>
       {rows.some((x) => can.edit(x.id)) && (
         <small className="mt-2 block">
-          Drag a marker to move it, or choose a date under a record’s name.
+          <span className="mouseHint">
+            Drag a marker to move it, or choose a date under a record’s name.
+          </span>
+          <span className="touchHint">To move a record, choose a date under its name.</span>
         </small>
       )}
     </>
@@ -155,6 +159,7 @@ export function Timeline({ rows, field }: { rows: Entry[]; field: Field }) {
 }
 export function Calendar({ rows, field }: { rows: Entry[]; field: string }) {
   const can = useCapabilities()
+  const compact = useCompact()
   const [date, set] = useState(() => new Date())
   const [mode, switchMode] = useState('Month')
   const month = (n: number) => new Date(date.getFullYear(), date.getMonth() + n, 1)
@@ -187,6 +192,8 @@ export function Calendar({ rows, field }: { rows: Entry[]; field: string }) {
               <RecordRow r={r} />
             </div>
           ))
+      ) : compact && mode === 'Month' ? (
+        <CompactMonth rows={rows} field={field} date={date} choose={set} />
       ) : (
         <div className="tableWrap">
           <div className={'calendar ' + mode}>
@@ -207,7 +214,11 @@ export function Calendar({ rows, field }: { rows: Entry[]; field: string }) {
                       change(r, { data: { ...r.data, [field]: day(dt) } })
                   }}
                 >
-                  {cells === 1 ? dt.toLocaleDateString(undefined, { dateStyle: 'full' }) : dt.getDate()}
+                  {cells === 1
+                    ? dt.toLocaleDateString(undefined, { dateStyle: 'full' })
+                    : compact
+                      ? dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric' })
+                      : dt.getDate()}
                   {rows
                     .filter((x) => x.data[field] === day(dt))
                     .map((r) => (
@@ -232,6 +243,63 @@ export function Calendar({ rows, field }: { rows: Entry[]; field: string }) {
         .map((r) => (
           <RecordRow key={r.id} r={r} />
         ))}
+    </>
+  )
+}
+/** Seven phone-width columns have no room for titles. Mark busy days and list the chosen one. */
+function CompactMonth({
+  rows,
+  field,
+  date,
+  choose,
+}: {
+  rows: Entry[]
+  field: string
+  date: Date
+  choose: (date: Date) => void
+}) {
+  const first = new Date(date.getFullYear(), date.getMonth(), 1)
+  const weeks = Math.ceil(
+    (first.getDay() + new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()) / 7,
+  )
+  const on = (value: string) => rows.filter((r) => valueText(r.data[field]).slice(0, 10) === value)
+  const chosen = on(day(date))
+  return (
+    <>
+      <div className="compactMonth" role="group" aria-label="Days">
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+          <small key={d}>{d}</small>
+        ))}
+        {Array.from({ length: weeks * 7 }, (_, i) => {
+          const dt = new Date(date.getFullYear(), date.getMonth(), i + 1 - first.getDay())
+          const count = on(day(dt)).length
+          const label = dt.toLocaleDateString(undefined, { dateStyle: 'long' })
+          return (
+            <Action
+              key={i}
+              aria-label={count ? `${label}, ${count} ${count === 1 ? 'record' : 'records'}` : label}
+              aria-pressed={day(dt) === day(date)}
+              aria-current={day(dt) === day() ? 'date' : undefined}
+              className={dt.getMonth() === date.getMonth() ? undefined : 'off'}
+              onClick={() => choose(dt)}
+            >
+              {dt.getDate()}
+              <span className="dots">
+                {Array.from({ length: Math.min(3, count) }, (__, dot) => (
+                  <i key={dot} />
+                ))}
+              </span>
+            </Action>
+          )
+        })}
+      </div>
+      <h3 className="mt-4" aria-live="polite">
+        {date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+      </h3>
+      {chosen.map((r) => (
+        <RecordRow key={r.id} r={r} />
+      ))}
+      {!chosen.length && <p className="muted">Nothing on this day.</p>}
     </>
   )
 }

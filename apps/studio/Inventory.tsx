@@ -10,6 +10,7 @@ import {
   Disclosure,
   DisclosureTitle,
   FilePicker,
+  finePointer,
   Form,
   IconButton,
   Input,
@@ -159,31 +160,7 @@ function Contents({ d, rows }: { d: Definition; rows: Entry[] }) {
     </section>
   )
 }
-/** The on-screen keyboard covers fixed layouts on iPhone. Fit the tool to what is still visible. */
-function useVisibleHeight() {
-  useEffect(() => {
-    const view = window.visualViewport
-    if (!view) return
-    const style = document.documentElement.style
-    const fit = () => {
-      // Pinch zoom also shrinks this viewport. Leave the layout alone for that.
-      if (view.scale > 1.01) return
-      style.setProperty('--visible-height', `${view.height}px`)
-      style.setProperty('--visible-top', `${view.offsetTop}px`)
-    }
-    fit()
-    view.addEventListener('resize', fit)
-    view.addEventListener('scroll', fit)
-    return () => {
-      view.removeEventListener('resize', fit)
-      view.removeEventListener('scroll', fit)
-      style.removeProperty('--visible-height')
-      style.removeProperty('--visible-top')
-    }
-  }, [])
-}
 export function Inventory({ arg }: { arg: string }) {
-  useVisibleHeight()
   const { w, can, d } = useInventory(arg.split(':')[2])
   const mode = modeOf(arg)
   const id = arg.split(':')[1] ?? ''
@@ -400,7 +377,7 @@ function ScanTool({ d, start }: { d: Definition; start: string }) {
         .then(() => {
           toast.success(message)
           go(null)
-          if (matchMedia('(pointer: fine)').matches) input.current?.focus()
+          if (finePointer()) input.current?.focus()
         })
         .finally(() => wait(false)),
     )
@@ -426,7 +403,7 @@ function ScanTool({ d, start }: { d: Definition; start: string }) {
         >
           <Input
             ref={input}
-            autoFocus={matchMedia('(pointer: fine)').matches}
+            autoFocus={finePointer()}
             aria-label="Barcode"
             placeholder="Scan or type a barcode"
             autoComplete="off"
@@ -700,7 +677,7 @@ function ItemForm({
         <Input
           required
           maxLength={300}
-          autoFocus={matchMedia('(pointer: fine)').matches}
+          autoFocus={finePointer()}
           value={values.title ?? ''}
           onChange={set('title')}
         />

@@ -717,7 +717,7 @@ export function Layout() {
         const label = w.views.find((v) => v.id === id)?.label ?? choices.get(id) ?? id
         return (
           <div
-            className="row"
+            className="row layoutRow"
             key={id}
             draggable={enabled}
             onDragStart={(e) => e.dataTransfer.setData('text/plain', id)}

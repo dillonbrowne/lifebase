@@ -7,6 +7,7 @@ import {
   Action,
   TextLink,
   FilePicker,
+  finePointer,
   MediaPicker,
   Rating,
   type MediaShape,
@@ -219,7 +220,13 @@ export function FieldInput({
     return <Rating label={f.label} value={typeof value === 'number' ? value : undefined} set={set} />
   if (editor === 'long' && !inline)
     return <Textarea aria-label={f.label} value={text} onChange={(e) => set(e.target.value)} />
-  const type = numeric ? 'number' : ['url', 'email'].includes(f.type) ? f.type : 'text'
+  const type = numeric
+    ? 'number'
+    : f.type === 'phone'
+      ? 'tel'
+      : ['url', 'email'].includes(f.type)
+        ? f.type
+        : 'text'
   function commit(v: string) {
     set(numeric && v ? Number(v) : v)
   }
@@ -573,7 +580,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           ))}
       </Select>
       <Input
-        autoFocus={!capture || !matchMedia('(pointer: coarse)').matches}
+        autoFocus={!capture || finePointer()}
         className="titleField"
         required
         aria-label="Title"
@@ -701,7 +708,7 @@ export function Schema({ kind }: { kind: string }) {
         <label className="grow">
           Object name
           <Input
-            autoFocus
+            autoFocus={!existing || finePointer()}
             required
             onFocus={(e) => e.target.select()}
             value={d.label}
@@ -947,7 +954,7 @@ export function Schema({ kind }: { kind: string }) {
         }
         return (
           <div key={i} className="fieldCard stack">
-            <div className="row">
+            <div className="row fieldTitle">
               <Input
                 required
                 aria-label="Property label"

@@ -36,6 +36,18 @@ Use the Workspace `+` to create an object, or the collection gear to change the 
 
 Choose Table, List, Board, Calendar, Gallery, Timeline, Graph or Canvas. Resize table columns, move between cells with Alt + arrows, and select up to 100 rows for atomic changes. Group boards by a select or status field. Drag cards or use their menus to move them. Calendar offers month, week, day and agenda modes. Timeline supports one-, two- and four-week ranges and rescheduling by drag or date picker. Filter with `@today` for a rolling date. Save a view to pin it in navigation, embed it or add it to Home. Graph and Canvas lay out up to 350 matching records.
 
+## Phones and tablets
+
+Studio adapts to phones held upright or sideways, and to tablets. For a full-screen app, open Lifebase over HTTPS and add it to your Home Screen from the browser's share or install menu.
+
+- **Tables:** tap **Select** above the names to choose several rows. Swipe sideways for more columns.
+- **Calendar:** in the month view, a dot marks each day with records. Tap a day to list them.
+- **Settings:** choose a section, then **All settings** to go back.
+- **Editor:** swipe the toolbar sideways for more tools. The bottom navigation hides while you type.
+- **Graph:** drag with one finger to move around, pinch to zoom, and tap a record to open it.
+
+Diagrams, non-Latin fonts and the barcode decoder download the first time you use them, so open each one online once before relying on it offline.
+
 ## Home
 
 Choose **Customize home** to arrange widgets, change widths and show or hide the cover. Resize the sidebar and split pane by dragging their separators or using the arrow keys.

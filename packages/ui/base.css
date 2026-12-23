@@ -90,8 +90,10 @@ a,
   white-space: nowrap;
   min-width: 0;
 }
-.growText:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .growText:hover {
+    color: var(--accent);
+  }
 }
 small,
 .muted,
@@ -160,12 +162,17 @@ textarea:focus-visible,
 .ghost {
   color: var(--muted);
 }
-.ghost:hover,
-.outlineBtn:hover,
 .btn[aria-pressed='true'],
 .btn[data-state='open'] {
   color: var(--ink);
   background: var(--hover);
+}
+@media (hover: hover) {
+  .ghost:hover,
+  .outlineBtn:hover {
+    color: var(--ink);
+    background: var(--hover);
+  }
 }
 .danger,
 .late {
@@ -266,10 +273,12 @@ kbd {
   background: var(--hover);
   border-radius: 5px;
 }
-.nav:hover,
-.searchBar:hover,
-.profile:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .nav:hover,
+  .searchBar:hover,
+  .profile:hover {
+    background: var(--hover);
+  }
 }
 .selected {
   background: var(--tint);
@@ -425,8 +434,12 @@ kbd {
   color: var(--accent);
   font-weight: 550;
 }
-.menu [data-highlighted],
-.results button:hover,
-.suggestions button:hover {
+.menu [data-highlighted] {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .results button:hover,
+  .suggestions button:hover {
+    background: var(--hover);
+  }
 }

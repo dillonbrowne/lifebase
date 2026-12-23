@@ -101,8 +101,10 @@ td .photoValue[data-shape] {
   border-color: var(--primary);
   color: var(--paper);
 }
-.btn.primary:hover {
-  background: var(--primary-hover);
+@media (hover: hover) {
+  .btn.primary:hover {
+    background: var(--primary-hover);
+  }
 }
 .selectMenu {
   transform-origin: var(--radix-select-content-transform-origin);
@@ -198,10 +200,12 @@ summary:focus-visible {
 .filePicker:has(:disabled) {
   opacity: 0.5;
 }
-.selectTrigger:not(:disabled):hover,
-.filePicker:hover {
-  background: var(--soft);
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .selectTrigger:not(:disabled):hover,
+  .filePicker:hover {
+    background: var(--soft);
+    border-color: var(--border-strong);
+  }
 }
 .selectTrigger[data-state='open'] {
   border-color: var(--focus-ring);
@@ -279,8 +283,10 @@ summary:focus-visible {
   background: none;
   text-align: center;
 }
-.dateMenu .rdp-day_button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .dateMenu .rdp-day_button:hover {
+    background: var(--hover);
+  }
 }
 .dateMenu .rdp-selected .rdp-day_button {
   background: var(--primary);
@@ -373,11 +379,16 @@ input.checkbox {
   cursor: col-resize;
   flex: none;
 }
-.resizeHandle:hover,
 .resizeHandle:focus-visible,
 .resizeHandle:active {
   outline: none;
   background: linear-gradient(to right, transparent 35%, var(--focus-ring) 35% 65%, transparent 65%);
+}
+@media (hover: hover) {
+  .resizeHandle:hover {
+    outline: none;
+    background: linear-gradient(to right, transparent 35%, var(--focus-ring) 35% 65%, transparent 65%);
+  }
 }
 @media (max-width: 900px) {
   .resizeHandle {

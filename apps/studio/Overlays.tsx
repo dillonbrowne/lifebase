@@ -115,12 +115,14 @@ function SearchPanel() {
     ? actions.filter((x) => x.title.toLowerCase().includes(text.trim().slice(1).trim().toLowerCase()))
     : Array.from(new Set(rows)).map((x) => ({ title: x.title, fn: () => openRecord(x.id), record: x }))
   return (
-    <div className="stack">
+    <div className="stack searchPanel">
       <div className="row">
         <Search />
         <Input
           autoFocus
           placeholder="Search pages, people, tasks…"
+          enterKeyHint="go"
+          autoCapitalize="none"
           value={text}
           onChange={(e) => {
             set(e.target.value)
@@ -343,6 +345,7 @@ function Assistant({ id }: { id: string }) {
           value={text}
           onChange={(e) => set(e.target.value)}
           placeholder="Ask about your workspace…"
+          enterKeyHint="send"
         />
         <Button disabled={busy} aria-label="Send">
           {busy ? 'Searching…' : <ArrowUp />}

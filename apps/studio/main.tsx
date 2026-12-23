@@ -1,4 +1,14 @@
-import { PromptHost, Action, Button, Menu, Item, IconButton, cn, usePanelWidth } from '../../packages/ui'
+import {
+  PromptHost,
+  Action,
+  Button,
+  Menu,
+  Item,
+  IconButton,
+  cn,
+  trackVisibleArea,
+  usePanelWidth,
+} from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useLayoutEffect, lazy, Suspense, useMemo, useRef } from 'react'
 import { accentPair, accents, selectedColor } from '../../packages/ui/accent'
@@ -59,6 +69,7 @@ import { Overlays } from './Overlays'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/source-serif-4'
 import './style.css'
+import './touch.css'
 const Page = lazy(() => import('./Page'))
 const code = /^#\/pair\/([\w-]{43})$/.exec(location.hash)?.[1]
 if (code) {
@@ -133,7 +144,13 @@ function StudioTheme() {
     root.dataset['typeface'] = appearance.typeface
     root.dataset['accent'] =
       appearance.accent === 'Mono' ? 'Mono' : color === accents.Forest ? 'Forest' : 'Custom'
+    const chrome = document.querySelector('meta[name=theme-color]')
+    const paint = () => chrome?.setAttribute('content', getComputedStyle(root).backgroundColor)
+    const system = matchMedia('(prefers-color-scheme: dark)')
+    paint()
+    system.addEventListener('change', paint)
     return () => {
+      system.removeEventListener('change', paint)
       root.style.removeProperty('--palette')
       for (const key of ['theme', 'density', 'typeface', 'accent']) delete root.dataset[key]
     }
@@ -293,7 +310,11 @@ function Studio() {
             {r && (
               <>
                 <ShareButton id={r.id} />
-                <IconButton title="Toggle favorite" onClick={() => change(r, { favorite: !r.favorite })}>
+                <IconButton
+                  className="roomy"
+                  title="Toggle favorite"
+                  onClick={() => change(r, { favorite: !r.favorite })}
+                >
                   <Star fill={r.favorite ? 'var(--accent)' : 'none'} />
                 </IconButton>
                 <Menu
@@ -330,10 +351,10 @@ function Studio() {
             {canWrite && (
               <Menu
                 trigger={
-                  <Button className="newButton" size="sm">
+                  <Button className="newButton" size="sm" aria-label="New">
                     <Plus />
-                    New
-                    <ChevronDown size={14} />
+                    <span className="roomy">New</span>
+                    <ChevronDown className="roomy" size={14} />
                   </Button>
                 }
               >
@@ -510,6 +531,7 @@ function Recovery() {
 const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root, errorComponent: Recovery })
 const router = createRouter({ routeTree: rootRoute, history, defaultNotFoundComponent: Root })
 const root = document.getElementById('root')
+trackVisibleArea()
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => {})
 if (root)

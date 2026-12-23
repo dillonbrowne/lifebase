@@ -3,7 +3,7 @@ import { findFeature } from '../../packages/contracts/features'
 import type { Entry } from '../../packages/contracts'
 import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Button, Checkbox, DataTable, Action, confirmAction } from '../../packages/ui'
+import { Button, Checkbox, DataTable, Action, confirmAction, useCompact } from '../../packages/ui'
 import { fieldTypes, type Definition, type View } from '../../packages/contracts'
 import { api, run, refresh, change, openRecord, Glyph, show } from './store'
 import { FieldInput, FieldValue, assign, photoShape } from './Fields'
@@ -26,6 +26,10 @@ export function Grid({
   const can = useCapabilities()
   const selectable = can.allow(d.slug, 'records.bulk') ? rows.filter((r) => can.edit(r.id)) : []
   const [selection, select] = useState<string[]>([])
+  const compact = useCompact()
+  const [choosing, choose] = useState(false)
+  // Phones show the checkboxes on request, which leaves the width to the names.
+  const boxes = !compact || choosing
   const selected = selectable.filter((r) => selection.includes(r.id))
   const key = `${api.namespace}grid:${d.slug}:${location.hash.includes('/view/') ? v.id : 'default'}`
   const [sizes, resize] = useState<Record<string, number>>(() =>
@@ -46,7 +50,7 @@ export function Grid({
       minSize: 240,
       header: () => (
         <div className="row">
-          {selectable.length > 0 && (
+          {boxes && selectable.length > 0 && (
             <Checkbox
               aria-label={
                 selectable.length > 100 ? 'Select first 100 records' : 'Select visible records'
@@ -56,13 +60,26 @@ export function Grid({
             />
           )}
           Name
+          {compact && selectable.length > 0 && (
+            <Button
+              className="ml-auto"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                choose(!choosing)
+                select([])
+              }}
+            >
+              {choosing ? 'Done' : 'Select'}
+            </Button>
+          )}
         </div>
       ),
       cell: ({ row: { original } }) => {
         const r = rawRows.get(original.id) ?? original
         return (
           <div className="row">
-            {can.edit(r.id) && can.allow(d.slug, 'records.bulk') && (
+            {boxes && can.edit(r.id) && can.allow(d.slug, 'records.bulk') && (
               <Checkbox
                 aria-label={'Select ' + r.title}
                 checked={selection.includes(r.id)}
@@ -194,6 +211,7 @@ export function Grid({
       )}
       <div
         className="tableWrap gridScroll"
+        data-long={rows.length > 80}
         ref={viewport}
         onKeyDown={(e) => {
           if (!e.altKey || !e.key.startsWith('Arrow') || !(e.target instanceof HTMLElement)) return

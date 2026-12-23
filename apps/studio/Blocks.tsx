@@ -23,7 +23,9 @@ function box(name: string) {
   })
 }
 async function diagram(text: string) {
-  const { default: mermaid } = await import('mermaid')
+  const { default: mermaid } = await import('mermaid').catch(() => {
+    throw Error('offline')
+  })
   const { svg } = await mermaid.render('m' + crypto.randomUUID(), text)
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 }
@@ -40,8 +42,8 @@ function Code({ node }: NodeViewProps) {
           .then((src) => {
             if (valid) set(src)
           })
-          .catch(() => {
-            if (valid) set('invalid')
+          .catch((e) => {
+            if (valid) set(e instanceof Error && e.message === 'offline' ? 'offline' : 'invalid')
           }),
       350,
     )
@@ -56,6 +58,8 @@ function Code({ node }: NodeViewProps) {
         result &&
         (result === 'invalid' ? (
           <small>Check diagram syntax</small>
+        ) : result === 'offline' ? (
+          <small>Connect to the internet to draw this diagram.</small>
         ) : (
           <img alt="Mermaid diagram" src={result} />
         ))}

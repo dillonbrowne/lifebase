@@ -25,7 +25,7 @@ describe('linked issue policy', () => {
         case `https://api.github.com/repos/${repo}/issues/4`:
           return new Response(null, { status: 403 })
         default:
-          throw Error(`Unexpected request: ${url}`)
+          throw Error(`Unexpected request: ${JSON.stringify(url)}`)
       }
     })
   }

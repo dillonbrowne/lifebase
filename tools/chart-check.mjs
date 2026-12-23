@@ -303,6 +303,20 @@ try {
     'install, helm test, sign-in, record and attachment passed without a superuser',
   )
 
+  if (!previous) {
+    const untrusted = [
+      'LIFEBASE_ROLE=migrate',
+      'LIFEBASE_DATABASE_CA=/etc/ssl/certs/ca-certificates.crt',
+    ]
+    const start = ['node', '--import', 'tsx', 'apps/api/server.ts']
+    assert.throws(
+      () => kubectl(['exec', 'deployment/lifebase-api', '--', 'env', ...untrusted, ...start]),
+      ({ stderr }) =>
+        /"code":"[A-Z_]*(CERT|SIGNATURE)[A-Z_]*","hint":/.test(stderr) && !stderr.includes(database),
+    )
+    console.log('An untrusted database certificate was refused and explained')
+  }
+
   const scaled = { api: { replicas: 2 }, metrics: { enabled: true } }
   upgrade(scaled)
   await connect()

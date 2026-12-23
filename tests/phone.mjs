@@ -78,7 +78,16 @@ await isolated(async ({ origin }) => {
     await page.locator('.home').waitFor()
     const objects = w.objects.filter((d) => d.enabled)
     for (const d of objects) {
-      await step('list-' + d.slug, () => route('object/' + d.slug))
+      await step('list-' + d.slug, async () => {
+        await route('object/' + d.slug)
+        if (d.slug !== 'tasks') return
+        const rows = page.locator('.dataTable tbody tr')
+        const heights = await rows.evaluateAll((all) => all.map((row) => row.offsetHeight))
+        assert(
+          heights.length > 5 && Math.max(...heights) <= (device === 'small' ? 90 : 72),
+          `Rows stay short: ${heights.join()}`,
+        )
+      })
       const r = w.records.find((r) => r.kind === d.slug && !r.trashed)
       if (r)
         await step('page-' + d.slug, async () => {

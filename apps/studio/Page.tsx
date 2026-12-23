@@ -48,6 +48,7 @@ import {
 import { Properties, FieldValue } from './Fields'
 import { Productivity } from './Productivity'
 import { readField } from '../../packages/contracts/productivity'
+import { useFeature } from '../../packages/contracts/features'
 import type { Definition } from '../../packages/contracts'
 import { RecordList, RecordRow } from './Home'
 import { EditorArea } from './Editor'
@@ -228,14 +229,13 @@ export default function Page({ r }: { r: Entry }) {
   if (shared && (access.error || !access.data))
     return <p className="content">{access.error?.message ?? 'Opening shared page…'}</p>
   // A Manage grant can authorize sharing without authorizing content edits.
+  const tx = useFeature(d, 'transactions'),
+    standard = useFeature(d, 'standards')
   if (
-    (d?.module?.id === 'codex' &&
-      d.module.source === 'standards' &&
-      readField(d, r, 'status') === 'Approved' &&
-      !can.allow(d.slug, 'codex.approve')) ||
-    (d?.module?.id === 'finance' &&
-      d.module.source === 'transactions' &&
-      readField(d, r, 'status') === 'Posted') ||
+    (standard &&
+      readField(standard, r, 'status') === 'Approved' &&
+      !can.allow(standard.slug, 'codex.approve')) ||
+    (tx && readField(tx, r, 'status') === 'Posted') ||
     (api.account &&
       (!data ||
         !can.allow(r.kind, 'records.update') ||
@@ -501,18 +501,21 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
     ),
     Children: (
       <>
-        {hierarchy && d.slug !== 'notes' && can.createKind(d.slug) && can.field(d.slug, '$parent') && (
-          <Button variant="ghost" size="sm" onClick={() => show('create', `${d.slug}:${r.id}`)}>
-            <Plus /> Child {d.singular.toLowerCase()}
-          </Button>
-        )}
-        {d.hierarchy !== false && (
+        {hierarchy &&
+          d.slug !== can.capture &&
+          can.createKind(d.slug) &&
+          can.field(d.slug, '$parent') && (
+            <Button variant="ghost" size="sm" onClick={() => show('create', `${d.slug}:${r.id}`)}>
+              <Plus /> Child {d.singular.toLowerCase()}
+            </Button>
+          )}
+        {d.hierarchy !== false && can.capture && (
           <Button
             className="mt-2"
-            disabled={!can.createKind('notes') || !can.field('notes', '$parent')}
+            disabled={!can.field(can.capture, '$parent')}
             variant="ghost"
             size="sm"
-            onClick={() => show('create', 'notes:' + r.id)}
+            onClick={() => show('create', can.capture + ':' + r.id)}
           >
             <Plus />
             Child page

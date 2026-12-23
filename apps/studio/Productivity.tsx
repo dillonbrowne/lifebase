@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { destination, recipeOf, scope, type Scoped } from '../../packages/contracts/features'
+import { financial } from '../../packages/contracts/recipes'
 import { Temporal } from '@js-temporal/polyfill'
 import { Check, ChevronLeft, ChevronRight, Timer } from 'lucide-react'
 import {
@@ -12,7 +14,7 @@ import {
   Option,
   Select,
 } from '../../packages/ui'
-import { type Entry, type Definition, type Patch, day, shift } from '../../packages/contracts'
+import { type Entry, type Patch, day, shift } from '../../packages/contracts'
 import { ingredients, mapped, readField } from '../../packages/contracts/productivity'
 import { groupValue, isGroup, structuredSchema } from '../../packages/contracts/structured'
 import { api, run, acceptRecord, openRecord, active, activeById, useWorkspace, add } from './store'
@@ -21,7 +23,7 @@ import { Finance } from './Finance'
 import { InventoryActions } from './Inventory'
 import { isInventory } from '../../packages/contracts/inventory'
 
-type Props = { r: Entry; d: Definition; edit?: (patch: Patch) => void; ready?: boolean }
+type Props = { r: Entry; d: Scoped; edit?: (patch: Patch) => void; ready?: boolean }
 function Cook({
   steps,
   close,
@@ -100,15 +102,12 @@ function Cook({
   )
 }
 function Run({ r, d, ready = true }: Props) {
-  const recipe = d.module?.id === 'kitchen'
+  const recipe = d.instance?.type !== 'checklist'
+  const guide = d.instance?.type === 'steps'
+  const scaling = d.instance?.type === 'scale'
   const w = useWorkspace()
   const can = useCapabilities()
-  const target = w.objects.find(
-    (x) =>
-      x.enabled &&
-      x.module?.id === d.module?.id &&
-      x.module?.source === (recipe ? 'shopping_lists' : 'checklists'),
-  )
+  const target = destination(w.objects, d, recipe ? 'list' : 'run')
   const field = (k: string) => r.data[mapped(d, k)]
   const base = Number(field('servings') ?? 1)
   const [servings, scale] = useState(String(base))
@@ -124,7 +123,9 @@ function Run({ r, d, ready = true }: Props) {
   const valid =
     Number.isSafeInteger(base) && base > 0 && Number.isSafeInteger(count) && count > 0 && count <= 10000
   const scaled =
-    recipe && field('ingredients') && valid ? ingredients(field('ingredients'), base, count) : []
+    recipe && !guide && field('ingredients') && valid
+      ? ingredients(field('ingredients'), base, count)
+      : []
   const create =
     target &&
     can.createKind(target.slug) &&
@@ -135,6 +136,7 @@ function Run({ r, d, ready = true }: Props) {
     wait(true)
     try {
       const result = await api.runModule({
+        feature: d.instance?.id,
         source: r.id,
         version: r.version,
         title,
@@ -151,16 +153,21 @@ function Run({ r, d, ready = true }: Props) {
   }
   return (
     <div className="stack my-3">
-      {recipe && steps.length > 0 && (
+      {guide && steps.length > 0 && (
         <div>
-          <Button onClick={() => cook(true)}>Start cooking</Button>
+          <Button onClick={() => cook(true)}>{d.instance?.label ?? 'Start steps'}</Button>
         </div>
       )}
       {cooking && <Cook steps={steps} close={() => cook(false)} />}
-      {(!recipe || !!field('ingredients')) && (
+      {!guide && (!recipe || !!field('ingredients')) && (
         <Disclosure>
           <DisclosureTitle>
-            {recipe ? 'Scale ingredients & shop' : 'Start a new checklist'}
+            {d.instance?.label ??
+              (scaling
+                ? 'Scale quantities'
+                : recipe
+                  ? 'Scale ingredients & shop'
+                  : 'Start a new checklist')}
           </DisclosureTitle>
           <Form
             className="stack panel mt-2"
@@ -229,10 +236,8 @@ function Travel({ r, d, edit }: Props) {
   const w = useWorkspace()
   const can = useCapabilities()
   const [source, choose] = useState('')
-  const stops = w.objects.find((x) => x.module?.id === 'travel' && x.module.source === 'itinerary')
-  const templates = w.objects.find(
-    (x) => x.module?.id === 'checklists' && x.module.source === 'checklist_templates',
-  )
+  const stops = d.instance?.type === 'travel' ? destination(w.objects, d, 'stop') : undefined
+  const templates = d.instance?.type === 'packing' ? destination(w.objects, d, 'checklist') : undefined
   const selected = templates ? activeById(w, source, templates.slug) : undefined
   const packing = mapped(d, 'packing')
   const items = r.data[packing]
@@ -283,7 +288,7 @@ function Travel({ r, d, edit }: Props) {
       {stops && (
         <>
           <div className="row wrap between">
-            <h3>Itinerary</h3>
+            <h3>{d.instance?.label ?? 'Itinerary'}</h3>
             {can.createKind(stops.slug) && (
               <Button
                 variant="outline"
@@ -347,7 +352,7 @@ function Travel({ r, d, edit }: Props) {
                 })
             }}
           >
-            Add packing items
+            {d.instance?.label ?? 'Add packing items'}
           </Button>
         </div>
       )}
@@ -358,9 +363,7 @@ function Habit({ r, d }: Props) {
   const w = useWorkspace()
   const can = useCapabilities()
   const [busy, set] = useState(false)
-  const log = w.objects.find(
-    (x) => x.enabled && x.module?.id === 'habits' && x.module.source === 'habit_log',
-  )
+  const log = destination(w.objects, d, 'log')
   if (!log) return null
   const habit = mapped(log, 'habit'),
     date = mapped(log, 'date'),
@@ -399,39 +402,50 @@ function Habit({ r, d }: Props) {
                   data: { [habit]: [r.id], [date]: day(), [completed]: true },
                 },
                 false,
-                `habit:${r.id}:${day()}`,
+                `habit:${r.id}:${d.instance?.id}:${day()}`,
               ).finally(() => set(false)),
             )
           }}
         >
-          {today ? 'Checked in today' : 'Check in today'}
+          {today ? 'Checked in today' : (d.instance?.label ?? 'Check in today')}
         </Button>
       )}
     </div>
   )
 }
 export function Productivity(props: Props) {
-  const m = props.d.module
-  if (!m || !props.d.enabled) return null
-  if (m.id === 'habits' && m.source === 'habits') return <Habit {...props} />
-  if (isInventory(props.d)) return <InventoryActions {...props} />
-  if (m.id === 'finance') return <Finance {...props} />
-  if (m.id === 'travel' && m.source === 'trips') return <Travel {...props} />
-  if (
-    (m.id === 'checklists' && m.source === 'checklist_templates') ||
-    (m.id === 'kitchen' && m.source === 'recipes')
+  if (!props.d.enabled) return null
+  return (
+    <>
+      {isInventory(props.d) && <InventoryActions {...props} />}
+      {recipeOf(props.d).features.map((f) => {
+        const Component = financial(f.type)
+          ? Finance
+          : f.type === 'habits'
+            ? Habit
+            : ['travel', 'packing'].includes(f.type)
+              ? Travel
+              : ['steps', 'scale', 'shopping', 'checklist'].includes(f.type)
+                ? Run
+                : null
+        return Component ? <Component key={f.id} {...props} d={scope(props.d, f)} /> : null
+      })}
+    </>
   )
-    return <Run {...props} />
-  return null
 }
-export function Codex() {
+export function Codex({ kind }: { kind: string }) {
   const [result, set] = useState<string>()
   const [busy, wait] = useState(false)
   async function resolve(form: FormData) {
     wait(true)
     try {
       set(
-        (await api.resolveCodex(Object.fromEntries([...form.entries()].filter(([, v]) => v)))).markdown,
+        (
+          await api.resolveCodex({
+            ...Object.fromEntries([...form.entries()].filter(([, v]) => v)),
+            kind,
+          })
+        ).markdown,
       )
     } finally {
       wait(false)

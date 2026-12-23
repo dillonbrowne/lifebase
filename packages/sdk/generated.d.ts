@@ -1820,6 +1820,40 @@ export interface components {
                 }[];
             };
         };
+        CollectionRecipe: {
+            /** @enum {number} */
+            version: 1;
+            features: {
+                id: string;
+                /** @enum {string} */
+                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
+                /** @enum {number} */
+                version: 1;
+                label?: string;
+                fields: {
+                    [key: string]: string;
+                };
+                target?: string;
+            }[];
+            /** @enum {boolean} */
+            offline?: false;
+            defaults?: {
+                [key: string]: string | number | boolean;
+            };
+            summary?: string[];
+            order?: string[];
+            brief?: string[];
+            /** @enum {string} */
+            photo?: "avatar" | "landscape" | "product";
+            components?: {
+                id: string;
+                name: string;
+                version: number;
+                fields: string[];
+                features: string[];
+                parent?: string;
+            }[];
+        };
         SyncMapping: {
             folderId?: string;
             kind: string;
@@ -3151,6 +3185,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -3194,6 +3229,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -3567,6 +3603,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -3724,6 +3761,7 @@ export interface operations {
                             [key: string]: string;
                         };
                     };
+                    recipe?: components["schemas"]["CollectionRecipe"];
                     /** @default {} */
                     page?: {
                         highlights?: string[];
@@ -3796,6 +3834,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -4076,6 +4115,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -4188,6 +4228,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -4793,6 +4834,7 @@ export interface operations {
                 "application/json": {
                     /** Format: date */
                     date: string;
+                    kind?: string;
                 };
             };
         };
@@ -6474,6 +6516,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -6673,6 +6716,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -7161,6 +7205,7 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         action: "tag" | "task" | "set";
+                        destination?: string;
                         value: string;
                         field: string;
                         enabled: boolean;
@@ -7276,6 +7321,7 @@ export interface operations {
                     } | null;
                     /** @enum {string} */
                     action: "tag" | "task" | "set";
+                    destination?: string;
                     value: string;
                     field: string;
                     enabled: boolean;
@@ -7795,6 +7841,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -7838,6 +7885,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -8107,6 +8155,7 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             action: "tag" | "task" | "set";
+                            destination?: string;
                             value: string;
                             field: string;
                             enabled: boolean;
@@ -8150,6 +8199,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -8335,6 +8385,7 @@ export interface operations {
                     /** @enum {string} */
                     format: "ics" | "vcf";
                     text: string;
+                    kind?: string;
                 };
             };
         };
@@ -8444,6 +8495,7 @@ export interface operations {
             content: {
                 "application/json": {
                     id: string;
+                    kind?: string;
                 };
             };
         };
@@ -8552,6 +8604,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     subject: string;
                     from: string;
                     text: string;
@@ -12447,6 +12500,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -13042,6 +13096,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -13431,6 +13486,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -13779,6 +13835,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -13878,6 +13935,7 @@ export interface operations {
                                         [key: string]: string;
                                     };
                                 };
+                                recipe?: components["schemas"]["CollectionRecipe"];
                                 /** @default {} */
                                 page?: {
                                     highlights?: string[];
@@ -14042,6 +14100,7 @@ export interface operations {
                                 [key: string]: string;
                             };
                         };
+                        recipe?: components["schemas"]["CollectionRecipe"];
                         /** @default {} */
                         page?: {
                             highlights?: string[];
@@ -14372,6 +14431,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];
@@ -16223,6 +16283,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     language?: string;
                     framework?: string;
                     repository?: string;
@@ -16345,6 +16406,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    feature?: string;
                     /** Format: uuid */
                     source: string;
                     version: number;
@@ -16510,6 +16572,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     /**
                      * Format: uuid
                      * @default null
@@ -16696,6 +16759,7 @@ export interface operations {
         parameters: {
             query?: {
                 mode?: "contents" | "item";
+                kind?: string;
             };
             header?: never;
             path?: never;
@@ -16822,6 +16886,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    kind?: string;
                     code: string;
                 };
             };
@@ -17573,6 +17638,7 @@ export interface operations {
                                     [key: string]: string;
                                 };
                             };
+                            recipe?: components["schemas"]["CollectionRecipe"];
                             /** @default {} */
                             page?: {
                                 highlights?: string[];

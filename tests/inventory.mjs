@@ -1,17 +1,30 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
-import { writeBarcode } from 'zxing-wasm/writer'
-import { readBarcodes } from 'zxing-wasm/reader'
+import { prepareZXingModule as prepareWriter, writeBarcode } from 'zxing-wasm/writer'
+import { prepareZXingModule as prepareReader, readBarcodes } from 'zxing-wasm/reader'
 import { auditPage } from './accessibility.ts'
 import { isolated } from './isolated.mjs'
 import { library, moduleFor } from '../packages/module-sdk/library.ts'
 
+// Use the pinned local binaries even when the test host has no external network.
+await prepareWriter({
+  fireImmediately: true,
+  overrides: {
+    wasmBinary: await readFile(new URL(import.meta.resolve('zxing-wasm/writer/zxing_writer.wasm'))),
+  },
+})
+await prepareReader({
+  fireImmediately: true,
+  overrides: {
+    wasmBinary: await readFile(new URL(import.meta.resolve('zxing-wasm/reader/zxing_reader.wasm'))),
+  },
+})
 const calls = []
 let reply = { status: 200, content: '{"items":[]}' }
 const provider = createServer(async (req, res) => {
@@ -120,7 +133,9 @@ try {
         version: '1.0.0',
         package: { id: 'inventory', revision: 1 },
         objects: kit.manifest.objects.map((d) =>
-          d.slug === 'inventory' ? { ...d, fields: d.fields.slice(0, 6) } : d,
+          d.slug === 'inventory'
+            ? { ...d, recipe: undefined, fields: d.fields.slice(0, 6) }
+            : { ...d, recipe: undefined },
         ),
         views: [view],
       })

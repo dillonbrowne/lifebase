@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { id, name, record, type Definition, type Entry } from './index'
+import { id, key, name, record, type Definition, type Entry } from './index'
+import { findFeature, selectFeature } from './features'
 import { mapped, readField } from './productivity'
 
 export const placeTypes = ['Place', 'Box', 'Item'] as const
@@ -26,6 +27,7 @@ export const inventoryItem = z.strictObject({
 })
 export const inventoryAdd = z
   .strictObject({
+    kind: key.optional(),
     parent: id.nullable().default(null),
     // Created first. Every item in the same request goes inside it.
     container: inventoryItem.optional(),
@@ -49,7 +51,10 @@ export const photoDraft = z.object({
     )
     .max(50),
 })
-export const barcodeQuery = z.strictObject({ code: z.string().regex(/^\d{8,14}$/) })
+export const barcodeQuery = z.strictObject({
+  kind: key.optional(),
+  code: z.string().regex(/^\d{8,14}$/),
+})
 export const barcodeProduct = z.object({
   product: inventoryItem.pick({ title: true, brand: true, model: true }).nullable(),
 })
@@ -94,14 +99,15 @@ export function parseScan(input: string, origin: string): Scan | null {
 }
 export const labelURL = (origin: string, record: string) => `${origin}/#/page/${record}`
 
-export function inventoryObject(objects: readonly Definition[]) {
-  return objects.find((d) => d.enabled && isInventory(d))
+export function inventoryObject(objects: readonly Definition[], kind?: string) {
+  return selectFeature(objects, 'assets', kind)
 }
 export function isInventory(d: Definition) {
-  return (
-    d.module?.id === 'inventory' &&
-    d.module.source === 'inventory' &&
-    d.module.version >= inventoryRevision
+  return !!(
+    findFeature(d, 'assets') ||
+    findFeature(d, 'labels') ||
+    findFeature(d, 'recognition') ||
+    findFeature(d, 'containers')
   )
 }
 export function placeType(d: Definition, r: Entry) {

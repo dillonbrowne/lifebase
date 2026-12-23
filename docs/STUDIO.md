@@ -54,6 +54,8 @@ Existing workspaces keep their selections. When installing a missing module, adm
 
 ### Checklists, trips, recipes and habits
 
+On `main`, open **Customize object → Features & components** to reuse a tool independently. Follow the [inspection timer walkthrough](modules.md#build-a-collection-from-reusable-features) to create a component, insert it twice and preview an update.
+
 **Checklists** starts independent runs from versioned templates, including conditional packing items. **Trips** shows stops in chronological order with local departure and arrival zones. **Recipes** scales ingredient fractions without rounding, creates shopping lists and provides step timers. **Habits** records daily check-ins. Enable Timeline, Renewals or Checklists in **Customize home**. In **Share and discuss**, set personal one-time or recurring reminders; snooze or dismiss them in **Shared with me**.
 
 ### Codex

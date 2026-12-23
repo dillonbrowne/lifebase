@@ -971,6 +971,14 @@ main,
   padding-top: 12px;
   gap: 8px;
 }
+.recipeList {
+  max-height: min(32vh, 280px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.recipeList label {
+  min-height: 44px;
+}
 .kit {
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;

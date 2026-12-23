@@ -38,6 +38,7 @@ import {
 } from '../../packages/contracts/sync'
 import { exportData } from '../../packages/core/dav'
 import { hierarchyEnabled, type Definition } from '../../packages/contracts'
+import { isFinancial, findFeature } from '../../packages/contracts/features'
 import type { SyncDefinition } from '../../packages/core/tasks-dav'
 import { vapid } from '../../packages/jobs/push'
 import {
@@ -225,8 +226,9 @@ app.openapi(
   },
 )
 export function protocol(d: Definition) {
-  if (d.module?.id === 'contacts' && d.module.source === 'people') return 'carddav'
-  if (d.module?.id === 'calendar' && d.module.source === 'meetings') return 'caldav'
+  if (isFinancial(d)) return
+  if (findFeature(d, 'contacts')) return 'carddav'
+  if (findFeature(d, 'calendar')) return 'caldav'
   return undefined
 }
 export async function exchangeCollections(services: ExchangeService[]) {
@@ -272,6 +274,7 @@ async function collection(
   const special = tasks || method === 'personal' || mail
   if (
     !d?.enabled ||
+    isFinancial(d) ||
     (!special &&
       (!protocol(d) || (method && protocol(d) !== (method === 'subscription' ? 'caldav' : method))))
   )
@@ -287,14 +290,14 @@ async function collection(
   if (!special) return d
   if (folder != null && !hierarchyEnabled(d)) throw new Problem('Hierarchy is disabled', 409)
   if (mail) {
-    if (!notesEnabled || protocol(d) || d.module?.id === 'finance')
-      throw new Problem('Notes gateway unavailable', 409)
+    if (!notesEnabled || protocol(d)) throw new Problem('Notes gateway unavailable', 409)
     return d
   }
   if (method === 'personal')
     return { ...d, todo: { personal: true, origin, folder }, label: `${d.label} · Personal reminders` }
-  if (d.module?.id === 'finance' || protocol(d)) throw new Problem('Choose a task-compatible object')
+  if (protocol(d)) throw new Problem('Choose a task-compatible object')
   const fields = mapping ?? suggestedTasks(d)
+  const recurring = findFeature(d, 'recurrence')?.fields
   if (!fields) throw new Problem('Map a completion field')
   const get = (k: string) => d.fields.find((f) => f.key === k)
   const status = get(fields.status)
@@ -321,11 +324,10 @@ async function collection(
         priority.type !== 'select' ||
         !['High', 'Medium', 'Low'].every((v) => priority.options.includes(v)))) ||
     (fields.repeat &&
-      (fields.repeat !== 'repeat' ||
-        kind !== 'tasks' ||
-        fields.status !== 'status' ||
+      (fields.repeat !== recurring?.['repeat'] ||
+        fields.status !== recurring?.['status'] ||
         fields.done !== 'Done' ||
-        fields.due !== 'due' ||
+        fields.due !== recurring?.['due'] ||
         !get(fields.repeat)))
   )
     throw new Problem('Incompatible reminder fields', 409)

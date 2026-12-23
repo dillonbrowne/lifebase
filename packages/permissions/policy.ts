@@ -99,7 +99,12 @@ export function visibleDefinition(d: Definition): Definition {
   const visible = new Set(fields.map((f) => f.key))
   return {
     ...d,
-    ...(!schema || rule(d.slug)?.readFields ? { module: undefined } : {}),
+    ...(!schema ||
+    rule(d.slug)?.readFields ||
+    fields.length !== d.fields.length ||
+    d.recipe?.features.some((f) => f.target && !permits('schema.read', f.target))
+      ? { module: undefined, recipe: { version: 1 as const, features: [], offline: false as const } }
+      : {}),
     page: d.page.highlights
       ? {
           ...d.page,

@@ -54,6 +54,14 @@ async () => {
 
 Await every call. Limits per execution: 10 seconds, 64 MiB guest memory, 50 method calls, 256 KiB output, 2 MiB per host response and 8 MiB of total host responses. The API permits three concurrent executions per credential. Failed calls, cancellation and grant changes roll back the execution. Use `changes.stage` for approval: the reviewer applies frozen input, never generated JavaScript.
 
+## Collection recipes
+
+On post-RC2 builds, `GET /api/v1/objects` returns each permitted definition. Its optional `recipe` contains a version, feature instances, presentation settings and reusable components. `module` describes installation history. Use the [client kit](../packages/sdk/README.md#compose-a-module) to build a recipe. Send definitions to `POST /api/v1/objects` or a complete manifest to `POST /api/v1/modules`. An explicit empty feature list means no features. Older definitions without a recipe use their original defaults.
+
+Pass the collection slug as `kind` to `/daily`, `/inventory/items`, `/inventory/barcode`, `/codex/resolve`, `/import/feed`, `/email` and `/notion`. For `/inventory/photo` pass it in the query string. In `/modules/run` supply the source record ID, source version, action, title and the instance ID as `feature` when more than one instance handles that action. The configured destination determines where the result is saved. In a create-task automation, `destination` identifies the collection with task completion. Existing rules default to Tasks.
+
+REST, SDK, MCP and Code Mode use the same permission checks for checklist runs, shopping lists and approved standards. An installation grants no new access. The server checks the source, target, versions and mappings when executing. A disabled or ambiguous destination requires an explicit enabled choice.
+
 ## Reference
 
 - **Scalar:** Sign in to Studio, then open [the local API reference](http://127.0.0.1:4310/api/docs). The UI and OpenAPI 3.1 contract at `/api/v1/openapi.json` are served locally. `pnpm api:generate` writes `openapi.json` and regenerates `packages/sdk/generated.d.ts`. `pnpm sdk:check` checks Hono route coverage, validates the document and detects client drift. `createLifebaseClient({baseUrl, token})` exposes the generated `openapi-fetch` client; `Lifebase` adds runtime validation and convenience methods.

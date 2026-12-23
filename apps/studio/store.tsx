@@ -312,13 +312,18 @@ export async function add(data: Input, open = true, idempotencyKey?: string) {
     })
   }
 }
-export function daily(w: Workspace) {
+import { selectFeature } from '../../packages/contracts/features'
+export function daily(w: Workspace, kind?: string) {
+  const d = selectFeature(w.objects, 'daily', kind)
+  if (!d) return
   const today = day(),
-    note = !api.account && active(w).find((r) => r.kind === 'journal' && r.data['date'] === today)
+    note =
+      !api.account &&
+      active(w, d.slug).find((r) => r.data[d.instance?.fields['date'] ?? 'date'] === today)
   if (note) openRecord(note.id)
   else
     run(
-      api.daily(today).then((r) => {
+      api.daily(today, d.slug).then((r) => {
         acceptRecord(r)
         openRecord(r.id)
       }),

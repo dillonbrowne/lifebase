@@ -76,7 +76,7 @@ function SearchPanel() {
   const actions = [
     ...(can.create
       ? [
-          { title: 'Quick capture', fn: () => show('capture', 'notes') },
+          { title: 'Quick capture', fn: () => show('capture', can.capture ?? '') },
           ...(can.dailyNote
             ? [
                 {
@@ -170,8 +170,11 @@ function SearchPanel() {
           </Action>
         ))}
       </div>
-      {can.createKind('notes') && text && !commands && (
-        <Button variant="outline" onClick={() => run(add({ kind: 'notes', title: text }))}>
+      {can.capture && text && !commands && (
+        <Button
+          variant="outline"
+          onClick={() => can.capture && run(add({ kind: can.capture, title: text }))}
+        >
           <Plus />
           Create note “{text.slice(0, 40)}”
         </Button>

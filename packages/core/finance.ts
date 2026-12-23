@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { governed, scope, useFeature, isFinancial } from '../contracts/features'
 import type { Definition, Entry } from '../contracts'
 import { mapped, readField } from '../contracts/productivity'
 import { amount, refs, postings } from '../contracts/finance'
@@ -20,35 +21,31 @@ export async function validatePosting(
   old?: Entry,
   imported?: Map<string, Entry>,
 ) {
-  const d = objects.find((x) => x.slug === r.kind)
-  const before = objects.find((x) => x.slug === old?.kind)
-  if (
-    old &&
-    before?.module?.id === 'codex' &&
-    before.module.source === 'standards' &&
-    readField(before, old, 'status') === 'Approved'
-  )
+  function role(kind?: string) {
+    const object = objects.find((x) => x.slug === kind)
+    const f = governed(object)
+    return object && f ? scope(object, f) : undefined
+  }
+  const d = role(r.kind)
+  const before = role(old?.kind)
+  if (old && before?.instance?.type === 'standards' && readField(before, old, 'status') === 'Approved')
     special('codex.approve', before.slug)
-  if (
-    d?.module?.id === 'codex' &&
-    d.module.source === 'standards' &&
-    readField(d, r, 'status') === 'Approved'
-  )
+  if (d?.instance?.type === 'standards' && readField(d, r, 'status') === 'Approved')
     special('codex.approve', d.slug)
-  if (before?.module?.id === 'finance' && old) {
-    if (before.module.source === 'transactions' && readField(before, old, 'status') === 'Posted')
+  if (before && isFinancial(before) && old) {
+    if (before.instance?.type === 'transactions' && readField(before, old, 'status') === 'Posted')
       throw new Problem('Posted transactions are immutable. Create a reversal instead.', 409)
     if (
-      before.module.source === 'accounts' &&
+      before.instance?.type === 'accounts' &&
       (r.trashed ||
         old.kind !== r.kind ||
         readField(before, old, 'opening_balance') !== readField(before, r, 'opening_balance'))
     ) {
       const [used] =
         await rootDB.execute(sql`select 1 from records r join object_types t on r.tenant=t.tenant and r.kind=t.slug
-        where r.tenant=${principal().tenant} and t.value->'module'->>'id'='finance' and t.value->'module'->>'source'='transactions'
-        and r.value->'data'->>(t.value#>>'{module,fields,status}')='Posted'
-        and (r.value->'data'->(t.value#>>'{module,fields,account}') ? ${old.id} or r.value->'data'->(t.value#>>'{module,fields,destination}') ? ${old.id}) limit 1`)
+        where r.tenant=${principal().tenant} and lb_governance(t.value)->>'type'='transactions'
+        and r.value->'data'->>(lb_governance(t.value)#>>'{fields,status}')='Posted'
+        and (r.value->'data'->(lb_governance(t.value)#>>'{fields,account}') ? ${old.id} or r.value->'data'->(lb_governance(t.value)#>>'{fields,destination}') ? ${old.id}) limit 1`)
       if (used)
         throw new Problem(
           'Close this account instead. Its posted history requires the original opening balance.',
@@ -56,17 +53,17 @@ export async function validatePosting(
         )
     }
   }
-  if (!d || d.module?.id !== 'finance') return
+  if (!d?.instance || !isFinancial(d)) return
   const field = (k: string) => readField(d, r, k)
   if (
-    ['accounts', 'credit_cards'].includes(d.module.source) &&
+    ['accounts', 'credit_cards'].includes(d.instance.type) &&
     field('last_four') &&
     !/^\d{4}$/.test(field('last_four'))
   )
     throw new Problem('Enter only the last four digits')
-  if (d.module.source === 'budgets' && field('start') && field('end') && field('end') < field('start'))
+  if (d.instance.type === 'budgets' && field('start') && field('end') && field('end') < field('start'))
     throw new Problem('Budget ends before its start')
-  if (d.module.source !== 'transactions' || field('status') !== 'Posted') return
+  if (d.instance.type !== 'transactions' || field('status') !== 'Posted') return
   special('finance.post', d.slug)
   if (
     r.trashed ||
@@ -76,7 +73,10 @@ export async function validatePosting(
     amount(field('amount')).units <= 0n
   )
     throw new Problem('Posting requires a date, type and positive amount')
-  const accounts = objects.find((x) => x.module?.id === 'finance' && x.module.source === 'accounts')
+  const accounts = useFeature(
+    objects.find((x) => x.slug === d.fields.find((f) => f.key === mapped(d, 'account'))?.target),
+    'accounts',
+  )
   const source = refs(d, r, 'account'),
     dest = refs(d, r, 'destination')
   if (

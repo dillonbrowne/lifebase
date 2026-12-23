@@ -22,7 +22,10 @@ import {
 } from '../../packages/ui'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { displayValue } from './records/summary'
-import { mapped } from '../../packages/contracts/productivity'
+import { recipeOf } from '../../packages/contracts/features'
+import { lazy, Suspense } from 'react'
+const RecipeEditor = lazy(() => import('./Recipes').then((m) => ({ default: m.RecipeEditor })))
+const ScanField = lazy(() => import('./Recipes').then((m) => ({ default: m.ScanField })))
 import { Rows } from './Groups'
 import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
@@ -66,8 +69,7 @@ import {
 
 type Data = Entry['data']
 export function photoShape(d: Definition): MediaShape {
-  if (d.module?.id === 'contacts' || d.slug === 'people') return 'avatar'
-  return d.module?.id === 'kitchen' ? 'landscape' : 'product'
+  return recipeOf(d).photo ?? 'product'
 }
 export function fileUrl(value: Value | undefined) {
   return typeof value === 'string' && /^\/api\/v1\/files\/[a-f0-9-]{36}$/.test(value) ? value : undefined
@@ -320,22 +322,11 @@ export function Properties({
   pending?: (busy: boolean) => void
 }) {
   const can = useCapabilities()
-  const recipe = d.module?.id === 'kitchen' && d.module.source === 'recipes'
-  const order = recipe
-    ? [
-        'photo',
-        'servings',
-        'prep_minutes',
-        'cook_minutes',
-        'rating',
-        'ingredients',
-        'steps',
-        'source',
-      ].map((k) => mapped(d, k))
-    : []
+  const recipe = recipeOf(d)
+  const order = recipe.order ?? []
   const rank = (f: Field) => (order.includes(f.key) ? order.indexOf(f.key) : order.length)
   return (
-    <div className={recipe ? 'properties recipeFields' : 'properties'}>
+    <div className={recipe.brief?.length ? 'properties recipeFields' : 'properties'}>
       {d.fields
         .filter((f) => set || data[f.key] !== undefined)
         .sort((a, b) => rank(a) - rank(b))
@@ -345,7 +336,7 @@ export function Properties({
             className={
               'property' +
               (fieldTypes[f.type].editor === 'group' || f.type === 'photo' ? ' structured' : '') +
-              (recipe && [1, 2, 3].includes(rank(f)) ? ' brief' : '')
+              (recipe.brief?.includes(f.key) ? ' brief' : '')
             }
           >
             <span>
@@ -355,14 +346,21 @@ export function Properties({
             {set &&
             can.field(d.slug, f.key) &&
             (fieldTypes[f.type].editor !== 'file' || can.allow(d.slug, 'files.upload')) ? (
-              <FieldInput
-                shape={photoShape(d)}
-                pending={pending}
-                download={can.download(d.slug)}
-                f={f}
-                value={data[f.key]}
-                set={(v) => set(assign(data, f, v))}
-              />
+              <>
+                <FieldInput
+                  shape={photoShape(d)}
+                  pending={pending}
+                  download={can.download(d.slug)}
+                  f={f}
+                  value={data[f.key]}
+                  set={(v) => set(assign(data, f, v))}
+                />
+                {recipe.features.some((x) => x.type === 'barcode' && x.fields['barcode'] === f.key) && (
+                  <Suspense>
+                    <ScanField label={f.label} set={(v) => set(assign(data, f, v))} />
+                  </Suspense>
+                )}
+              </>
             ) : (
               <FieldValue
                 shape={photoShape(d)}
@@ -378,16 +376,18 @@ export function Properties({
 }
 export function starting(d: Definition): Data {
   const data: Data = {}
-  if (d.slug === 'tasks') {
-    data['status'] = 'To do'
-    data['due'] = day()
+  for (const { type, fields } of recipeOf(d).features) {
+    if (type === 'completion' || type === 'recurrence') {
+      data[fields['status'] ?? 'status'] = 'To do'
+      data[fields['due'] ?? 'due'] = day()
+    }
+    if (type === 'projects') {
+      data[fields['status'] ?? 'status'] = 'Active'
+      data[fields['progress'] ?? 'progress'] = 0
+    }
+    if (type === 'daily') data[fields['date'] ?? 'date'] = day()
   }
-  if (d.slug === 'projects') {
-    data['status'] = 'Active'
-    data['progress'] = 0
-  }
-  if (d.slug === 'journal') data['date'] = day()
-  return data
+  return { ...data, ...recipeOf(d).defaults }
 }
 function CaptureMedia({
   attach,
@@ -505,8 +505,8 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       : (w.records.find((x) => x.id === parent && x.kind === slug)?.folderPath ?? ''),
   )
   const [d, select] = useState(
-    w.objects.find((x) => x.slug === slug && can.createKind(x.slug)) ??
-      w.objects.find((x) => can.createKind(x.slug)),
+    w.objects.find((x) => x.enabled && x.slug === slug && can.createKind(x.slug)) ??
+      w.objects.find((x) => x.enabled && can.createKind(x.slug)),
   )
   const [title, setTitle] = useState('')
   const [data, set] = useState<Data>(() => {
@@ -664,7 +664,10 @@ export function Schema({ kind }: { kind: string }) {
     }))
     const validated = definition.safeParse({ ...d, fields, slug: nextSlug })
     if (!validated.success) {
-      problem('Choose unique field names, valid keys and a name for this object.')
+      problem(
+        validated.error.issues.find((i) => i.path[0] === 'recipe')?.message ??
+          'Choose unique field names, valid keys and a name for this object.',
+      )
       return
     }
     if (review) {
@@ -756,6 +759,16 @@ export function Schema({ kind }: { kind: string }) {
           onChange={(e) => set({ ...d, template: e.target.value })}
         />
       </label>
+      {can.admin && (
+        <Suspense>
+          <RecipeEditor
+            d={{ ...d, slug: nextSlug }}
+            set={set}
+            objects={w.objects}
+            creating={!existing}
+          />
+        </Suspense>
+      )}
       <div className="structureSetting">
         <label className="row">
           <Checkbox
@@ -962,11 +975,32 @@ export function Schema({ kind }: { kind: string }) {
               </IconButton>
               <IconButton
                 title="Remove property"
-                disabled={!!d.module && Object.values(d.module.fields).includes(f.key)}
+                disabled={
+                  (!!d.module && Object.values(d.module.fields).includes(f.key)) ||
+                  !!d.recipe?.features.some((feature) =>
+                    Object.values(feature.fields).includes(f.key),
+                  ) ||
+                  !!d.recipe?.components?.some((component) => component.fields.includes(f.key))
+                }
                 onClick={() =>
                   set({
                     ...d,
                     fields: d.fields.filter((x) => x !== f),
+                    ...(d.recipe
+                      ? {
+                          recipe: {
+                            ...d.recipe,
+                            defaults:
+                              d.recipe.defaults &&
+                              Object.fromEntries(
+                                Object.entries(d.recipe.defaults).filter(([k]) => k !== f.key),
+                              ),
+                            summary: d.recipe.summary?.filter((k) => k !== f.key),
+                            order: d.recipe.order?.filter((k) => k !== f.key),
+                            brief: d.recipe.brief?.filter((k) => k !== f.key),
+                          },
+                        }
+                      : {}),
                     page: { ...d.page, highlights: d.page.highlights?.filter((k) => k !== f.key) },
                   })
                 }

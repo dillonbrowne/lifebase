@@ -6,6 +6,32 @@ Disabling a module hides its collections and saved views without deleting record
 
 Upgrades keep your existing setup. On RC2 or in an older workspace, use **Preview** to install a missing module or update it. Review its collections and map compatible fields before confirming. For example, attach Contacts to People to keep your existing people and their links.
 
+## Build a collection from reusable features
+
+The recipe editor is on `main`, after RC2. Each of the 33 collections is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
+
+Try an inspection checklist with the same step timer used in Recipes:
+
+1. In **Settings → Modules → Custom object**, name the collection **Inspections**. Open **Features & components** and choose **Guided steps with timers**.
+2. Use **Create steps property**, or map a compatible steps property. Set **Feature label** to `Run inspection` and choose **Add feature**. Under **Card summary & photos**, select the properties to show, in order. **New record defaults** prefills the creation form; you can change each value before saving.
+3. Open **Save a component**, enter `Inspection`, check **Run inspection** and save the component. Its steps property travels with it. Choose **Save object**.
+4. Open **Vehicles → Customize object → Features & components → Reuse a component**. Choose **Inspections · Inspection v1**, enter `Annual` as the instance name and choose **Insert component**. Repeat with `Weekly` for an independent set of steps. Save the object.
+5. Open a vehicle, add a timed step such as “Check tire pressure”, then choose **Run inspection**. Each instance uses its own steps. To share the configuration, choose **Export component** and use **Import component** in another collection.
+
+To group components, choose a parent when saving a component. To publish an update, select **Revise** under **Save a component**, include the additions, then choose **Save next version** and save the object. Existing instances stay pinned. In the destination, select the new version and enter the original instance name and mappings. Review the new properties and features before choosing **Update component**. Updates preserve local labels and defaults. Use a new instance name for incompatible changes.
+
+## Duplicate a module without copying records
+
+In **Settings → Modules → Create a module or duplicate collections**, enter a new name. Select a whole module or individual collections. For example, select all of **kitchen** to get separate recipes, meal plans and shopping lists. Review the preview and choose **Create module** or **Export module**. To install an exported file, use **Install a JSON module** and review the changes.
+
+Use **Customize copy keys** to give copied collections or properties new API names. Links between selected collections point to their copies. Other links still point to their original destinations. For a checklist template and its runs, include both collections so the runs can link back to their new template. When building these from scratch, save the template collection first. Add **Checklist runs** to the destination, set the Template relation to the source, then add **Run a checklist template** to the source and select the destination.
+
+Choose **Edit** beside a feature to change its label, mapped properties or destination. **Form layout** lets you put frequently used fields first and mark short fields as compact. Save the object to apply the changes.
+
+Copies include definitions, templates and configured defaults. They start without records, files, grants, automation rules, personal views or device credentials. Review template text and defaults before sharing a file. Configure **Device sync** and automation destinations separately. Disable either module independently.
+
+Financial and approval rules apply to the feature wherever you put it. Create a new collection to add a governed role, or use the versioned installer for adoption. Posted entries stay immutable, and financial collections are excluded from device sync, offline capture and external AI by default. Removing a module from navigation keeps its data and rules.
+
 ## Turn a recipe into a shopping list
 
 1. Open **Recipes → New recipe**, name the dish and set the original number of servings to four.

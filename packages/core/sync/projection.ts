@@ -1,5 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { sql } from 'drizzle-orm'
+import { syncKey } from '../../contracts/features'
 import { db } from '../../db'
 import { patch, type Definition, type Entry, type Patch } from '../../contracts'
 import { valueText } from '../../contracts/structured'
@@ -59,7 +60,7 @@ export function eligible(p: Projection, r: Entry) {
   if (m.fields?.title && !text(r.data[m.fields.title]).trim()) return false
   if (m.service !== 'Calendar') return true
   const { data } = projectEntry(p, r)
-  const get = (k: string) => text(data[m.fields ? k : (p.d.module?.fields[k] ?? k)])
+  const get = (k: string) => text(data[m.fields ? k : syncKey(p.d, k)])
   const date = get('date')
   if (!date) return false
   try {

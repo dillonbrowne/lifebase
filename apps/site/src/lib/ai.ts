@@ -63,6 +63,7 @@ export const tools = [
   ['list_objects', 'See which collections and fields exist'],
   ['define_object', 'Create or change a collection'],
   ['resolve_codex', 'Get the approved coding standards for a file'],
+  ['run_module', 'Create a checklist or shopping list from a saved version (after RC2)'],
 ] as const
 export const controls = [
   [

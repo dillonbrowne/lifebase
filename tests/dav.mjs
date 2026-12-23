@@ -6,7 +6,7 @@ import { XMLParser } from 'fast-xml-parser'
 import ICAL from 'ical.js'
 import { generateVAPIDKeys, WebPushError } from 'web-push'
 import { isolated } from './isolated.mjs'
-import { object, property } from '../packages/module-sdk/index.ts'
+import { copyModule, object, property } from '../packages/module-sdk/index.ts'
 
 const vapid = generateVAPIDKeys()
 const pushEnv = {
@@ -106,6 +106,34 @@ END:VCALENDAR`.replaceAll('\n', '\r\n')
     ),
   )
   assert.equal(loaf.find((r) => r.data.status === 'To do').data.due, '2026-03-15')
+  const tasks = (await api('objects')).find((o) => o.slug === 'tasks')
+  const keys = Object.fromEntries(tasks.fields.map((f) => [f.key, `job_${f.key}`]))
+  await api('modules', copyModule('Workshop', 'workshop', [tasks], {}, { tasks: keys }))
+  const jobs = await api('sync', {
+    label: 'Jobs',
+    kind: 'workshop_tasks',
+    protocol: 'reminders',
+    write: true,
+  })
+  assert.equal(jobs.mapping.repeat, 'job_repeat')
+  const jobPath = `/dav/calendars/${jobs.id}/job.ics`
+  await dav(
+    jobs,
+    'PUT',
+    jobPath,
+    201,
+    task.replace('UID:bread', 'UID:job').replace('SUMMARY:Bread', 'SUMMARY:Run inspection'),
+  )
+  const job = await dav(jobs, 'GET', jobPath, 200)
+  await dav(jobs, 'PUT', jobPath, 204, job.text.replace('NEEDS-ACTION', 'COMPLETED'), {
+    'if-match': job.etag,
+  })
+  const copies = (await api('workspace')).records.filter((r) => r.kind === jobs.kind)
+  assert.equal(copies.length, 2)
+  assert.equal(copies.find((r) => r.data.job_status === 'To do').data.job_due, '2026-03-15')
+  assert(copies.every((r) => r.data.job_repeat === 'Weekly' && r.data.job_priority === 'High'))
+  await api('modules/workshop', { enabled: false }, 'PATCH')
+  await dav(jobs, 'GET', jobPath, 409)
   const checklist = await api(
     'objects',
     object('Packing', 'Item', 'Box', '#33866e', [

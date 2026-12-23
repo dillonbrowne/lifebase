@@ -43,7 +43,7 @@ export const features = [
     items: [
       [
         'MCP server',
-        'Eight tools let AI assistants search, read, create and update records over OAuth or an API key.',
+        'AI assistants can search, read, create and update records over OAuth or an API key.',
       ],
       [
         'Structured memory',

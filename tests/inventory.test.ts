@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planModule } from '../packages/module-sdk'
+import { planModule, object } from '../packages/module-sdk'
 import { library, moduleFor } from '../packages/module-sdk/library'
 import { imageType } from '../packages/ai/inventory'
 import {
@@ -52,15 +52,20 @@ describe('home inventory', () => {
   if (!kit) throw Error('Missing inventory kit')
   const added = ['type', 'barcode', 'quantity', 'category', 'brand', 'model']
   it('clears mapped details while preserving custom fields and the saved photo until replaced', () => {
-    const d = inventoryObject(planModule(moduleFor(kit, []), []))
-    if (!d?.module) throw Error('Missing inventory binding')
-    const mapped = {
-      ...d,
-      module: {
-        ...d.module,
-        fields: { ...d.module.fields, quantity: 'count', photo: 'picture', serial_number: 'asset_id' },
-      },
-    }
+    const existing = [object('Equipment', 'Asset', 'Box', '#123456')]
+    const mapped = inventoryObject(
+      planModule(
+        moduleFor(kit, existing, {
+          inventory: {
+            target: 'equipment',
+            from: 0,
+            fields: { quantity: 'count', photo: 'picture', serial_number: 'asset_id' },
+          },
+        }),
+        existing,
+      ),
+    )
+    if (!mapped) throw Error('Missing mapped inventory')
     const previous = { count: 2, quantity: 'custom', picture: `/api/v1/files/${id}`, room: 'Office' }
     const item = inventoryItem.parse({ title: 'Printer', serial: '007' })
     const data = inventoryData(mapped, item, previous)
@@ -82,6 +87,7 @@ describe('home inventory', () => {
       package: { id: 'inventory', revision: 1, bindings: {} },
       objects: kit.manifest.objects.map((d) => ({
         ...d,
+        recipe: undefined,
         fields: d.fields.filter((f) => !added.includes(f.key)),
       })),
     }

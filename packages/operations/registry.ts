@@ -111,6 +111,7 @@ for (const [capability, ids] of Object.entries(groups))
   }
 export const operationIds = [...registry.keys()]
 export const toolNames: Record<string, string> = {
+  runModule: 'run_module',
   resolveCodex: 'resolve_codex',
   listObjects: 'list_objects',
   getRecord: 'get_record',

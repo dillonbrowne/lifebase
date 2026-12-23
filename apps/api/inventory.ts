@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import { key } from '../../packages/contracts'
 import { app, route, base, ok, body } from './http'
 import {
   barcodeProduct,
@@ -46,7 +47,7 @@ app.openapi(
       method: 'post',
       path: base + '/inventory/photo',
       request: {
-        query: z.object({ mode: photoMode.default('contents') }),
+        query: z.object({ mode: photoMode.default('contents'), kind: key.optional() }),
         body: {
           required: true,
           content: {
@@ -65,7 +66,11 @@ app.openapi(
     const { file } = c.req.valid('form')
     if (file.size > maxPhoto) throw new Problem('Choose a photo under 5 MiB')
     return c.json(
-      await readPhoto(new Uint8Array(await file.arrayBuffer()), c.req.valid('query').mode),
+      await readPhoto(
+        new Uint8Array(await file.arrayBuffer()),
+        c.req.valid('query').mode,
+        c.req.valid('query').kind,
+      ),
       200,
     )
   },
@@ -77,5 +82,5 @@ app.openapi(
     request: body(barcodeQuery),
     responses: ok(barcodeProduct),
   }),
-  async (c) => c.json(await lookupBarcode(c.req.valid('json').code), 200),
+  async (c) => c.json(await lookupBarcode(c.req.valid('json').code, c.req.valid('json').kind), 200),
 )

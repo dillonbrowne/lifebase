@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { findFeature, isFinancial, syncKey } from './features'
 import { id, key, name, folderPath, type Definition } from './index'
 import { mappings, syncMapping, writable } from './sync-mappings'
 
@@ -20,11 +21,11 @@ export const exchangeService = z.strictObject({
 })
 export type ExchangeService = z.infer<typeof exchangeService>
 export function exchangeKind(d: Definition): ExchangeService['service'] | undefined {
-  if (d.module?.id === 'calendar' && d.module.source === 'meetings') return 'Calendar'
-  if (d.module?.id === 'contacts' && d.module.source === 'people') return 'Contacts'
-  if (d.module?.id === 'finance') return
-  if (d.slug === 'tasks' && suggestedTasks(d)?.status === 'status') return 'Tasks'
-  if (d.slug === 'notes') return 'Notes'
+  if (isFinancial(d)) return
+  if (findFeature(d, 'calendar')) return 'Calendar'
+  if (findFeature(d, 'contacts')) return 'Contacts'
+  if (findFeature(d, 'completion')) return 'Tasks'
+  if (findFeature(d, 'capture')) return 'Notes'
   return undefined
 }
 const services = z
@@ -58,11 +59,14 @@ export const taskFields = z
 export type TaskFields = z.infer<typeof taskFields>
 export function suggestedTasks(d: Definition): TaskFields | undefined {
   const status =
+    d.fields.find((f) => f.key === findFeature(d, 'completion')?.fields['status']) ??
     d.fields.find(
       (f) => ['select', 'status'].includes(f.type) && f.options.includes('Done') && f.options.length > 1,
-    ) ?? d.fields.find((f) => f.type === 'checkbox')
+    ) ??
+    d.fields.find((f) => f.type === 'checkbox')
   if (!status) return
-  const field = (key: string, type: string) => d.fields.find((f) => f.type === type && f.key === key)
+  const field = (key: string, type: string) =>
+    d.fields.find((f) => f.type === type && f.key === syncKey(d, key))
   const due = field('due', 'date')?.key ?? d.fields.find((f) => f.type === 'date')?.key
   const time = due ? field('due_time', 'time')?.key : undefined
   return taskFields.parse({
@@ -71,8 +75,8 @@ export function suggestedTasks(d: Definition): TaskFields | undefined {
     due,
     time,
     zone: time ? field('time_zone', 'timezone')?.key : undefined,
-    priority: field('priority', 'select')?.options.includes('High') ? 'priority' : undefined,
-    repeat: d.slug === 'tasks' && field('repeat', 'select') ? 'repeat' : undefined,
+    priority: field('priority', 'select')?.options.includes('High') ? syncKey(d, 'priority') : undefined,
+    repeat: findFeature(d, 'recurrence') ? field('repeat', 'select')?.key : undefined,
   })
 }
 export const connectionInput = z

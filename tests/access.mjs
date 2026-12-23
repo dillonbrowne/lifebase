@@ -485,9 +485,18 @@ try {
     await bob('objects', notes, 403)
     await bob('modules/inventory', { enabled: false }, 403, {}, 'PATCH')
     await alice('records/' + privateNote.id, undefined, 404)
+    const retyped = {
+      ...notes,
+      fields: notes.fields.map((f) => (f.key === 'folder' ? { ...f, type: 'number' } : f)),
+    }
+    await alice('objects', retyped, 400)
+    // Even after unbinding the text-only slot, Bob's private record must block retyping.
     await alice(
       'objects',
-      { ...notes, fields: notes.fields.map((f) => (f.key === 'folder' ? { ...f, type: 'number' } : f)) },
+      {
+        ...retyped,
+        recipe: { ...notes.recipe, features: notes.recipe.features.map((f) => ({ ...f, fields: {} })) },
+      },
       409,
     )
     await alice('collaboration/' + child.id, { action: 'move', space: null, inherit: false })

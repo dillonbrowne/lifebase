@@ -32,8 +32,8 @@ const subject = {
   item: 'Describe only the main item in the photo. Return exactly one entry.',
 }
 /** Returns a draft for review. This never writes a record or keeps the photo. */
-export async function readPhoto(bytes: Uint8Array, mode: PhotoMode) {
-  await requireInventory()
+export async function readPhoto(bytes: Uint8Array, mode: PhotoMode, kind?: string) {
+  await requireInventory(kind, 'recognition')
   const mime = imageType(bytes)
   if (!mime) throw new Problem('Choose a JPEG, PNG or WebP photo.')
   const profile = await photoProfile()

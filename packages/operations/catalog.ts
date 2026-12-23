@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { destination, recipeOf, scope as bindFeature } from '../contracts/features'
+import type { FeatureType } from '../contracts/recipes'
 import {
   id,
   query,
@@ -100,15 +102,24 @@ export async function catalog(scope: string, actor: string) {
   if (read) {
     if (schema) {
       const objects = (await definitions()).filter((d) => d.enabled && permits('schema.read', d.slug))
-      const available = (id: string, source: string, create = false) =>
+      const available = (type: FeatureType, target?: FeatureType) =>
         objects.some(
           (d) =>
-            d.module?.id === id &&
-            d.module.source === source &&
             canReadAllFields(d.slug) &&
-            (!create || permits('records.create', d.slug)),
+            permits('records.read', d.slug) &&
+            recipeOf(d).features.some((f) => {
+              if (f.type !== type) return false
+              if (!target) return true
+              const out = destination(objects, bindFeature(d, f), target)
+              return (
+                out &&
+                canReadAllFields(out.slug) &&
+                permits('records.create', out.slug) &&
+                permits('records.read', out.slug)
+              )
+            }),
         )
-      if (available('codex', 'standards'))
+      if (available('standards'))
         add(
           'resolveCodex',
           'Resolve approved coding standards for a repository, language, framework and path',
@@ -118,9 +129,7 @@ export async function catalog(scope: string, actor: string) {
       if (
         write &&
         allowed('records:create') &&
-        ((available('checklists', 'checklist_templates') &&
-          available('checklists', 'checklists', true)) ||
-          (available('kitchen', 'recipes') && available('kitchen', 'shopping_lists', true)))
+        (available('checklist', 'run') || available('shopping', 'list'))
       )
         add('runModule', 'Start a checklist or generate a shopping list', moduleRun, (input) =>
           runModule(input, actor),

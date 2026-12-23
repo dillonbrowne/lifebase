@@ -1,7 +1,7 @@
 import { excerpt } from '@lifebase/content/markdown'
 export { excerpt }
 import type { Definition, Entry, Field, Value } from '../../../packages/contracts'
-import { mapped } from '../../../packages/contracts/productivity'
+import { recipeOf } from '../../../packages/contracts/features'
 import { isGroup, type Row, type RowType } from '../../../packages/contracts/structured'
 
 export function rowText(type: RowType, row: Row) {
@@ -56,48 +56,9 @@ export function displayValue(f: Field, v: Value | undefined): string {
   return String(v)
 }
 
-// Module fields can be bound to a different local key at installation.
-const summaries: Record<string, string[]> = {
-  projects: ['status', 'due', 'progress'],
-  goals: ['deadline', 'progress'],
-  tasks: ['priority', 'due', 'status'],
-  notes: ['folder'],
-  journal: ['date'],
-  people: ['job_title', 'email', 'follow_up'],
-  organizations: ['website'],
-  bookmarks: ['url'],
-  books: ['author', 'status', 'rating'],
-  recipes: ['servings', 'prep_minutes', 'cook_minutes', 'rating'],
-  meal_plans: ['meal', 'servings'],
-  shopping_lists: ['items'],
-  checklists: ['items', 'due'],
-  checklist_templates: ['items'],
-  accounts: ['type', 'institution'],
-  credit_cards: ['statement_balance', 'payment_due'],
-  transactions: ['amount', 'date', 'status'],
-  budgets: ['category', 'limit', 'end'],
-  trips: ['destination', 'start', 'end'],
-  itinerary: ['date', 'start', 'time_zone'],
-  meetings: ['date', 'start', 'time_zone'],
-  inventory: ['type', 'quantity', 'room', 'price'],
-  warranties: ['expires'],
-  vehicles: ['make', 'year', 'mileage'],
-  subscriptions: ['price', 'renewal'],
-  standards: ['priority', 'language', 'status'],
-  decisions: ['status', 'repository', 'date'],
-  snippets: ['language'],
-  habits: ['weekly_target', 'unit'],
-  habit_log: ['date', 'completed', 'measurements'],
-  hosts: ['hostname', 'operating_system'],
-  services: ['url', 'version'],
-  domains: ['registrar', 'renewal'],
-}
 export function summary(d: Definition, r: Entry) {
-  const source = d.module?.source ?? d.slug
-  const keys = Object.hasOwn(summaries, source) ? summaries[source] : undefined
-  const fields = keys
-    ? keys.flatMap((key) => d.fields.filter((f) => f.key === mapped(d, key)))
-    : d.fields
+  const keys = recipeOf(d).summary
+  const fields = keys ? keys.flatMap((key) => d.fields.filter((f) => f.key === key)) : d.fields
   return fields
     .flatMap((f) => {
       const value = r.data[f.key]

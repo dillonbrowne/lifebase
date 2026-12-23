@@ -2,8 +2,8 @@ apiVersion: v2
 name: lifebase
 description: AI-native second brain for people and agents. Requires an external PostgreSQL 17 server with pgvector.
 type: application
-version: 2026.12.0-rc.2
-appVersion: 2026.12.0-rc.2
+version: 2026.12.0-rc.3
+appVersion: 2026.12.0-rc.3
 kubeVersion: '>=1.27.0-0'
 home: https://github.com/dillonbrowne/lifebase
 sources:

@@ -13,6 +13,7 @@ for arch in amd64 arm64; do
   cp "images/$sbom" "$out/"
 done
 cp -R deploy/helm/lifebase dist/chart
+sed "s/--version VERSION/--version $version/g" deploy/helm/lifebase/README.md > dist/chart/README.md
 cp LICENSE NOTICE dist/chart/
 node tools/release.ts --pin
 helm package dist/chart --destination "$out"

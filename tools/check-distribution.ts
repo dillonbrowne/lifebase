@@ -52,6 +52,13 @@ const expected = [
 assert.deepEqual(assets.sort(), expected.sort(), 'Missing or unexpected files in release staging')
 const install = readFileSync(join(out, 'UPGRADES.md'), 'utf8')
 assert.deepEqual(install.match(/^TAG=.*$/gm), [`TAG=v${manifest.version}`], 'Wrong download tag')
+const helm = readFileSync(join(out, 'HELM.md'), 'utf8')
+const commands = helm
+  .split('\n')
+  .filter((line) => line.startsWith('helm ') && (line.includes('oci://') || line.includes('$chart')))
+assert(commands.some((line) => line.startsWith('helm upgrade --install ')))
+for (const line of commands)
+  assert(line.includes(`--version ${manifest.version} `), `Wrong Helm version: ${line}`)
 const license = readFileSync('LICENSE', 'utf8')
 assert.equal(readFileSync(join(out, 'LICENSE'), 'utf8'), license)
 for (const kind of ['client', 'source']) {

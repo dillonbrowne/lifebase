@@ -199,6 +199,7 @@ export function Sync() {
   const objects = useWorkspace().objects.filter(
     (d) =>
       d.enabled &&
+      !isFinancial(d) &&
       can.global('records.export') &&
       can.fullRead(d.slug) &&
       can.allow(d.slug, 'records.read') &&
@@ -249,16 +250,10 @@ export function Sync() {
                 : 'reminders'
           if (
             isMail(protocol) &&
-            (catalog.includes(d) ||
-              isFinancial(d) ||
-              (protocol === 'capture' && !can.deviceWrite(d.slug)))
+            (catalog.includes(d) || (protocol === 'capture' && !can.deviceWrite(d.slug)))
           )
             return []
-          if (
-            protocol === 'reminders' &&
-            (catalog.includes(d) || isFinancial(d) || !mappingOptions(d).length)
-          )
-            return []
+          if (protocol === 'reminders' && (catalog.includes(d) || !mappingOptions(d).length)) return []
           return [{ d, protocol, value: d.slug + ':' + protocol }]
         })
   const current = options.find((x) => x.value === selected) ?? options[0]

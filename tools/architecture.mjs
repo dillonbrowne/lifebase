@@ -48,7 +48,7 @@ const runtime = [
 for (const file of runtime) {
   const text = readFileSync(file, 'utf8')
   if (
-    /\.module\??\.(?:id|source)\b|\.(?:slug|kind)\s*[!=]==?\s*['"](?:notes|journal|tasks|projects|people|meetings|recipes|transactions|inventory)['"]/.test(
+    /\.module\??\.(?:id|source)\b|\b(?:slug|kind)\s*[!=]==?\s*['"](?:notes|journal|tasks|projects|people|meetings|recipes|transactions|inventory)['"]/.test(
       text,
     )
   )

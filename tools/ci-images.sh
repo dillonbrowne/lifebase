@@ -59,6 +59,23 @@ compose() {
   node --import tsx tools/image-check.mjs "$image" "$@"
   summary "Compose ${1:-install}: $((SECONDS - start))s"
 }
+
+# Upgrade the exact published bytes. The chart's embedded digest must select
+# the same multi-platform image as the Compose baseline.
+published_upgrade() {
+  local version=$1 digest=$2 checksum=$3 start=$SECONDS
+  local repo=ghcr.io/dillonbrowne/lifebase archive="$RUNNER_TEMP/lifebase-$version.tgz"
+  docker pull "$repo@$digest"
+  compose "$repo@$digest"
+  if [[ "$ARCH" == amd64 ]]; then
+    helm pull oci://ghcr.io/dillonbrowne/charts/lifebase --version "$version" -d "$RUNNER_TEMP"
+    echo "$checksum  $archive" | sha256sum -c -
+    tar -xzOf "$archive" lifebase/values.yaml | grep -Fx "  digest: $digest"
+    node tools/chart-check.mjs --context kind-chart --image "$image" \
+      --previous-chart "$archive" --previous-image "$repo:$version"
+  fi
+  summary "Upgrade from $version: $((SECONDS - start))s"
+}
 scan() {
   local start=$SECONDS
   if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
@@ -116,17 +133,12 @@ if [[ -n "$base" ]]; then
     public=ghcr.io/dillonbrowne/lifebase@sha256:6a546aa3083bfd71164f7057bf1f8a8f439f95a5e6098ebc711cbec215036842
     docker pull "$public"
     compose "$public"
-    # Exercise the actual public RC1 bytes, including its chart's image pin.
-    rc1=ghcr.io/dillonbrowne/lifebase@sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821
-    docker pull "$rc1"
-    compose "$rc1"
-    if [[ "$ARCH" == amd64 ]]; then
-      archive="$RUNNER_TEMP/lifebase-2026.12.0-rc.1.tgz"
-      helm pull oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.1 -d "$RUNNER_TEMP"
-      echo "b1c68b185c99d9eb4fb9fe44e00a48dd0173a62f6976d9753e410c40cb1c542b  $archive" | sha256sum -c -
-      node tools/chart-check.mjs --context kind-chart --image "$image" \
-        --previous-chart "$archive" --previous-image "${rc1%@*}:2026.12.0-rc.1"
-    fi
+    published_upgrade 2026.12.0-rc.1 \
+      sha256:b4e8343f65a157577d581c8424fee0d17dd384b95bd76f11f1d158ce219bd821 \
+      b1c68b185c99d9eb4fb9fe44e00a48dd0173a62f6976d9753e410c40cb1c542b
+    published_upgrade 2026.12.0-rc.2 \
+      sha256:468c5912d5d013b9cba71675f10d0aca421e99a27d59da0636d6893bf2e7ac65 \
+      6045c46126841ba282adddec101f3617b0d7a7439d41ccd3d2bad8eaed0b80b9
   fi
 fi
 if (( $(available) < 8 * 1024 * 1024 )); then

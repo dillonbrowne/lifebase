@@ -2,6 +2,24 @@
 
 Versions are `YYYY.M.N`: the year, the month and a count of releases that month. A new number does not say whether an upgrade is breaking, so read the upgrade notes.
 
+## 2026.12.0-rc.3
+
+### Changes
+
+- All 33 collections use configurable recipes. In Studio, reuse features, save versioned components, remap properties and duplicate a module without copying records or credentials. The same permissions, posting rules and approval checks apply to custom collections.
+- New workspaces start with all 13 modules enabled. Disable individual modules in **Settings → Modules**. Upgrades keep your existing selections, records and saved views.
+- Home inventory handles scan boundaries and photo review more reliably.
+- In Helm, use `database.ca.configMap` or `database.ca.secret` to verify the PostgreSQL certificate and hostname, including for backups. Startup failures now include troubleshooting hints for common database and configuration errors.
+
+### Upgrade from RC1 or RC2
+
+- [Verify the release](docs/UPGRADES.md#install-a-published-release) and [take a recovery point](docs/UPGRADES.md#upgrade-an-installation). Keep your PostgreSQL database, attachment storage, public URL and secrets. The application migrates financial posting guards and per-owner daily record uniqueness automatically. Finish rolling out the API and worker before saving recipes.
+- For Kubernetes, use `oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.3` with your existing settings. Remove stale image overrides so the chart selects the signed image by digest. To roll back, restore the previous database snapshot and matching application together. Helm rollback alone does not undo migrations.
+
+### Known limitations
+
+- Custom sync folders, additional native iPhone folders, IMAP Notes and Android Exchange ActiveSync remain Preview. The Helm chart does not provide Code Mode or direct IMAP. Use encrypted S3 backups for ephemeral deployments.
+
 ## 2026.12.0-rc.2
 
 ### Security

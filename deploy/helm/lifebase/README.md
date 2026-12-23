@@ -117,7 +117,7 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-buffering: 'off'
 ```
 
-Install a [published version](https://github.com/dillonbrowne/lifebase/releases). Replace `VERSION` with the exact version, such as `2026.12.0-rc.2`. Helm ignores release candidates otherwise.
+Install a [published version](https://github.com/dillonbrowne/lifebase/releases). Use the exact chart version without the leading `v`, including the `-rc.N` suffix. The published chart pins the API, worker and Jobs to the same signed image digest. Leave `image` out of your local values.
 
 ```sh
 helm install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
@@ -163,6 +163,8 @@ database:
 ```
 
 That is all. Leave TLS options out of `DATABASE_URL`: Lifebase then encrypts every database connection and checks the server's certificate and hostname, including during backups. If an operator keeps the CA in a Secret, set `database.ca.secret` and `database.ca.key` instead.
+
+When switching from the RC2 workaround, keep the same CA and remove its manual `extraVolumes` and `extraVolumeMounts` entries. Remove `NODE_EXTRA_CA_CERTS` if you set it only for this database. Keep the same database host, name and credentials.
 
 **Publicly trusted certificate.** Use the CA list in the image:
 
@@ -220,10 +222,12 @@ After a failed first installation, run `helm uninstall lifebase -n lifebase`, fi
 
 ## Upgrade
 
-Read the release notes and take a verified recovery point, then:
+Read the release notes and take a verified recovery point. Use your existing release name, namespace, values file and Secret. Keep the original URL, database and keys. Remove old `image` overrides from your file and avoid `--reuse-values`, which can carry the previous digest forward. To install or upgrade, specify the exact published chart version:
 
 ```sh
-helm upgrade lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait
+helm upgrade --install lifebase oci://ghcr.io/dillonbrowne/charts/lifebase --version VERSION \
+  -n lifebase -f "$HOME/.config/lifebase/values.local.yaml" --wait --timeout 10m
+helm test lifebase -n lifebase
 ```
 
 The migration runs before any pod is replaced. If it fails, the upgrade stops and the current pods keep running. Old pods briefly serve on the new schema during a normal upgrade; for a release marked incompatible, stop both Deployments first.

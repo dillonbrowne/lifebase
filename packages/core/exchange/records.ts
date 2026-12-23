@@ -11,7 +11,7 @@ export type Collection = ExchangeService & {
   projection?: Projection
   folderType?: number
 }
-const key = (d: Definition, name: string) => d.module?.fields[name] ?? name
+import { syncKey as key } from '../../contracts/features'
 const textValue = (value: unknown) => (typeof value === 'string' ? value : '')
 const compact = (date: string) => new Date(date).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z'
 function instant(date: string, time: string, zone: string) {
@@ -176,7 +176,7 @@ export function changes(x: Collection, app: Element, old?: Entry): Patch {
       const done = read(t.Complete)
       if (done !== undefined && done !== '1' && done !== '0') throw new InvalidMessage()
       if (done === '1') set('status', 'Done')
-      else if (!old || (done === '0' && data['status'] === 'Done')) set('status', 'To do')
+      else if (!old || (done === '0' && data[key(d, 'status')] === 'Done')) set('status', 'To do')
       const priority = read(t.Importance)
       if (priority && !['0', '1', '2'].includes(priority)) throw new InvalidMessage()
       if (priority) set('priority', ['Low', 'Medium', 'High'][Number(priority)])

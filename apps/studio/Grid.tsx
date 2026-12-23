@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { findFeature } from '../../packages/contracts/features'
 import type { Entry } from '../../packages/contracts'
 import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -71,7 +72,7 @@ export function Grid({
                 }
               />
             )}
-            {r.kind === 'tasks' ? <TaskCheck r={r} /> : <Glyph record={r} />}
+            {findFeature(d, 'completion') ? <TaskCheck r={r} /> : <Glyph record={r} />}
             <div className="recordHeading">
               <Action className="growText" onClick={() => openRecord(r.id)}>
                 {r.title}

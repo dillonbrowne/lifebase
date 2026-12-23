@@ -11,7 +11,7 @@ import {
   tools,
 } from './ai'
 import { alternatives, checked } from './alternatives'
-import { catalog, doc, library, repo, url } from './product'
+import { catalog, collectionTools, doc, library, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
 import { groups, linked, pages } from './docs'
 import { questions } from './questions'
@@ -96,10 +96,10 @@ const product: Page[] = [
       ...catalog.map(
         (item) =>
           `### ${item.name}\n\n${item.summary}\n\n${list(
-            item.manifest.objects.map(
-              (object) =>
-                `**${object.label}:** ${object.fields.map((field) => field.label).join(', ') || 'Title and document'}`,
-            ),
+            item.manifest.objects.map((object) => {
+              const tools = collectionTools(object.slug)
+              return `**${object.label}:** ${object.fields.map((field) => field.label).join(', ') || 'Title and document'}${tools.length ? `. Tools: ${tools.join(' · ')}` : ''}`
+            }),
           )}`,
       ),
     ].join('\n\n'),

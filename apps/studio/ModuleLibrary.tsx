@@ -11,6 +11,7 @@ import { planModule, type Module } from '../../packages/module-sdk'
 import { Button, Input, Option, Select, Disclosure, DisclosureTitle } from '../../packages/ui'
 import { api, Glyph, refresh, run, useWorkspace } from './store'
 import { useCapabilities } from './Capabilities'
+import { ModuleBuilder } from './Recipes'
 
 type Install = (data: Module) => Promise<void>
 export function ModuleLibrary({ install }: { install: Install }) {
@@ -38,6 +39,30 @@ export function ModuleLibrary({ install }: { install: Install }) {
   return (
     <div className="stack">
       <h3>Module library</h3>
+      {can.admin && <ModuleBuilder objects={objects} install={install} />}
+      {can.admin &&
+        [
+          ...new Set(
+            objects.flatMap((o) =>
+              o.module && !library.some((k) => k.id === o.module?.id) ? [o.module.id] : [],
+            ),
+          ),
+        ].map((id) => {
+          const active = objects.some((o) => o.module?.id === id && o.enabled)
+          return (
+            <div key={id} className="row wrap kit">
+              <strong className="grow">{id}</strong>
+              <Button
+                variant="outline"
+                disabled={!!pending}
+                aria-label={`${active ? 'Disable' : 'Enable'} ${id}`}
+                onClick={() => run(toggle(id, !active))}
+              >
+                {active ? 'Disable' : 'Enable'}
+              </Button>
+            </div>
+          )
+        })}
       <p>Turn off a module for this workspace without deleting its records or saved views.</p>
       <Input
         type="search"

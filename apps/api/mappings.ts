@@ -222,10 +222,12 @@ export function transportDefinition(p: Projection): SyncDefinition {
     label: m.name,
     fields,
     projection: p,
-    module:
-      m.service === 'Calendar'
-        ? { id: 'calendar', source: 'meetings', version: 1, fields: {} }
-        : undefined,
+    module: undefined,
+    recipe: {
+      version: 1,
+      features:
+        m.service === 'Calendar' ? [{ type: 'calendar', id: 'transport', version: 1, fields: {} }] : [],
+    },
   }
   if (m.service === 'Tasks')
     result.todo = {

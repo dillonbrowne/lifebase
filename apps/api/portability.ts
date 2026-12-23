@@ -1,9 +1,9 @@
 import { z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { db, files } from '../../packages/db'
-import { id, workspace } from '../../packages/contracts'
+import { id, key, workspace } from '../../packages/contracts'
 import { restore, Problem } from '@lifebase/core/service'
-import { importFeed, emailEntry, mail, notion, sync } from '../../packages/core/integrations'
+import { importFeed, importEmail, mail, notion } from '../../packages/core/integrations'
 import { app, base, body, ok, count, params, route } from './http'
 import { metadataFiles, store, streamFile } from '../../packages/storage'
 import { exportArchive, ingest } from '../../packages/portability'
@@ -88,12 +88,12 @@ app.openapi(
   route('importFeed', 'Import', 'Sync an iCalendar or vCard feed', 'owner', {
     method: 'post',
     path: `${base}/import/feed`,
-    request: body(z.object({ format: z.enum(['ics', 'vcf']), text: z.string() })),
+    request: body(z.object({ format: z.enum(['ics', 'vcf']), text: z.string(), kind: key.optional() })),
     responses: ok(count),
   }),
   async (c) => {
-    const { format, text } = c.req.valid('json')
-    return c.json({ count: await importFeed(format, text) }, 200)
+    const { format, text, kind } = c.req.valid('json')
+    return c.json({ count: await importFeed(format, text, kind) }, 200)
   },
 )
 app.openapi(
@@ -103,12 +103,21 @@ app.openapi(
     request: body(
       z.object({
         id: z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i),
+        kind: key.optional(),
       }),
     ),
     responses: ok(count),
   }),
   async (c) =>
-    c.json({ count: await notion(c.req.valid('json').id.replaceAll('-', '').toLowerCase()) }, 200),
+    c.json(
+      {
+        count: await notion(
+          c.req.valid('json').id.replaceAll('-', '').toLowerCase(),
+          c.req.valid('json').kind,
+        ),
+      },
+      200,
+    ),
 )
 app.openapi(
   route('importEmail', 'Import', 'Capture an email into the inbox', 'write', {
@@ -117,7 +126,7 @@ app.openapi(
     request: body(mail),
     responses: ok(count),
   }),
-  async (c) => c.json({ count: await sync([emailEntry(c.req.valid('json'))]) }, 200),
+  async (c) => c.json({ count: await importEmail(c.req.valid('json')) }, 200),
 )
 const fileSchema = z.object({
   id,

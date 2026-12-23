@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { type Scoped } from './features'
 import { id, name, type Entry, type Definition } from './index'
 import { rowSchemas, structuredSchema } from './structured'
 
 export const moduleRun = z.strictObject({
+  feature: z.string().min(1).max(63).optional(),
   source: id,
   version: z.int().positive(),
   title: name,
@@ -12,6 +14,7 @@ export const moduleRun = z.strictObject({
   includeOptional: z.boolean().default(true),
 })
 export const codexQuery = z.strictObject({
+  kind: name.optional(),
   language: name.optional(),
   framework: name.optional(),
   repository: name.optional(),
@@ -37,7 +40,7 @@ export const codexResult = z.object({
   markdown: z.string(),
 })
 export type CodexQuery = z.infer<typeof codexQuery>
-export const mapped = (d: Definition, k: string) => d.module?.fields[k] ?? k
+export const mapped = (d: Scoped, k: string) => d.instance?.fields[k] ?? d.module?.fields[k] ?? k
 export function readField(d: Definition, r: Entry, k: string) {
   const value = r.data[mapped(d, k)]
   return typeof value === 'string' ? value : ''

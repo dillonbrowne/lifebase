@@ -129,6 +129,7 @@ export async function changed(event: string, resource?: string) {
   await db.execute(sql`update workspace set generation=gen_random_uuid()`)
   await db.execute(sql`insert into access_log(event,resource) values(${event},${resource ?? null})`)
 }
+const { prefs: defaultPrefs, views: defaultViews } = initial(false)
 export async function personalSettings(
   base: Settings,
   client: Tx | typeof db,
@@ -143,8 +144,7 @@ export async function personalSettings(
     sql`select p.prefs,p.views,u.name from principals u left join personal p on p.principal=u.id where u.id=lb_user()`,
   )
   const original = principal().id === 'local' && principal().tenant === primaryTenant
-  const defaults = initial(false)
-  const views = row?.views ?? (original ? base.views : defaults.views)
+  const views = row?.views ?? (original ? base.views : defaultViews)
   const objects =
     definitions ??
     (allViews || !views.length
@@ -155,8 +155,8 @@ export async function personalSettings(
   return settings.parse({
     prefs:
       principal().credential && principal().policy && !allViews
-        ? defaults.prefs
-        : (row?.prefs ?? (original ? base.prefs : { ...defaults.prefs, name: row?.name ?? 'Member' })),
+        ? defaultPrefs
+        : (row?.prefs ?? (original ? base.prefs : { ...defaultPrefs, name: row?.name ?? 'Member' })),
     views: views.filter(
       (v) =>
         allViews ||

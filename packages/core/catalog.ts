@@ -1,8 +1,14 @@
 import { layouts } from '../contracts'
 import { library } from '../module-sdk/library'
-import { defaults } from './seed'
+import { defaults, objects } from './seed'
+import { recipeOf, spec } from '../module-sdk'
 
-export { objects } from './seed'
+export { objects }
+export function collectionTools(slug: string) {
+  const object = objects.get(slug)
+  if (!object) return []
+  return [...new Set(recipeOf(object).features.map((f) => spec(f.type).title))]
+}
 export { defaults, layouts, library }
 export const catalog = [
   {

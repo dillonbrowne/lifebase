@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { destination, recipeOf, scope, selectFeature } from '../contracts/features'
 import type { z } from 'zod'
 import { db } from '../db'
 import { definitions } from '../db/repository'
@@ -16,9 +17,7 @@ import { groupValue } from '../contracts/structured'
 import { get, save, Problem } from './service'
 
 export async function resolveCodex(query: CodexQuery) {
-  const d = (await definitions()).find(
-    (x) => x.enabled && x.module?.id === 'codex' && x.module.source === 'standards',
-  )
+  const d = selectFeature(await definitions(), 'standards', query.kind)
   if (!d || !canReadAllFields(d.slug)) throw new Problem('Codex unavailable', 403)
   requireAction('schema.read', d.slug)
   const rows = await db.execute<{
@@ -33,17 +32,25 @@ export async function resolveCodex(query: CodexQuery) {
 }
 export async function runModule(input: z.infer<typeof moduleRun>, actor: string) {
   const recipe = input.action === 'shopping'
-  const id = recipe ? 'kitchen' : 'checklists'
-  const objects = (await definitions()).filter((x) => x.enabled && x.module?.id === id)
-  const d = objects.find((x) => x.module?.source === (recipe ? 'recipes' : 'checklist_templates'))
-  const target = objects.find((x) => x.module?.source === (recipe ? 'shopping_lists' : 'checklists'))
+  const objects = await definitions()
+  const source = await get(input.source)
+  const object = objects.find((x) => x.enabled && x.slug === source.kind)
+  const actions = object
+    ? recipeOf(object).features.filter(
+        (f) =>
+          f.type === (recipe ? 'shopping' : 'checklist') && (!input.feature || f.id === input.feature),
+      )
+    : []
+  if (!object || actions.length !== 1 || !actions[0])
+    throw new Problem('Choose an available feature', 403)
+  const d = scope(object, actions[0])
+  const target = destination(objects, d, recipe ? 'list' : 'run')
   if (!d || !target || !canReadAllFields(d.slug) || !canReadAllFields(target.slug))
     throw new Problem('Module unavailable', 403)
   requireAction('schema.read', d.slug)
   requireAction('schema.read', target.slug)
   requireAction('records.create', target.slug)
   requireAction('records.read', target.slug)
-  const source = await get(input.source)
   if (source.kind !== d.slug || source.trashed || source.version !== input.version)
     throw new Problem('Source changed. Reload and retry.', 409)
   const field = (k: string) => source.data[mapped(d, k)]

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isFinancial, syncKey } from './features'
 import { filter, id, key, name, type Definition, type Field } from './index'
 
 export const destinations = ['Calendar', 'Contacts', 'Tasks', 'Notes'] as const
@@ -160,7 +161,7 @@ export function suggestFields(d: Definition, service: Destination) {
     const available = d.fields.filter(
       (f) => types.includes(f.type) && !Object.values(fields).includes(f.key),
     )
-    const k = [d.module?.fields[slot], slot, ...(aliases[slot] ?? [])].find(
+    const k = [syncKey(d, slot), slot, ...(aliases[slot] ?? [])].find(
       (x) => x && available.some((f) => f.key === x),
     )
     if (k) fields[slot] = k
@@ -184,7 +185,7 @@ export function mappingKeys(m: SyncMapping) {
   ]
 }
 export function mappingError(d: Definition, m: SyncMapping): string | undefined {
-  if (d.slug !== m.kind || !d.enabled || d.module?.id === 'finance') return 'Unavailable collection'
+  if (d.slug !== m.kind || !d.enabled || isFinancial(d)) return 'Unavailable collection'
   const field = (k?: string) => d.fields.find((f) => f.key === k)
   if (
     m.filters.some(

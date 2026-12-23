@@ -4,17 +4,24 @@ import { canReadAllFields, requireAction } from '../permissions/policy'
 import {
   barcodeProduct,
   inventoryData,
-  inventoryObject,
   productCode,
   type inventoryAdd,
   type InventoryItem,
 } from '../contracts/inventory'
 import { hierarchyEnabled } from '../contracts'
+import { selectFeature } from '../contracts/features'
 import { createBatch, get, Problem } from './service'
 
 /** Every inventory tool needs the installed module and permission to create in it. */
-export async function requireInventory() {
-  const d = inventoryObject(await definitions())
+export async function requireInventory(
+  kind?: string,
+  tool: 'assets' | 'recognition' | 'either' = 'assets',
+) {
+  const objects = await definitions()
+  const d =
+    tool === 'either'
+      ? (selectFeature(objects, 'assets', kind) ?? selectFeature(objects, 'recognition', kind))
+      : selectFeature(objects, tool, kind)
   if (!d) throw new Problem('Enable or update Home inventory in Settings → Modules first.', 409)
   if (!canReadAllFields(d.slug)) throw new Problem('Inventory unavailable', 403)
   requireAction('schema.read', d.slug)
@@ -23,7 +30,7 @@ export async function requireInventory() {
   return d
 }
 export async function addInventory(input: z.infer<typeof inventoryAdd>, actor: string, key?: string) {
-  const d = await requireInventory()
+  const d = await requireInventory(input.kind, 'either')
   const parent = input.parent ? await get(input.parent) : undefined
   if (parent && (parent.kind !== d.slug || parent.trashed))
     throw new Problem('Choose a place, box or item from your inventory.')
@@ -47,8 +54,8 @@ export async function addInventory(input: z.infer<typeof inventoryAdd>, actor: s
 
 export const productLookup = () => process.env['LIFEBASE_PRODUCT_LOOKUP'] === 'upcitemdb'
 /** Sends one checked product number and nothing else. Asset tags never leave the server. */
-export async function lookupBarcode(code: string) {
-  await requireInventory()
+export async function lookupBarcode(code: string, kind?: string) {
+  await requireInventory(kind)
   if (!productLookup()) throw new Problem('Product lookup is off on this server.', 409)
   if (!productCode(code)) return { product: null }
   const response = await fetch('https://api.upcitemdb.com/prod/trial/lookup?upc=' + code, {

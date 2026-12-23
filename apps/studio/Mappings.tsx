@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isFinancial } from '../../packages/contracts/features'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import {
@@ -112,7 +113,7 @@ function draft(d: Definition, service: Destination): Draft {
 }
 export function MappingSetup({ objects, existing, connections, busy, issue, save, notes }: Props) {
   const can = useCapabilities()
-  const available = objects.filter((d) => d.module?.id !== 'finance')
+  const available = objects.filter((d) => !isFinancial(d))
   const [rows, setRows] = useState(() => current(existing, objects))
   const [edit, setEdit] = useState<number>()
   const [name, rename] = useState('')

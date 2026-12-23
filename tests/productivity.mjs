@@ -136,6 +136,7 @@ await isolated(
       limited,
     )
     assert(!tools.result.tools.some((x) => x.name === 'resolve_codex'))
+    assert(!tools.result.tools.some((x) => x.name === 'run_module'))
     if (sandbox) {
       const code = async (token, name, args) =>
         JSON.parse(
@@ -212,6 +213,22 @@ await isolated(
     })
     assert.equal(inspectPosted.allowed, false)
     const { secret: write } = await api('keys', { scope: 'write', label: 'Draft only' })
+    const generated = await api(
+      'mcp',
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'run_module',
+          arguments: { ...run, version: 2, feature: 'checklist', title: 'MCP trip' },
+        },
+      },
+      200,
+      'POST',
+      write,
+    )
+    assert.deepEqual(JSON.parse(generated.result.content[0].text).data.items, list.data.items)
     await api('records', { kind: 'transactions', title: 'Unapproved', data }, 403, 'POST', write)
     await api(
       'records',

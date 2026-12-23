@@ -379,13 +379,18 @@ export class Lifebase {
       idempotencyKey,
     )
   }
-  readInventoryPhoto(file: File, mode: PhotoMode = 'contents') {
+  readInventoryPhoto(file: File, mode: PhotoMode = 'contents', kind?: string) {
     const data = new FormData()
     data.set('file', file)
-    return this.request('/inventory/photo?mode=' + mode, photoDraft, 'POST', data)
+    return this.request(
+      '/inventory/photo?mode=' + mode + (kind ? '&kind=' + encodeURIComponent(kind) : ''),
+      photoDraft,
+      'POST',
+      data,
+    )
   }
-  lookupBarcode(code: string) {
-    return this.request('/inventory/barcode', barcodeProduct, 'POST', { code })
+  lookupBarcode(code: string, kind?: string) {
+    return this.request('/inventory/barcode', barcodeProduct, 'POST', { code, kind })
   }
   create(data: Input, idempotencyKey?: string) {
     return this.request('/records', record, 'POST', data, undefined, idempotencyKey)
@@ -423,8 +428,8 @@ export class Lifebase {
   duplicate(id: string) {
     return this.request(`/records/${id}/duplicate`, record, 'POST')
   }
-  daily(date: string) {
-    return this.request('/daily', record, 'POST', { date })
+  daily(date: string, kind?: string) {
+    return this.request('/daily', record, 'POST', { date, kind })
   }
   bulk(changes: { id: string; patch: Patch }[]) {
     return this.request('/records/bulk', z.array(record), 'POST', changes)
@@ -580,11 +585,11 @@ export class Lifebase {
   setModuleEnabled(id: string, enabled: boolean) {
     return this.request('/modules/' + encodeURIComponent(id), result, 'PATCH', { enabled })
   }
-  feed(data: { format: 'ics' | 'vcf'; text: string }) {
+  feed(data: { format: 'ics' | 'vcf'; text: string; kind?: string | undefined }) {
     return this.request('/import/feed', z.object({ count: z.number() }), 'POST', data)
   }
-  notion(id: string) {
-    return this.request('/notion', z.object({ count: z.number() }), 'POST', { id })
+  notion(id: string, kind?: string) {
+    return this.request('/notion', z.object({ count: z.number() }), 'POST', { id, kind })
   }
   preview(w: Workspace, replace = false) {
     return this.request('/import/preview', z.object({ count: z.number() }), 'POST', {

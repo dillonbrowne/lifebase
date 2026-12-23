@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import { cache } from '../cache'
 import { taskTitles } from './tasks'
+import { selectFeature } from '../contracts/features'
 import { log, observe, linkWrite } from '../observability'
 import { valueText } from '../contracts/structured'
 import { createHash } from 'node:crypto'
@@ -9,9 +10,9 @@ import { and, eq, sql, desc } from 'drizzle-orm'
 import { z } from 'zod'
 import { answer, day, type Entry, type search, view } from '../contracts'
 import { get, metadata, Problem } from '../core/service'
-import { byIds } from '../db/repository'
+import { byIds, definitions } from '../db/repository'
 import { chunks, db, records, vectors, principal } from '../db'
-import { permits, project } from '../permissions/policy'
+import { permits, project, fieldAllowed } from '../permissions/policy'
 import {
   activeProfile,
   photoProfile,
@@ -74,7 +75,7 @@ export function split(r: Entry) {
   return parts.length ? parts : [header]
 }
 const financeAI = process.env['LIFEBASE_FINANCE_EXTERNAL_AI'] === 'true'
-const externalAllowed = sql`not exists(select 1 from object_types t where t.tenant=records.tenant and t.slug=records.kind and t.value->'module'->>'id'='finance')`
+const externalAllowed = sql`not exists(select 1 from object_types t where t.tenant=records.tenant and t.slug=records.kind and lb_governance(t.value)->>'type'<>'standards')`
 const stale = (p: Profile) =>
   sql`((${records.indexed} <> (${records.value}->>'version')::int or ${records.model} is distinct from ${identity(p)}) ${p.provider !== 'local' && !financeAI ? sql`and ${externalAllowed}` : sql``})`
 export async function aiStatus() {
@@ -291,7 +292,7 @@ export async function askAI(prompt: string, context?: string, modelOverride?: st
   const blocked = new Set<string>()
   if (!financeAI) {
     const kinds = await db.execute<{ slug: string }>(
-      sql`select slug from object_types where value->'module'->>'id'='finance'`,
+      sql`select slug from object_types where lb_governance(value)->>'type'<>'standards'`,
     )
     for (const { slug } of kinds) blocked.add(slug)
   }
@@ -311,12 +312,24 @@ export async function askAI(prompt: string, context?: string, modelOverride?: st
   }
   if (modelOverride && chat.provider !== 'local') chat.model = modelOverride
   if (!chat.url || !chat.model) {
-    const suggestions = taskTitles(page?.body ?? prompt).map((title) => ({
-      title,
-      kind: 'tasks',
-      data: { status: 'To do' },
-      links: context ? [{ to: context, label: 'Source' }] : [],
-    }))
+    // A create-only agent can propose a task without inspecting its schema.
+    const tasks = selectFeature(
+      (await definitions()).filter((o) => permits('records.create', o.slug)),
+      'completion',
+    )
+    const status = tasks?.instance?.fields['status']
+    const suggestions =
+      tasks &&
+      status &&
+      fieldAllowed(tasks.slug, status, true) &&
+      fieldAllowed(tasks.slug, '$title', true)
+        ? taskTitles(page?.body ?? prompt).map((title) => ({
+            title,
+            kind: tasks.slug,
+            data: { [status]: 'To do' },
+            links: context ? [{ to: context, label: 'Source' }] : [],
+          }))
+        : []
     const text = matches.length
       ? matches
           .map(

@@ -24,7 +24,6 @@ import { mapped, readField } from '../../packages/contracts/productivity'
 import {
   inventoryData,
   inventoryItem,
-  inventoryObject,
   labelURL,
   matchBarcode,
   parseScan,
@@ -35,6 +34,7 @@ import {
   type InventoryItem,
   type PhotoDraft,
 } from '../../packages/contracts/inventory'
+import { findFeature, selectFeature } from '../../packages/contracts/features'
 import { useCapabilities } from './Capabilities'
 import { Scanner } from './Scanner'
 import {
@@ -65,21 +65,33 @@ const modeOf = (arg: string): Mode => {
   return mode === 'photo' || mode === 'details' || mode === 'label' ? mode : 'scan'
 }
 export const inventoryTitle = (arg: string) => titles[modeOf(arg)]
-const open = (mode: Mode, id = '') => show('inventory', `${mode}:${id}`)
+const open = (d: Definition, mode: Mode, id = '') => show('inventory', `${mode}:${id}:${d.slug}`)
 
-function useInventory() {
+function useInventory(kind?: string) {
   const w = useWorkspace()
   const can = useCapabilities()
-  const d = inventoryObject(w.objects)
+  const d =
+    selectFeature(w.objects, 'assets', kind) ??
+    selectFeature(w.objects, 'recognition', kind) ??
+    selectFeature(w.objects, 'containers', kind) ??
+    selectFeature(w.objects, 'labels', kind)
   const usable = !!d && can.allow(d.slug, 'records.read') && can.fullRead(d.slug)
   return { w, can, d: usable ? d : undefined }
 }
 function pathOf(rows: readonly Entry[], r: Entry) {
   return [...ancestors(rows, r), r].map((x) => x.title).join(' / ')
 }
-export function InventoryActions({ d, r, ready = true }: { d: Definition; r?: Entry; ready?: boolean }) {
-  const { w, can, d: usable } = useInventory()
-  if (!usable) return null
+export function InventoryActions({
+  d: input,
+  r,
+  ready = true,
+}: {
+  d: Definition
+  r?: Entry
+  ready?: boolean
+}) {
+  const { w, can, d } = useInventory(input.slug)
+  if (!d) return null
   const inside = r ? active(w, d.slug).filter((x) => x.parent === r.id) : []
   const holds = !r || placeType(d, r) !== 'Item' || inside.length > 0
   const create = can.createKind(d.slug) && (!r || can.field(d.slug, '$parent'))
@@ -88,28 +100,34 @@ export function InventoryActions({ d, r, ready = true }: { d: Definition; r?: En
       <div className="row wrap my-3 inventoryActions">
         {create && holds && (
           <>
-            <Button onClick={() => open('scan', r?.id)}>
-              <ScanBarcode />
-              {r ? 'Scan into this' : 'Scan'}
-            </Button>
-            <Button variant="outline" onClick={() => open('photo', r?.id)}>
-              <ImagePlus />
-              Add from photo
-            </Button>
+            {findFeature(d, 'assets') && (
+              <Button onClick={() => open(d, 'scan', r?.id)}>
+                <ScanBarcode />
+                {r ? 'Scan into this' : 'Scan'}
+              </Button>
+            )}
+            {findFeature(d, 'recognition') && (
+              <Button variant="outline" onClick={() => open(d, 'photo', r?.id)}>
+                <ImagePlus />
+                Add from photo
+              </Button>
+            )}
           </>
         )}
-        {r && !holds && can.edit(r.id) && (
-          <Button variant="outline" disabled={!ready} onClick={() => open('details', r.id)}>
+        {r && !holds && can.edit(r.id) && findFeature(d, 'recognition') && (
+          <Button variant="outline" disabled={!ready} onClick={() => open(d, 'details', r.id)}>
             <Sparkles />
             Fill in from photo
           </Button>
         )}
-        <Button variant="outline" onClick={() => open('label', r?.id)}>
-          <Printer />
-          {r ? 'Print label' : 'Labels'}
-        </Button>
+        {findFeature(d, 'labels') && (
+          <Button variant="outline" onClick={() => open(d, 'label', r?.id)}>
+            <Printer />
+            {r ? 'Print label' : 'Labels'}
+          </Button>
+        )}
       </div>
-      {r && holds && <Contents d={d} rows={inside} />}
+      {r && holds && findFeature(d, 'containers') && <Contents d={d} rows={inside} />}
     </>
   )
 }
@@ -166,10 +184,11 @@ function useVisibleHeight() {
 }
 export function Inventory({ arg }: { arg: string }) {
   useVisibleHeight()
-  const { w, can, d } = useInventory()
+  const { w, can, d } = useInventory(arg.split(':')[2])
   const mode = modeOf(arg)
   const id = arg.split(':')[1] ?? ''
-  if (!d) return <p>Enable or update Home inventory in Settings → Modules first.</p>
+  if (!d || !findFeature(d, mode === 'label' ? 'labels' : mode === 'scan' ? 'assets' : 'recognition'))
+    return <p>Enable this collection and its inventory tools in Settings → Modules first.</p>
   const r = id ? activeById(w, id, d.slug) : undefined
   if (id && !r) return <p>This record is unavailable.</p>
   if (mode === 'label') return <Labels d={d} r={r} />
@@ -180,12 +199,12 @@ export function Inventory({ arg }: { arg: string }) {
 }
 
 /** One key per distinct request, so a retry after a lost response never adds twice. */
-function useAdd() {
+function useAdd(kind: string) {
   const last = useRef({ body: '', key: '' })
   return async (input: Parameters<typeof api.addInventory>[0]) => {
     const body = JSON.stringify(input)
     if (last.current.body !== body) last.current = { body, key: crypto.randomUUID() }
-    const { records } = await api.addInventory(input, last.current.key)
+    const { records } = await api.addInventory({ ...input, kind }, last.current.key)
     last.current = { body: '', key: '' }
     records.forEach(acceptRecord)
     return records
@@ -346,7 +365,7 @@ type Step = { matches: Entry['id'][] } | { create: string } | null
 function ScanTool({ d, start }: { d: Definition; start: string }) {
   const w = useWorkspace()
   const can = useCapabilities()
-  const add = useAdd()
+  const add = useAdd(d.slug)
   const [place, choose] = useState(start)
   const [step, go] = useState<Step>(null)
   const [text, type] = useState('')
@@ -505,7 +524,11 @@ function ScanTool({ d, start }: { d: Definition; start: string }) {
             <Plus />
             Add without a barcode
           </Button>
-          <Button variant="outline" onClick={() => open('photo', here?.id)}>
+          <Button
+            variant="outline"
+            disabled={!findFeature(d, 'recognition')}
+            onClick={() => open(d, 'photo', here?.id)}
+          >
             <ImagePlus />
             Add from photo
           </Button>
@@ -591,9 +614,9 @@ function ItemForm({
   const [busy, wait] = useState(false)
   const [replace, setReplace] = useState(false)
   const lookup = useQuery({
-    queryKey: ['product', code],
-    queryFn: () => api.lookupBarcode(code),
-    enabled: !!status?.productLookup && productCode(code),
+    queryKey: ['product', d.slug, code],
+    queryFn: () => api.lookupBarcode(code, d.slug),
+    enabled: !!findFeature(d, 'assets') && !!status?.productLookup && productCode(code),
     staleTime: Infinity,
     retry: false,
   })
@@ -653,20 +676,22 @@ function ItemForm({
           Replace the saved photo
         </label>
       )}
-      <ReadButton
-        photo={photo}
-        busy={busy}
-        read={() =>
-          void working(async () => {
-            if (!photo) return
-            const [item] = (await api.readInventoryPhoto(photo.file, 'item')).items
-            suggest(item ? draftValues(item) : {})
-            if (!item) toast.error('Nothing recognizable in this photo.')
-          })
-        }
-      >
-        Fill in details
-      </ReadButton>
+      {findFeature(d, 'recognition') && (
+        <ReadButton
+          photo={photo}
+          busy={busy}
+          read={() =>
+            void working(async () => {
+              if (!photo) return
+              const [item] = (await api.readInventoryPhoto(photo.file, 'item', d.slug)).items
+              suggest(item ? draftValues(item) : {})
+              if (!item) toast.error('Nothing recognizable in this photo.')
+            })
+          }
+        >
+          Fill in details
+        </ReadButton>
+      )}
       {lookup.isFetching && <small role="status">Looking up this barcode…</small>}
       {lookup.error && <small role="status">{lookup.error.message}</small>}
       {lookup.data && !product && <small role="status">No product found. Enter a name.</small>}
@@ -775,7 +800,7 @@ const blank = (values: Values = { quantity: '1' }): Row => ({
 function PhotoTool({ d, start }: { d: Definition; start: string }) {
   const w = useWorkspace()
   const can = useCapabilities()
-  const add = useAdd()
+  const add = useAdd(d.slug)
   const { photo, choose, upload } = usePhoto()
   const [place, move] = useState(start)
   const [box, name] = useState('')
@@ -845,7 +870,7 @@ function PhotoTool({ d, start }: { d: Definition; start: string }) {
         read={() =>
           void working(async () => {
             if (!photo) return
-            const { items } = await api.readInventoryPhoto(photo.file, 'contents')
+            const { items } = await api.readInventoryPhoto(photo.file, 'contents', d.slug)
             if (!items.length) toast.error('Nothing recognizable in this photo.')
             // Keep rows someone added by hand. Replace only the previous photo's suggestions.
             set((all) => [

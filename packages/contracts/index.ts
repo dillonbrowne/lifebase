@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { recipeSchema, recipeError } from './recipes'
 import { groupValue, structuredSchema, money, timezone, type RowType } from './structured'
 
 export const id = z.uuid()
@@ -106,7 +107,21 @@ export const definition = z
     hierarchy: z.boolean().optional(),
     enabledLayouts: z.array(z.enum(layouts)).min(1).max(layouts.length).optional(),
     module: moduleBinding.optional(),
+    recipe: recipeSchema(key).optional(),
     page: pageLayout.prefault({}),
+  })
+  .superRefine((d, ctx) => {
+    const message = recipeError(d)
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['recipe'] })
+    for (const [k, v] of Object.entries(d.recipe?.defaults ?? {})) {
+      const f = d.fields.find((f) => f.key === k)
+      if (!f || !fieldSchema(f).safeParse(v).success)
+        ctx.addIssue({
+          code: 'custom',
+          message: `Invalid default for ${k}`,
+          path: ['recipe', 'defaults', k],
+        })
+    }
   })
   .refine(
     (d) =>
@@ -248,6 +263,7 @@ export const rule = z.object({
   event: z.enum(['created', 'updated', 'daily']),
   filter: filter.nullable(),
   action: z.enum(['tag', 'task', 'set']),
+  destination: key.optional(),
   value: name,
   field: z.string(),
   enabled: z.boolean(),

@@ -162,7 +162,7 @@ export async function review(id: string, accept: boolean) {
           )
           if (!row || row.value.version !== m.version) throw new Problem('Migration target changed', 409)
           const protectedObject = await tx.execute(
-            sql`select 1 from object_types where slug=${row.value.kind} and value->'module'->>'id' in ('finance','codex')`,
+            sql`select 1 from object_types where slug=${row.value.kind} and lb_governance(value) is not null`,
           )
           if (protectedObject.length)
             throw new Problem('Edit governed records through their record actions.', 403)

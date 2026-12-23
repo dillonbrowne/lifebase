@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isFinancial } from '../../packages/contracts/features'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Form, Input, Textarea, confirmAction } from '../../packages/ui'
 import { acceptRecord, api, run, useWorkspace } from './store'
@@ -24,7 +25,8 @@ export function OfflineSettings() {
       can.fullRead(d.slug) &&
       can.allow(d.slug, 'schema.read') &&
       can.allow(d.slug, 'records.read') &&
-      d.module?.id !== 'finance',
+      d.recipe?.offline !== false &&
+      !isFinancial(d),
   )
   const initial = (): Snapshot => ({
     principal: api.principal,

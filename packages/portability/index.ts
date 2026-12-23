@@ -6,6 +6,7 @@ import { state, restore, Problem, metadata as workspaceMetadata } from '../core/
 import { attachmentBytes, metadataFiles, store, checksum, type Attachment } from '../storage'
 import { record, scalar, slug, workspace, type Workspace, type Entry } from '../contracts'
 import { object, property } from '../module-sdk'
+import { selectFeature, findFeature } from '../contracts/features'
 
 const active = (w: Workspace) => w.records.filter((x) => !x.trashed)
 const safe = (s: string) =>
@@ -119,12 +120,14 @@ export async function readArchive(files: File[]) {
   }
   const now = new Date().toISOString()
   const input: Workspace = { ...w, objects: structuredClone(w.objects), records: [] }
+  const capture = selectFeature(input.objects, 'capture')
+  const contacts = selectFeature(input.objects, 'contacts')
   function add(p: Partial<Entry>) {
     const r = record.parse({
       created: now,
       updated: now,
       version: 1,
-      kind: 'notes',
+      kind: capture?.slug,
       id: crypto.randomUUID(),
       ...p,
     })
@@ -161,7 +164,12 @@ export async function readArchive(files: File[]) {
       const m = /^---\n([\s\S]+?)\n---\n/.exec(text)
       const meta: z.infer<typeof metadata> = m ? metadata.parse(parse(m[1] ?? '')) : {}
       let body = text.slice(m?.[0].length ?? 0).trim()
-      const kind = input.objects.find((d) => d.slug === meta['type'])?.slug ?? 'notes'
+      const destination = input.objects.find((d) => d.slug === meta['type']) ?? capture
+      if (!destination)
+        throw new Problem(
+          'Choose a collection in Markdown front matter or enable a default quick capture collection.',
+        )
+      const kind = destination.slug
       const data = Object.fromEntries(
         Object.entries(meta).filter(
           ([k, v]) =>
@@ -181,15 +189,9 @@ export async function readArchive(files: File[]) {
         body: unknown.length ? `${m?.[0] ?? ''}\n${body}` : body,
       })
       paths.set(path.replace(/\.(md|markdown|txt)$/i, ''), r)
-      if (
-        kind === 'notes' &&
-        path.includes('/') &&
-        !r.data['folder'] &&
-        input.objects
-          .find((x) => x.slug === kind)
-          ?.fields.some((f) => f.key === 'folder' && f.type === 'text')
-      )
-        r.data['folder'] = path.slice(0, path.lastIndexOf('/'))
+      const folder = findFeature(destination, 'capture')?.fields['folder']
+      if (folder && path.includes('/') && !r.data[folder])
+        r.data[folder] = path.slice(0, path.lastIndexOf('/'))
     } else if (/\.csv$/i.test(path)) {
       const csv = Papa.parse<Record<string, string>>(strFromU8(b), {
         header: true,
@@ -217,6 +219,10 @@ export async function readArchive(files: File[]) {
           data: Object.fromEntries(columns.flatMap((c, i) => (row[c] ? [[`column_${i}`, row[c]]] : []))),
         })
     } else if (/\.vcf$/i.test(path)) {
+      const legacy = input.objects.find((o) => o.enabled && o.slug === 'people' && !o.recipe)
+      const kind = contacts?.slug ?? legacy?.slug
+      if (!kind) throw new Problem('Choose an enabled contacts destination.')
+      const keys = contacts?.instance?.fields
       for (const line of strFromU8(b).split(/BEGIN:VCARD/i)) {
         const get = (name: string) => new RegExp(`^${name}[^:]*:(.+)$`, 'im').exec(line)?.[1]?.trim()
         const full = get('FN'),
@@ -224,9 +230,12 @@ export async function readArchive(files: File[]) {
           phone = get('TEL')
         if (full)
           add({
-            kind: 'people',
+            kind,
             title: full,
-            data: { ...(email ? { email } : {}), ...(phone ? { phone } : {}) },
+            data: {
+              ...(email ? { [keys?.['email'] ?? 'email']: email } : {}),
+              ...(phone ? { [keys?.['phone'] ?? 'phone']: phone } : {}),
+            },
             body: line.trim(),
           })
       }

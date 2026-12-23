@@ -1,4 +1,4 @@
-export { catalog, defaults, library, layouts, objects } from '@lifebase/core/catalog'
+export { catalog, defaults, library, layouts, objects, collectionTools } from '@lifebase/core/catalog'
 export { repository as repo } from '@lifebase/content/project'
 import manifest from '../../../../package.json'
 import type { Slug } from './guides'

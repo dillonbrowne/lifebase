@@ -45,7 +45,7 @@ Let agents use the same second brain, or give them one of their own.
 
 | Feature | What you get |
 | --- | --- |
-| **MCP server** | Eight tools let AI assistants search, read, create and update records over OAuth or an API key. |
+| **MCP server** | AI assistants can search, read, create and update records over OAuth or an API key. |
 | **Structured memory** | Agents save typed, linked records instead of loose text, and can define new collections if you allow it. |
 | **Access for each agent** | Limit an agent by collection, field, action, expiry and usage. |
 | **Service accounts** | Give an agent its own identity, so it can work without a person signing in. |
@@ -186,7 +186,7 @@ New workspaces on `main` start with all 13 modules enabled. In **Settings → Mo
 | **Homelab** | Hosts, services, domains and renewals |
 | **Codex** | Coding standards, snippets and decisions your AI tools can look up |
 
-You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
+On `main`, [build a collection from reusable features](docs/modules.md#build-a-collection-from-reusable-features) in Studio. For example, reuse the cooking timer in a vehicle inspection, or duplicate an entire module without copying its records. You can also [build your own module](docs/STUDIO.md#modules) with JSON or TypeScript.
 
 ### Sharing and sign-in
 

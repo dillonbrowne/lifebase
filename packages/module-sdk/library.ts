@@ -1,4 +1,5 @@
 import { definition, type Definition, type Field, type Layout } from '../contracts'
+import { preset, selectFeature } from '../contracts/features'
 import { catalog, defineModule, object, property as f, type Module } from './index'
 
 function collection(
@@ -29,7 +30,15 @@ function kit(
   objects: Definition[],
   revision = 1,
 ) {
-  const manifest = defineModule({ name, version: `${revision}.0.0`, package: { id, revision }, objects })
+  const manifest = defineModule({
+    name,
+    version: `${revision}.0.0`,
+    package: { id, revision },
+    objects: objects.map((d) => ({
+      ...d,
+      recipe: preset({ ...d, module: { id, source: d.slug, version: revision, fields: {} } }),
+    })),
+  })
   return { id, category, name, summary, manifest }
 }
 const relation = (label: string, target: string) => f(label, 'relation', [], target)
@@ -436,7 +445,25 @@ export function moduleFor(
 ): Module {
   const spec = kit.manifest.package
   if (!spec || spec.id !== kit.id) throw Error(`Invalid module identity: ${kit.id}`)
-  return { ...kit.manifest, package: { ...spec, bindings } }
+  // Packing is an optional cross-module integration. A workspace that has
+  // never installed checklists can still install and use its itinerary.
+  const objects = kit.manifest.objects.map((d) => {
+    if (!d.recipe?.features.some((f) => f.type === 'packing')) return d
+    const target = selectFeature(
+      existing.map((o) => ({ ...o, enabled: true })),
+      'checklist',
+    )
+    return {
+      ...d,
+      recipe: {
+        ...d.recipe,
+        features: d.recipe.features.flatMap((f) =>
+          f.type !== 'packing' ? [f] : target ? [{ ...f, target: target.slug }] : [],
+        ),
+      },
+    }
+  })
+  return { ...kit.manifest, objects, package: { ...spec, bindings } }
 }
 export function suggestedBindings(kit: Kit, existing: Definition[]): Bindings {
   const bindings: Bindings = {}

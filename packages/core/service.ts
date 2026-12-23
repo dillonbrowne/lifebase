@@ -1,4 +1,11 @@
 import { desc, eq, sql, and } from 'drizzle-orm'
+import {
+  dependencies as recipeDependencies,
+  governed as guardFor,
+  scope,
+  findFeature,
+} from '../contracts/features'
+import { isDeepStrictEqual } from 'node:util'
 import { log } from '../observability'
 import { createHash } from 'node:crypto'
 import {
@@ -200,22 +207,22 @@ export function installModule(input: z.input<typeof moduleSchema>) {
       const original = w.objects.findIndex((d) => d.slug === value.slug)
       if (original >= 0) {
         if (!upgrading) throw new Problem(`${value.label} already exists`, 409)
-        if (
-          !w.objects[original]?.module &&
-          value.module &&
-          ['codex', 'finance'].includes(value.module.id)
-        ) {
+        const guard = guardFor(value)
+        const prior = guardFor(w.objects[original])
+        if (prior && !isDeepStrictEqual(prior, guard))
+          throw new Problem('Cannot replace a governed capability', 409)
+        if (!prior && guard) {
           // Binding a populated object must not silently approve standards or
           // establish an unvalidated ledger, including records hidden by RLS.
-          const { id, source, fields } = value.module
+          const { type: source, fields } = guard
           const status = fields['status'] ?? 'status'
           const digits = fields['last_four'] ?? 'last_four'
           const invalid =
             await rootDB.execute(sql`select 1 from records where tenant=${principal().tenant}
             and kind=${value.slug} and (
-              (${id === 'codex' && source === 'standards'} and value->'data'->>${status}::text='Approved')
-              or (${id === 'finance' && source === 'transactions'} and value->'data'->>${status}::text='Posted')
-              or (${id === 'finance' && ['accounts', 'credit_cards'].includes(source)} and
+              (${source === 'standards'} and value->'data'->>${status}::text='Approved')
+              or (${source === 'transactions'} and value->'data'->>${status}::text='Posted')
+              or (${['accounts', 'credit_cards'].includes(source)} and
                 coalesce(value->'data'->>${digits}::text,'') !~ '^([0-9]{4})?$')
             ) limit 1`)
           if (invalid.length)
@@ -235,6 +242,7 @@ export function installModule(input: z.input<typeof moduleSchema>) {
       for (const f of d.fields)
         if (f.type === 'relation' && f.target && !w.objects.some((x) => x.slug === f.target))
           throw new Problem('Unknown relation target')
+    checkDependencies(w.objects)
     for (const v of m.views) {
       if (!viewEnabled(w.objects, v) || w.views.some((x) => x.id === v.id))
         throw new Problem('Invalid or duplicate view')
@@ -317,6 +325,12 @@ export async function saveDashboard(
   await setPersonal({ prefs: { ...base.prefs, ...input } })
   return { ok: true as const }
 }
+function checkDependencies(objects: Definition[]) {
+  for (const d of objects) {
+    const issue = recipeDependencies(d, objects)
+    if (issue) throw new Problem(issue, 409)
+  }
+}
 export function define(d: Definition, migrated: string[] = [], batch: string[] = []) {
   return locked(async (tx, w) => {
     const [before] = await tx.select().from(types).where(eq(types.slug, d.slug))
@@ -351,6 +365,7 @@ export function define(d: Definition, migrated: string[] = [], batch: string[] =
     )
       throw new Problem('Submit this structural change for approval', 403)
     w.objects = [...w.objects.filter((x) => x.slug !== d.slug), d]
+    if (!principal().policy) checkDependencies(w.objects)
     if (!principal().policy) for (const r of w.records.filter((x) => x.kind === d.slug)) validate(r, w)
     // Schema edits affect private pages too. Check their stored properties
     // under the schema barrier without exposing values or validation details.
@@ -376,17 +391,24 @@ export function define(d: Definition, migrated: string[] = [], batch: string[] =
     return d
   })
 }
-async function applyRules(tx: Tx, w: Workspace, r: Entry, event: string, tasks: string[]) {
+type RelatedTask = { kind: string; status: string; due: string; title: string }
+function taskDestination(objects: Definition[], kind = 'tasks') {
+  const d = objects.find((o) => o.enabled && o.slug === kind)
+  const fields = findFeature(d, 'completion')?.fields
+  if (fields?.['status'] && fields['due']) return { kind, status: fields['status'], due: fields['due'] }
+  return undefined
+}
+async function applyRules(tx: Tx, w: Workspace, r: Entry, event: string, tasks: RelatedTask[]) {
   const personal = await personalRules(tx)
   for (const rule of [...w.rules.filter((x) => !personal.some((y) => y.id === x.id)), ...personal]) {
     if (!rule.enabled || rule.kind !== r.kind || rule.event !== event) continue
     const delegated = personal.includes(rule)
     const definition = w.objects.find((x) => x.slug === r.kind)
-    const binding = definition?.module
+    const binding = guardFor(definition)
     const governed =
-      binding?.id === 'codex' && binding.source === 'standards'
+      binding?.type === 'standards'
         ? 'codex.approve'
-        : binding?.id === 'finance' && binding.source === 'transactions'
+        : binding?.type === 'transactions'
           ? 'finance.post'
           : undefined
     const status = binding?.fields['status'] ?? 'status'
@@ -395,6 +417,7 @@ async function applyRules(tx: Tx, w: Workspace, r: Entry, event: string, tasks: 
       rule.action !== 'task' &&
       (r.data[status] === (governed === 'finance.post' ? 'Posted' : 'Approved') ||
         (rule.action === 'set' && rule.field === status))
+    const task = rule.action === 'task' ? taskDestination(w.objects, rule.destination) : undefined
     const permitted = await automationAllowed(
       tx,
       rule,
@@ -402,6 +425,7 @@ async function applyRules(tx: Tx, w: Workspace, r: Entry, event: string, tasks: 
       event === 'created',
       delegated,
       protectedWrite ? governed : undefined,
+      task,
     )
     if (rule.profile || delegated)
       await tx.execute(sql`insert into audit_events(credential,operation,resource,decision)
@@ -409,7 +433,7 @@ async function applyRules(tx: Tx, w: Workspace, r: Entry, event: string, tasks: 
     if (!permitted || (rule.filter && !match(r, rule.filter))) continue
     const value = rule.value.replaceAll('{{title}}', () => r.title)
     if (rule.action === 'tag') r.tags = [...new Set([...r.tags, value])]
-    if (rule.action === 'task') tasks.push(value)
+    if (task) tasks.push({ ...task, title: value })
     if (rule.action === 'set') {
       const f = w.objects.find((x) => x.slug === r.kind)?.fields.find((f) => f.key === rule.field)
       r.data[rule.field] =
@@ -473,7 +497,7 @@ async function write(
         : r.trashed
           ? 'trashed'
           : 'updated'
-  const tasks: string[] = []
+  const tasks: RelatedTask[] = []
   if (!r.trashed) await applyRules(tx, w, r, event, tasks)
   if (
     daily &&
@@ -529,39 +553,42 @@ async function write(
   await persist(tx, stored, actor, event)
   changes?.push(r.id)
   w.records = [r, ...w.records.filter((x) => x.id !== id)]
-  for (const title of tasks) {
+  for (const { title, kind, status, due } of tasks) {
     if (!allowed('records:create')) throw new Problem('Task creation scope required', 403)
-    requireAction('records.create', 'tasks')
+    requireAction('records.create', kind)
     const task = fresh({
       title,
-      kind: 'tasks',
+      kind,
       links: [{ to: r.id, label: 'Source' }],
-      data: { status: 'To do', due: day() },
+      data: { [status]: 'To do', [due]: day() },
     })
     checkMutation(task)
     validate(task, w)
     await persist(tx, task, 'Automation', 'created')
     changes?.push(task.id)
   }
-  const repeat = r.data['repeat']
+  const recurring = findFeature(def, 'recurrence')
+  const { repeat: frequency = 'repeat', due = 'due', status = 'status' } = recurring?.fields ?? {}
+  const repeat = r.data[frequency]
   if (
-    r.kind === 'tasks' &&
+    recurring &&
+    def?.enabled &&
     repeat &&
     old &&
-    old.data['status'] !== 'Done' &&
-    r.data['status'] === 'Done'
+    old.data[status] !== 'Done' &&
+    r.data[status] === 'Done'
   ) {
     if (!allowed('records:create')) throw new Problem('Task creation scope required', 403)
-    requireAction('records.create', 'tasks')
-    if (rule('tasks')?.readFields || rule('tasks')?.writeFields)
+    requireAction('records.create', r.kind)
+    if (rule(r.kind)?.readFields || rule(r.kind)?.writeFields || guardFor(def))
       throw new Problem('Recurrence requires full task fields', 403)
-    const date = new Date(valueText(r.data['due'] ?? day()) + 'T12:00:00')
+    const date = new Date(valueText(r.data[due] ?? day()) + 'T12:00:00')
     if (repeat === 'Monthly') {
       const due = date.getDate()
       date.setMonth(date.getMonth() + 2, 0)
       date.setDate(Math.min(due, date.getDate()))
     } else date.setDate(date.getDate() + (repeat === 'Weekly' ? 7 : 1))
-    const next = fresh({ ...r, data: { ...r.data, status: 'To do', due: day(date) } })
+    const next = fresh({ ...r, data: { ...r.data, [status]: 'To do', [due]: day(date) } })
     validate(next, w)
     const created = await tx.execute(
       sql`insert into recurrence(source,successor) values(${r.id},${next.id}) on conflict do nothing returning source`,
@@ -657,35 +684,32 @@ export function createBatch(
     return present(result, tx)
   })
 }
-export function dailyNote(date: string, actor: string) {
-  requireAction('records.create', 'journal')
-  requireAction('records.read', 'journal')
-  if (!fieldAllowed('journal', 'date')) throw new Problem('Journal date access required', 403)
+export function dailyNote(date: string, actor: string, kind = 'journal') {
+  requireAction('records.create', kind)
+  requireAction('records.read', kind)
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(27414811)`)
     await tx.execute(sql`select pg_advisory_xact_lock(27414815,hashtext(${date}))`)
+    const [d] = await tx.select().from(types).where(eq(types.slug, kind))
+    const field = d?.value.enabled && findFeature(d.value, 'daily')?.fields['date']
+    if (!field || !fieldAllowed(kind, field)) throw new Problem('Journal date access required', 403)
     const [found] = await tx
       .select()
       .from(records)
       .where(
         and(
-          eq(records.kind, 'journal'),
+          eq(records.kind, kind),
           eq(records.owner, principal().id),
-          sql`${records.value}->>'trashed'='false' and ${records.value}->'data'->>'date'=${date}`,
+          sql`${records.value}->>'trashed'='false' and ${records.value}->'data'->>${field}::text=${date}`,
         ),
       )
     if (found) return one(found.value, tx)
-    const [d] = await tx.select().from(types).where(eq(types.slug, 'journal'))
     const title = new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', {
       dateStyle: 'long',
       timeZone: 'UTC',
     })
     return one(
-      await saveOne(
-        tx,
-        { kind: 'journal', title, data: { date }, body: d?.value.template ?? '' },
-        actor,
-      ),
+      await saveOne(tx, { kind, title, data: { [field]: date }, body: d?.value.template ?? '' }, actor),
       tx,
     )
   })
@@ -729,6 +753,13 @@ export function editCollection<K extends 'views' | 'rules'>(
     if (value) {
       const [kind] = await tx.select().from(types).where(eq(types.slug, value.kind))
       if (!kind) throw new Problem('Unknown object type')
+      if (
+        'action' in value &&
+        value.action === 'task' &&
+        value.enabled &&
+        !taskDestination(await definitions(tx), value.destination)
+      )
+        throw new Problem('Choose an enabled task destination')
     }
     if (section === 'rules' && principal().policy)
       return savePersonalRule(tx, id, settings.shape.rules.element.optional().parse(value))
@@ -917,19 +948,32 @@ export async function restore(
     if (!w.objects.length || new Set(w.objects.map((d) => d.slug)).size !== w.objects.length)
       throw new Problem('Missing or duplicate objects')
     const imported = new Map(incoming.records.map((r) => [r.id, r]))
+    checkDependencies(w.objects)
+    const dailyKeys = new Map(w.objects.map((d) => [d.slug, findFeature(d, 'daily')?.fields['date']]))
+    const days = new Set<string>()
+    if (!replace && incoming.records.some((r) => dailyKeys.get(r.kind))) {
+      for (const row of await tx.execute<{ kind: string; daily_date: string }>(
+        sql`select kind,daily_date from records where owner_id=lb_user() and daily_date is not null`,
+      ))
+        days.add(`${row.kind}:${row.daily_date}`)
+    }
     const offsets = new Set<string>()
     const corrections = new Set<string>()
     for (const r of incoming.records) {
       validate(r, w)
+      const key = dailyKeys.get(r.kind)
+      const value = key && r.data[key]
+      if (!r.trashed && typeof value === 'string' && value) {
+        const date = `${r.kind}:${value}`
+        if (days.has(date)) throw new Problem('Duplicate daily record in import', 409)
+        days.add(date)
+      }
       const d = w.objects.find((x) => x.slug === r.kind)
-      if (!d?.module || !['codex', 'finance'].includes(d.module.id)) continue
+      const guard = guardFor(d)
+      if (!d || !guard) continue
       await validatePosting(tx, w.objects, r, undefined, imported)
-      if (
-        d.module.id === 'finance' &&
-        d.module.source === 'transactions' &&
-        readField(d, r, 'status') === 'Posted'
-      ) {
-        const [target] = refs(d, r, 'reverses')
+      if (guard.type === 'transactions' && readField(scope(d, guard), r, 'status') === 'Posted') {
+        const [target] = refs(scope(d, guard), r, 'reverses')
         if (target) {
           if (offsets.has(target)) throw new Problem('Duplicate reversal in import', 409)
           offsets.add(target)

@@ -5,7 +5,8 @@ import { catalog } from '../module-sdk'
 import { define, Problem, syncSource } from './service'
 import { definitions } from '../db/repository'
 import { importData } from './dav'
-import { type Input, name } from '../contracts'
+import { type Input, name, key } from '../contracts'
+import { selectFeature, findFeature } from '../contracts/features'
 
 export function calendarEntries(text: string): Input[] {
   const calendar = new ICAL.Component(ICAL.parse(text))
@@ -50,17 +51,24 @@ export function contactEntries(text: string): Input[] {
     })
 }
 export const mail = z.object({
+  kind: key.optional(),
   subject: name,
   from: name,
   text: z.string().max(1000000),
   messageId: name.optional(),
 })
 export function emailEntry(p: z.infer<typeof mail>): Input {
+  const kind = p.kind ?? 'notes'
+  const identity = p.messageId ?? p.from + p.subject + p.text
   return {
-    kind: 'notes',
+    kind,
     title: p.subject,
     body: `From: ${p.from}\n\n${p.text}`,
-    tags: ['inbox', 'email', source('mail', p.messageId ?? p.from + p.subject + p.text)],
+    tags: [
+      'inbox',
+      'email',
+      source('mail', kind === 'notes' ? identity : JSON.stringify([kind, identity])),
+    ],
   }
 }
 export async function sync(rows: Input[]) {
@@ -79,15 +87,31 @@ export async function sync(rows: Input[]) {
   }
   return count
 }
-export async function importFeed(format: 'ics' | 'vcf', text: string) {
+export async function importFeed(format: 'ics' | 'vcf', text: string, kind?: string) {
   const target = format === 'ics' ? 'calendar' : 'contacts'
-  const d = (await definitions()).find(
-    (d) => d.module?.id === target && d.module.source === (format === 'ics' ? 'meetings' : 'people'),
-  )
+  const objects = await definitions()
+  const d = selectFeature(objects, target, kind)
   if (d) return importData(d, text)
+  if (
+    kind ||
+    objects.some(
+      (o) =>
+        findFeature(o, target) || (o.recipe && o.slug === (format === 'ics' ? 'meetings' : 'people')),
+    )
+  )
+    throw new Problem('Choose an enabled import destination', 409)
   return sync(format === 'ics' ? calendarEntries(text) : contactEntries(text))
 }
-export async function notion(id: string) {
+async function captureTarget(kind?: string) {
+  const d = selectFeature(await definitions(), 'capture', kind)
+  if (!d) throw new Problem('Choose an enabled capture destination', 409)
+  return d.slug
+}
+export async function importEmail(p: z.infer<typeof mail>) {
+  return sync([emailEntry({ ...p, kind: await captureTarget(p.kind) })])
+}
+export async function notion(id: string, destination?: string) {
+  const kind = await captureTarget(destination)
   const key = process.env['LIFEBASE_NOTION_TOKEN']
   if (!key) throw new Problem('Configure LIFEBASE_NOTION_TOKEN on the server')
   const headers = { Authorization: `Bearer ${key}`, 'Notion-Version': '2026-12-01' }
@@ -115,5 +139,12 @@ export async function notion(id: string) {
     .parse(await body.json())
   if (result.truncated)
     throw new Problem('Page too large for a single Notion request. Use a Markdown export instead.')
-  return sync([{ title, kind: 'notes', body: result.markdown, tags: ['notion', source('notion', id)] }])
+  return sync([
+    {
+      title,
+      kind,
+      body: result.markdown,
+      tags: ['notion', source('notion', kind === 'notes' ? id : `${kind}:${id}`)],
+    },
+  ])
 }

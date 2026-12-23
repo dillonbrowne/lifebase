@@ -1,7 +1,7 @@
-import { Grid } from './Grid'
 import { RecordSummary } from './records/RecordSummary'
 import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
+import { findFeature } from '../../packages/contracts/features'
 import { InventoryActions } from './Inventory'
 import { isInventory } from '../../packages/contracts/inventory'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
@@ -11,7 +11,7 @@ import { NetworkView } from './NetworkView'
 export { NetworkView } from './NetworkView'
 import { Calendar, Timeline } from './Calendar'
 import { Select, Option, Input, Checkbox, Action, Button, IconButton } from '../../packages/ui'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   Plus,
   SlidersHorizontal,
@@ -40,6 +40,7 @@ import {
   change,
   show,
   openRecord,
+  daily,
   Glyph,
   go,
   api,
@@ -104,7 +105,12 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           </Button>
         )}
       </div>
-      {d.module?.id === 'codex' && d.module.source === 'standards' && <Codex />}
+      {findFeature(d, 'standards') && <Codex kind={d.slug} />}
+      {findFeature(d, 'daily') && can.createKind(d.slug) && (
+        <Button variant="outline" onClick={() => daily(w, d.slug)}>
+          Open today
+        </Button>
+      )}
       {isInventory(d) && <InventoryActions d={d} />}
       <div className="row wrap tools">
         <Select
@@ -319,7 +325,11 @@ export function DataView({
       </div>
     )
   const Renderer = viewRegistry[v.layout]
-  return <Renderer d={d} v={v} rows={rows} rawRows={rawRows} filtered={filtered} />
+  return (
+    <Suspense fallback={<p role="status">Loading view…</p>}>
+      <Renderer d={d} v={v} rows={rows} rawRows={rawRows} filtered={filtered} />
+    </Suspense>
+  )
 }
 type ViewProps = {
   d: Definition
@@ -329,7 +339,7 @@ type ViewProps = {
   filtered: Entry[]
 }
 const viewRegistry = {
-  Table: Grid,
+  Table: lazy(() => import('./Grid').then((m) => ({ default: m.Grid }))),
   List: ({ rows, d }: ViewProps) => <RecordList rows={rows} definition={d} />,
   Graph: ({ rows }: ViewProps) => <NetworkView rows={rows} />,
   Canvas: ({ rows }: ViewProps) => <NetworkView rows={rows} canvas />,
@@ -410,7 +420,11 @@ function Board({ d, v, rawRows, filtered }: ViewProps) {
               onDragEnd={() => preview(null)}
             >
               <div className="row">
-                {r.kind === 'tasks' ? <TaskCheck r={rawRows.get(r.id) ?? r} /> : <Glyph record={r} />}
+                {findFeature(d, 'completion') ? (
+                  <TaskCheck r={rawRows.get(r.id) ?? r} />
+                ) : (
+                  <Glyph record={r} />
+                )}
                 <Action className="growText" onClick={() => openRecord(r.id)}>
                   {r.title}
                 </Action>

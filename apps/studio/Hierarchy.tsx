@@ -11,6 +11,7 @@ import {
 import { folderPath, type Definition, type Entry, type Patch } from '../../packages/contracts'
 import { ancestors, descendants, folderPaths, outline } from '../../packages/contracts/hierarchy'
 import { readField } from '../../packages/contracts/productivity'
+import { useFeature } from '../../packages/contracts/features'
 import { Action, Button, Dialog, Form, IconButton, Input, SearchPicker } from '../../packages/ui'
 import { useCapabilities } from './Capabilities'
 import { active, api, Glyph, go, openRecord, problem, show, update, useWorkspace } from './store'
@@ -102,18 +103,15 @@ export function Hierarchy({ d, rows }: { d: Definition; rows: Entry[] }) {
   const tree = outline(rows, closed)
   const writable = can.field(d.slug, '$parent')
   const create = writable && can.createKind(d.slug)
+  const tx = useFeature(d, 'transactions'),
+    standard = useFeature(d, 'standards')
   const movable = rows.filter(
     (r) =>
       can.move(d.slug, r.id) &&
+      !(tx && readField(tx, r, 'status') === 'Posted') &&
       !(
-        d.module?.id === 'finance' &&
-        d.module.source === 'transactions' &&
-        readField(d, r, 'status') === 'Posted'
-      ) &&
-      !(
-        d.module?.id === 'codex' &&
-        d.module.source === 'standards' &&
-        readField(d, r, 'status') === 'Approved' &&
+        standard &&
+        readField(standard, r, 'status') === 'Approved' &&
         !can.allow(d.slug, 'codex.approve')
       ),
   )

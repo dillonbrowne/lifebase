@@ -8,7 +8,8 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 
 - All 33 collections use configurable recipes. In Studio, reuse features, save versioned components, remap properties and duplicate a module without copying records or credentials. The same permissions, posting rules and approval checks apply to custom collections.
 - New workspaces start with all 13 modules enabled. Disable individual modules in **Settings → Modules**. Upgrades keep your existing selections, records and saved views.
-- Home inventory handles scan boundaries and photo review more reliably. The Helm database readiness check now mounts the configured private CA, so it can connect with `sslmode=verify-full`.
+- Home inventory handles scan boundaries and photo review more reliably.
+- In Helm, use `database.ca.configMap` or `database.ca.secret` to verify the PostgreSQL certificate and hostname, including for backups. Startup failures now include troubleshooting hints for common database and configuration errors.
 
 ### Upgrade from RC1 or RC2
 

@@ -14,6 +14,8 @@ One image and one PostgreSQL-backed runtime serve every installation. Standard C
 
 Provision PostgreSQL 17 with pgvector and pg_trgm, and use a direct **session** connection to the writer. Transaction pooling cannot retain the maintenance fence. The database user needs the normal Lifebase migration privileges and `CREATEDB` for recovery; see [database accounts](../deploy/helm/lifebase/README.md#1-prepare-the-database) for a setup without a superuser. Keep the original database available after cutover: `lb_control` there holds the active/previous/candidate pointers, cache epoch, wrapped backup configuration, health, heartbeats and device throttles. Treat it as part of your PostgreSQL backup/PITR plan. A lost control connection terminates the affected process so it will re-read the pointer on restart.
 
+If the server uses TLS, set `LIFEBASE_DATABASE_CA` to its CA file inside every container. Lifebase then verifies the certificate and hostname on every connection. For a publicly trusted certificate use `/etc/ssl/certs/ca-certificates.crt`.
+
 Use the same database login for migration and serving. It needs permission to `SET ROLE lifebase_runtime`. Give all roles the same protected environment file (mode `0600`, outside the checkout) or injected secrets. For a new installation generate separate random values with `openssl rand -hex 32` for each secret below. For existing installations follow the conversion procedure first.
 
 ```dotenv

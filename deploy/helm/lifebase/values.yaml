@@ -15,6 +15,14 @@ database:
   # never a transaction pooler.
   existingSecret: ''
   key: DATABASE_URL
+  # CA that signed the server certificate, from an existing ConfigMap or Secret.
+  # Every connection then uses TLS and verifies the certificate and hostname.
+  # For a publicly trusted certificate, set config.LIFEBASE_DATABASE_CA to
+  # /etc/ssl/certs/ca-certificates.crt instead.
+  ca:
+    configMap: ''
+    secret: ''
+    key: ca.pem
 
 # Attachment storage: postgres, or s3 with LIFEBASE_S3_* and AWS_* settings.
 storage: postgres

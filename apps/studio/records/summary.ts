@@ -18,7 +18,7 @@ export function rowText(type: RowType, row: Row) {
       .join(sep)
   switch (type) {
     case 'nutrition':
-      return `${row['ingredient']} · ${row['grams']} g · ${macroText(macroTotals(portions({ rows: [row] })))}`
+      return `${row['ingredient']} · ${row['grams']} g${row['estimated'] ? ' · Photo estimate' : ''} · ${macroText(macroTotals(portions({ rows: [row] })))}`
     case 'ingredients':
       return join(['quantity', 'unit', 'ingredient']).replace(
         /^(?:(\d+) )?(1\/2|1\/4|3\/4|1\/3|2\/3)(?= |$)/,

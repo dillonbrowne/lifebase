@@ -89,6 +89,7 @@ export function FieldInput({
   inline = false,
   shape = 'product',
   pending,
+  kind,
   download = true,
 }: {
   f: Field
@@ -97,6 +98,7 @@ export function FieldInput({
   inline?: boolean
   shape?: MediaShape
   pending?: ((busy: boolean) => void) | undefined
+  kind?: string
   download?: boolean
 }) {
   const w = useWorkspace()
@@ -113,6 +115,7 @@ export function FieldInput({
         value={value}
         set={set}
         pending={spec.type === 'nutrition' ? pending : undefined}
+        source={kind ? { kind, field: f.key } : undefined}
       />
     )
   const numeric = editor === 'number'
@@ -365,6 +368,7 @@ export function Properties({
             (fieldTypes[f.type].editor !== 'file' || can.allow(d.slug, 'files.upload')) ? (
               <>
                 <FieldInput
+                  kind={d.slug}
                   shape={photoShape(d)}
                   pending={pending}
                   download={can.download(d.slug)}
@@ -375,6 +379,7 @@ export function Properties({
                 {recipe.features.some((x) => x.type === 'macros' && x.fields['ingredients'] === f.key) &&
                   !isFinancial(d) &&
                   can.global('ai.ask') &&
+                  can.allow(d.slug, 'schema.read') &&
                   can.fullRead(d.slug) &&
                   can.allow(d.slug, 'records.read') &&
                   can.createKind(d.slug) && (
@@ -558,13 +563,14 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       w.objects.find((x) => x.enabled && can.createKind(x.slug)),
   )
   const [title, setTitle] = useState(draft?.title ?? '')
-  const [data, set] = useState<Data>(() => {
-    if (!d) return {}
-    if (draft?.slug === d.slug) return draft.data
-    const values = starting(d)
-    const f = d.fields.find((f) => f.key === field)
+  function initialData(def: Definition) {
+    const values = starting(def)
+    const f = def.slug === slug && def.fields.find((f) => f.key === field)
     return f ? assign(values, f, decodeURIComponent(initial ?? '')) : values
-  })
+  }
+  const [data, set] = useState<Data>(() =>
+    !d ? {} : draft?.slug === d.slug ? draft.data : initialData(d),
+  )
   const [body, write] = useState(draft?.body ?? d?.template ?? '')
   const [details, expand] = useState(false)
   const [media, setMedia] = useState(false)
@@ -572,7 +578,10 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const pending = useCallback((active: boolean) => count((n) => n + (active ? 1 : -1)), [])
   const [saving, load] = useState(false)
   const busy = saving || uploads > 0
-  const typed = !!title.trim() || body.trim() !== (d?.template ?? '').trim()
+  const typed =
+    !!title.trim() ||
+    body.trim() !== (d?.template ?? '').trim() ||
+    !!d?.fields.some((f) => f.type === 'nutrition' && isGroup(data[f.key]))
   useEffect(() => {
     if (typed && d) unfinished.set(draftKey, { slug: d.slug, path, title, data, body })
     else unfinished.delete(draftKey)
@@ -618,7 +627,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
               resume(false)
               setTitle('')
               write(d.template)
-              set(starting(d))
+              set(initialData(d))
             }}
           >
             Start over

@@ -237,6 +237,32 @@ try {
       await api('modules', legacy)
     }
   }
+  // Preserve real nutrition values through a backup drill and restart on
+  // compatible baselines, including a correction with a revision history.
+  if (!deferred.length) {
+    const ingredient = {
+      ingredient: 'Oats',
+      serving: 30,
+      calories: 112,
+      grams: 30,
+      protein: 4,
+      carbs: 19,
+      fat: 2,
+    }
+    const meal = await api('records', {
+      kind: 'food_log',
+      title: 'Breakfast fixture',
+      data: { date: '2026-12-24', ingredients: { rows: [ingredient] } },
+    })
+    await api(
+      'records/' + meal.id,
+      {
+        version: meal.version,
+        data: { ...meal.data, ingredients: { rows: [{ ...ingredient, grams: 45 }] } },
+      },
+      'PATCH',
+    )
+  }
   const credential = await api('sync', {
     kind: 'meetings',
     protocol: 'caldav',

@@ -380,10 +380,12 @@ export class Lifebase {
       idempotencyKey,
     )
   }
-  readMealPhoto(file: File, kind: string) {
+  readMealPhoto(file: File, kind: string, visionRevision?: string) {
     const data = new FormData()
     data.set('file', file)
-    return this.request('/nutrition/photo?kind=' + encodeURIComponent(kind), mealDraft, 'POST', data)
+    const query = new URLSearchParams({ kind })
+    if (visionRevision) query.set('visionRevision', visionRevision)
+    return this.request('/nutrition/photo?' + query, mealDraft, 'POST', data)
   }
   readInventoryPhoto(file: File, mode: PhotoMode = 'contents', kind?: string) {
     const data = new FormData()
@@ -466,6 +468,7 @@ export class Lifebase {
         failed: z.number(),
         chat: z.string(),
         vision: z.string().default(''),
+        visionRevision: z.string().default(''),
         protected: z.boolean(),
         embeddingName: z.string(),
         productLookup: z.boolean().default(false),

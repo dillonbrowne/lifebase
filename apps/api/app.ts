@@ -24,6 +24,7 @@ import './dav'
 import './exchange'
 import './productivity'
 import './inventory'
+import './photos'
 import { productLookup } from '../../packages/core/inventory'
 import { claimed } from './identity'
 
@@ -60,6 +61,7 @@ app.openapi(
         failed: z.number(),
         chat: z.string(),
         vision: z.string(),
+        visionRevision: z.string(),
         protected: z.boolean(),
         embeddingName: z.string(),
         productLookup: z.boolean(),

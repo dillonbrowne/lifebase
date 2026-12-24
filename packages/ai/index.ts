@@ -16,6 +16,7 @@ import { permits, project, fieldAllowed } from '../permissions/policy'
 import {
   activeProfile,
   photoProfile,
+  photoRevision,
   identity,
   queryIdentity,
   remoteEmbedding,
@@ -95,6 +96,7 @@ export async function aiStatus() {
     embeddingName: p.model,
     chat: chat.model,
     vision: photo.model,
+    visionRevision: photoRevision(photo),
     pending: counts?.pending ?? 0,
     failed: counts?.failed ?? 0,
   }

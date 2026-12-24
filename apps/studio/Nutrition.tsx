@@ -1,23 +1,57 @@
 import { useEffect, useState } from 'react'
-import { day, type Entry, type Value } from '../../packages/contracts'
+import { day, shift, type Entry, type Value } from '../../packages/contracts'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Feature } from '../../packages/contracts/recipes'
-import { dailyMacros, portions } from '../../packages/contracts/nutrition'
-import { Button, DatePicker } from '../../packages/ui'
+import { dailyMacros, macroTotals } from '../../packages/contracts/nutrition'
+import { isGroup } from '../../packages/contracts/structured'
+import { Action, Button, DatePicker, Disclosure, DisclosureTitle, IconButton } from '../../packages/ui'
 import { Rows } from './Groups'
-import { PhotoButtons, ReadButton, usePhoto } from './Inventory'
-import { api, problem, useStatus } from './store'
+import { PhotoButtons, ReadButton, usePhoto } from './PhotoInput'
+import { api, openRecord, problem, useStatus } from './store'
 
-export function DailyMacros({ feature, records }: { feature: Feature; records: readonly Entry[] }) {
-  const [date, select] = useState(day)
+export function DailyMacros({
+  feature,
+  records,
+  selected,
+  select,
+}: {
+  feature: Feature
+  records: readonly Entry[]
+  selected: string
+  select: (date: string) => void
+}) {
+  const [today, setToday] = useState(day)
+  useEffect(() => {
+    const refresh = () => setToday(day())
+    const midnight = new Date()
+    midnight.setHours(24, 0, 0, 0)
+    const timer = setTimeout(refresh, midnight.getTime() - Date.now() + 50)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [today])
+  const date = selected || today
+  const choose = (next: string) => select(next === today ? '' : next)
   const totals = dailyMacros(feature, records, date)
+  const count = totals.entries.length
   return (
     <section className="panel stack mb-4" aria-label="Daily macros">
       <div className="row wrap">
         <strong className="grow">{feature.label ?? 'Daily macros'}</strong>
-        <DatePicker label="Totals for" value={date} onValueChange={(v) => select(v || day())} />
+        <div className="row macroDate">
+          <IconButton title="Previous day" onClick={() => choose(shift(-1, new Date(date + 'T12:00')))}>
+            <ChevronLeft />
+          </IconButton>
+          <DatePicker label="Totals for" value={date} onValueChange={choose} />
+          <IconButton title="Next day" onClick={() => choose(shift(1, new Date(date + 'T12:00')))}>
+            <ChevronRight />
+          </IconButton>
+        </div>
       </div>
       <div aria-live="polite">
-        {totals.count ? (
+        {count ? (
           <dl className="macroTotals">
             <div>
               <dt>Calories</dt>
@@ -40,7 +74,28 @@ export function DailyMacros({ feature, records }: { feature: Feature; records: r
           'No ingredients logged for this date in this view.'
         )}
       </div>
-      <small>From entries in this view. Calories are estimated from protein, carbs and fat.</small>
+      {count > 0 && (
+        <Disclosure>
+          <DisclosureTitle>
+            {count} {count === 1 ? 'entry' : 'entries'} in this view
+          </DisclosureTitle>
+          {totals.entries.map((entry) => (
+            <Action
+              key={entry.id}
+              className="row between macroEntry"
+              onClick={() => openRecord(entry.id)}
+            >
+              <span>{entry.title}</span>
+              <small>≈ {Math.round(macroTotals(entry.rows).calories)} kcal</small>
+            </Action>
+          ))}
+        </Disclosure>
+      )}
+      {selected && (
+        <Button variant="ghost" size="sm" onClick={() => select('')}>
+          Back to today
+        </Button>
+      )}
     </section>
   )
 }
@@ -60,6 +115,7 @@ export function MealPhoto({
   const { photo, choose, clear } = usePhoto()
   const [busy, wait] = useState(false)
   const [review, update] = useState<Value>()
+  const [destination, pin] = useState('')
   const [editing, edit] = useState(false)
   const reviewing = review !== undefined
   useEffect(() => {
@@ -68,11 +124,11 @@ export function MealPhoto({
     return () => pending(false)
   }, [pending, busy, reviewing])
   async function read() {
-    if (!photo) return
+    if (!photo || busy || !destination || destination !== status?.visionRevision) return
     wait(true)
     try {
-      const draft = await api.readMealPhoto(photo.file, kind)
-      update(draft.rows.length ? draft : '')
+      const draft = await api.readMealPhoto(photo.file, kind, destination)
+      update(draft.rows.length ? { rows: draft.rows.map((row) => ({ ...row, estimated: true })) } : '')
     } catch (err) {
       problem(err)
     } finally {
@@ -80,8 +136,8 @@ export function MealPhoto({
     }
   }
   if (reviewing) {
-    const suggested = portions(review)
-    const rows = [...portions(value), ...suggested]
+    const suggested = isGroup(review) ? review.rows : []
+    const rows = [...(isGroup(value) ? value.rows : []), ...suggested]
     const dismiss = () => {
       clear()
       update(undefined)
@@ -118,7 +174,7 @@ export function MealPhoto({
       </div>
     )
   }
-  if (!status?.vision)
+  if (!status?.vision || !status.visionRevision)
     return (
       <small>
         To estimate ingredients from a photo, choose a photo model in Settings → AI & search.
@@ -126,10 +182,29 @@ export function MealPhoto({
     )
   return (
     <div className="stack">
-      <PhotoButtons photo={photo} choose={choose} disabled={busy} />
-      <ReadButton photo={photo} busy={busy} read={() => void read()}>
-        Estimate ingredients
-      </ReadButton>
+      <PhotoButtons
+        photo={photo}
+        choose={async (file) => {
+          wait(true)
+          clear()
+          pin(status.visionRevision)
+          try {
+            await choose(file)
+          } finally {
+            wait(false)
+          }
+        }}
+        disabled={busy}
+      />
+      {photo && destination !== status.visionRevision ? (
+        <small role="alert">
+          The photo model changed. Choose the photo again to use {status.vision}.
+        </small>
+      ) : (
+        <ReadButton photo={photo} busy={busy} read={() => void read()}>
+          Estimate ingredients
+        </ReadButton>
+      )}
       {photo && (
         <Button type="button" variant="ghost" disabled={busy} onClick={clear}>
           Remove photo

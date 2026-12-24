@@ -39,7 +39,7 @@ async function importArchive(files: File[], destinations: Record<string, string>
   const approved = await confirmAction(
     preview.replace ? 'Restore backup?' : 'Import files?',
     preview.replace
-      ? `Replace your workspace and revision history with ${preview.count} records and ${preview.attachments} attachments?`
+      ? `Replace your workspace, revision history and rollback snapshots with ${preview.count} records and ${preview.attachments} attachments?`
       : `Add ${preview.count} records and ${preview.attachments} attachments to this workspace?`,
     preview.replace ? 'Restore backup' : 'Import files',
   )

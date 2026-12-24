@@ -2,6 +2,8 @@
 
 Choose where attachments live, schedule backups and restore safely. A PostgreSQL dump alone omits attachments stored outside the database.
 
+To undo what an agent changed, use [rollback](ROLLBACK.md) instead. It needs no restore.
+
 ## Attachment storage
 
 `LIFEBASE_STORAGE=postgres` is the default. During an [upgrade](UPGRADES.md#upgrade-an-installation), migrations copy legacy disk attachments into PostgreSQL and verify each checksum. The old `local` value maps to `postgres`. `s3` uses `LIFEBASE_S3_BUCKET`, `AWS_REGION` and AWS credentials, optionally `LIFEBASE_S3_ENDPOINT` for path-style compatible servers. Objects use the `lifebase/` prefix. Keep previous credentials available after switching. Uploads share one physical blob per checksum and backend while each attachment ID has independent permissions. The daily collector rechecks all workspaces before removing registered blobs older than seven days with no attachment references. Keep a dedicated S3 prefix per installation.

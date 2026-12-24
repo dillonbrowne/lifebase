@@ -130,21 +130,25 @@ export async function changed(event: string, resource?: string) {
   await db.execute(sql`insert into access_log(event,resource) values(${event},${resource ?? null})`)
 }
 const { prefs: defaultPrefs, views: defaultViews } = initial(false)
+export type Choices = { prefs?: Settings['prefs'] | null; views?: Settings['views'] | null }
+/** The first workspace's owner starts from its settings. Everyone else starts from the defaults. */
+export function personalChoices(base: Settings, row?: Choices | null, name = 'Member') {
+  const original = principal().id === 'local' && principal().tenant === primaryTenant
+  return {
+    views: row?.views ?? (original ? base.views : defaultViews),
+    prefs: row?.prefs ?? (original ? base.prefs : { ...defaultPrefs, name }),
+  }
+}
 export async function personalSettings(
   base: Settings,
   client: Tx | typeof db,
   allViews = false,
   definitions?: Definition[],
 ) {
-  const [row] = await client.execute<{
-    prefs: Settings['prefs']
-    views: Settings['views']
-    name: string
-  }>(
+  const [row] = await client.execute<Choices & { name: string }>(
     sql`select p.prefs,p.views,u.name from principals u left join personal p on p.principal=u.id where u.id=lb_user()`,
   )
-  const original = principal().id === 'local' && principal().tenant === primaryTenant
-  const views = row?.views ?? (original ? base.views : defaultViews)
+  const { views, prefs } = personalChoices(base, row, row?.name)
   const objects =
     definitions ??
     (allViews || !views.length
@@ -153,10 +157,7 @@ export async function personalSettings(
           (x) => x.value,
         ))
   return settings.parse({
-    prefs:
-      principal().credential && principal().policy && !allViews
-        ? defaultPrefs
-        : (row?.prefs ?? (original ? base.prefs : { ...defaultPrefs, name: row?.name ?? 'Member' })),
+    prefs: principal().credential && principal().policy && !allViews ? defaultPrefs : prefs,
     views: views.filter(
       (v) =>
         allViews ||

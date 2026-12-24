@@ -39,6 +39,11 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'systemHealth',
     'listBackups',
     'manageBackups',
+    'listSnapshots',
+    'takeSnapshot',
+    'previewRollback',
+    'rollBack',
+    'pauseAgent',
     'listSessions',
     'revokeSession',
     'reindex',
@@ -141,6 +146,19 @@ export const codeNames: Record<string, string> = {
   archiveRecord: 'records.archive',
   restoreRecord: 'records.restore',
 }
+const reading = new Set<Requirement>([
+  'filtered',
+  'records.read',
+  'records.history.read',
+  'records.export',
+  'schema.read',
+  'views.read',
+  'files.read',
+  'search.read',
+  'ai.ask',
+])
+/** Whether an operation that is not a plain GET can change saved content. Unknown ones count. */
+export const changesContent = (id: string) => !reading.has(registry.get(id) ?? 'administration')
 export function operation(id: string, method: string) {
   const capability = registry.get(id)
   if (!capability) throw Error(`Missing authorization classification: ${id}`)
@@ -153,6 +171,7 @@ export function operation(id: string, method: string) {
       'readShared',
       'consentRequest',
       'previewImport',
+      'previewRollback',
       'inspectAccess',
     ].includes(id)
       ? 'read'

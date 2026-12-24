@@ -9,7 +9,7 @@ In **Settings → Import & export**, choose the format of your current files. Tr
 - **Spreadsheets:** use CSV. Check dates, money and the destination collection before importing a large table.
 - **Contacts and events:** use vCard or iCalendar for a one-time copy. Use [device sync](apple-sync.md) for ongoing changes.
 
-Ordinary imports merge. **Restoring a Lifebase snapshot replaces workspace content and starts fresh revision history.** Make an [operational backup](BACKUPS.md) first if you need to keep that history.
+Ordinary imports merge. **Restoring a Lifebase snapshot replaces workspace content, starts fresh revision history and removes [rollback snapshots](ROLLBACK.md).** Make an [operational backup](BACKUPS.md) first if you need to keep that history.
 
 ## Save a view
 

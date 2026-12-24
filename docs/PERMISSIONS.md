@@ -12,7 +12,7 @@ In **Settings → Permissions**, owners and administrators can create named, ver
 
 ## Agents
 
-**Settings → Agents & review** lets you create an agent with instructions, a profile, an optional model override and a manual, daily or weekly schedule. The agent uses the workspace chat provider and only its permitted context. Review proposals in Ask AI or the run history. Applying one sends the stored run ID, section and index; the server rechecks the grant and source visibility and applies that item at most once. Scheduled runs do not automatically publish proposals.
+**Settings → Agents & review** lets you create an agent with instructions, a profile, an optional model override and a manual, daily or weekly schedule. The agent uses the workspace chat provider and only its permitted context. Review proposals in Ask AI or the run history. Applying one sends the stored run ID, section and index; the server rechecks the grant and source visibility and applies that item at most once. Scheduled runs do not automatically publish proposals. If an agent or connected app makes unwanted changes, [pause it and roll them back](ROLLBACK.md).
 
 ## Automation limits
 

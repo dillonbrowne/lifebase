@@ -7,9 +7,10 @@ import { HTTPException } from 'hono/http-exception'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { Problem } from '@lifebase/core/service'
+import { beforeAgentChange } from '../../packages/core/snapshots'
 import { administrator, writer } from '../../packages/permissions'
 import { principal, primaryTenant } from '../../packages/db'
-import { operation } from '../../packages/operations/registry'
+import { changesContent, operation } from '../../packages/operations/registry'
 import { action, workspaceAction } from '../../packages/contracts/permissions'
 import { anyPermission, globalPermission } from '../../packages/permissions/policy'
 import { log, observeRequest } from '../../packages/observability'
@@ -243,6 +244,7 @@ export function route<const R extends RouteConfig>(
       ].includes(operationId)
     )
       return fail(c, 403, 'Workspace administrator required')
+    if (config.method !== 'get' && changesContent(operationId)) await beforeAgentChange(c.var.actor)
     return next()
   }
   return createRoute({

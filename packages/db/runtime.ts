@@ -42,6 +42,13 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
     jobs: pool(3, 2).parse(env['LIFEBASE_JOB_POOL']),
     api: mode === 'all' || mode === 'api',
     background: mode === 'all' || mode === 'worker',
+    snapshotDays: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(90)
+      .default(7)
+      .parse(env['LIFEBASE_SNAPSHOT_DAYS'] || undefined),
   }
 }
 export const runtime = runtimeConfig(process.env)

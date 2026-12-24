@@ -195,6 +195,7 @@ try {
     for (const tab of [
       'Permissions',
       'Agents & review',
+      'Rollback',
       'Modules',
       'Automations',
       'Import & export',

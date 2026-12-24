@@ -26,7 +26,7 @@
     "storybook:build": "storybook build -o test-results/storybook",
     "format:check": "oxfmt --check .storybook apps packages tests tools *.ts *.json index.html compose.yaml pnpm-workspace.yaml",
     "test:contracts": "pnpm api:validate",
-    "test:unit": "pnpm test --exclude '{api,sessions}.test.ts'",
+    "test:unit": "pnpm test --exclude '{api,sessions,snapshots}.test.ts'",
     "test:cache": "node --import tsx tests/cache.mjs",
     "test:replicas": "node --import tsx tests/replicas.mjs",
     "test:relationships": "node --import tsx tools/relationships.mjs",

@@ -8,6 +8,7 @@ import { member } from '../permissions'
 import { authorize, globalPermission, permits } from '../permissions/policy'
 import { checkMutation, checkDefinition } from '../permissions/changes'
 import { get, Problem, save, savePersonalView, define } from '../core/service'
+import { beforeAgentChange } from '../core/snapshots'
 import { definitions } from '../db/repository'
 import { askAI } from './index'
 
@@ -113,6 +114,7 @@ export async function applyProposal(id: string, input: z.infer<typeof proposal>)
   const { agent, config, snapshot } = await identity(id)
   if (!config.enabled) throw new Problem('Agent is disabled', 403)
   await scoped(agent, async () => {
+    await beforeAgentChange(config.name)
     const marker = input.section + ':' + input.index
     const [row] = await db.execute(sql`update agent_runs set applied=array_append(applied,${marker})
       where agent=${id} and id=${input.runId} and outcome='completed' and not(${marker}=any(applied))

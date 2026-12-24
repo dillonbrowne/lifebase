@@ -20,6 +20,7 @@ export const menu = {
   ],
   Administration: [
     ['permissions', 'Permissions and agents', 'docs/PERMISSIONS.md'],
+    ['rollback', 'Roll back changes', 'docs/ROLLBACK.md'],
     ['backups', 'Storage and backups', 'docs/BACKUPS.md'],
     ['upgrades', 'Upgrades and recovery', 'docs/UPGRADES.md'],
     ['scaling', 'Configuration and caching', 'docs/CONFIGURATION.md'],

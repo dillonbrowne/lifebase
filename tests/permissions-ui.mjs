@@ -137,9 +137,55 @@ try {
   await row.getByRole('button', { name: 'Suspend' }).click()
   await row.getByRole('button', { name: 'Resume' }).waitFor()
   assert.equal((await read()).status(), 401)
+  // An agent wrecks one page and adds another. Pause it, undo its work, then undo that.
+  const rogue = 'Rogue ' + suffix
+  const send = async (path, data, method = 'POST', token = '') => {
+    const res = await page.request.fetch(url + '/api/v1/' + path, {
+      method,
+      data,
+      headers: token ? { authorization: 'Bearer ' + token } : {},
+    })
+    return { status: res.status(), body: await res.json() }
+  }
+  const { secret: token } = (await send('keys', { label: rogue, scope: 'write' })).body
+  const plan = (await send('records', { kind: 'notes', title: 'Plan ' + suffix, body: 'Original' })).body
+  await send('records/' + plan.id, { title: 'Wrecked ' + suffix, body: '' }, 'PATCH', token)
+  const extra = (await send('records', { kind: 'notes', title: 'Extra ' + suffix }, 'POST', token)).body
+  const current = async (id) => (await send('records/' + id, undefined, 'GET')).body
+  await button('Rollback').click()
+  await page.getByText('This server has no scheduled backup').waitFor()
+  await inspect('rollback')
+  await page.getByRole('button', { name: 'Review Before changes by ' + rogue }).click()
+  await page.getByText('1 page back to an earlier version').waitFor()
+  await page.getByText('1 page into Trash').waitFor()
+  await page.getByText('Show pages', { exact: true }).click()
+  await page.getByText('Extra ' + suffix, { exact: true }).waitFor()
+  await inspect('rollback-review')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await inspect('phone-rollback-review')
+  await page.setViewportSize({ width: 1360, height: 900 })
+  await button('Pause ' + rogue).click()
+  await button('Resume ' + rogue).waitFor()
+  assert.equal((await send('records', { kind: 'notes', title: 'No' }, 'POST', token)).status, 401)
+  const confirm = async () => {
+    await button('Roll back').click()
+    await page.getByText('Lifebase takes a snapshot of how things are now').waitFor()
+    await button('Roll back').last().click()
+    await page.getByText('Rolled back', { exact: true }).waitFor()
+  }
+  await confirm()
+  assert.equal((await current(plan.id)).title, 'Plan ' + suffix)
+  assert.equal((await current(plan.id)).body, 'Original')
+  assert.equal((await current(extra.id)).trashed, true)
+  await inspect('rollback-done')
+  await button('Undo this rollback').click()
+  await page.getByText('1 page out of Trash').waitFor()
+  await confirm()
+  assert.equal((await current(plan.id)).title, 'Wrecked ' + suffix)
+  assert.equal((await current(extra.id)).trashed, false)
   assert.deepEqual(errors, [])
   console.log(
-    'Profile, title-only key, inspector, audit, agent, blueprint approval and immediate suspension passed',
+    'Profile, title-only key, inspector, audit, agent, blueprint approval, immediate suspension and rollback passed',
   )
 } finally {
   await browser.close()

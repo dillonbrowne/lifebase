@@ -380,6 +380,8 @@ try {
       resume()
     }
     console.log('Cross-pod Valkey hit, flush, outage and L1 fallback passed')
+    // The replica killed during a rollback counts until its last heartbeat is 45 seconds old.
+    await until(async () => (await api(b, 'system-health')).replicas.apis === pods.length)
     await Promise.all([a, c, d, e].map((p) => stop(p.child)))
     assert.equal((await api(b, 'system-health')).replicas.apis, 1)
     const burst = await db.begin(async (tx) => {

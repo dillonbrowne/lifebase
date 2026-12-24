@@ -2,7 +2,7 @@
 
 Choose where attachments live, schedule backups and restore safely. A PostgreSQL dump alone omits attachments stored outside the database.
 
-To undo what an agent changed, use [rollback](ROLLBACK.md) instead. It needs no restore.
+To undo what an agent changed, use **Settings → Rollback** instead. It needs no restore.
 
 ## Attachment storage
 

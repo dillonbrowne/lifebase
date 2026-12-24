@@ -139,6 +139,9 @@ if [[ -n "$base" ]]; then
     published_upgrade 2026.12.0-rc.2 \
       sha256:468c5912d5d013b9cba71675f10d0aca421e99a27d59da0636d6893bf2e7ac65 \
       6045c46126841ba282adddec101f3617b0d7a7439d41ccd3d2bad8eaed0b80b9
+    published_upgrade 2026.12.0-rc.3 \
+      sha256:73473d498859961df58190fb7f317befaa0037515997ee4a133c5d378e1f27fa \
+      7fa96abf55f043ee3467fb48c1d8dd85522a114ec0dd63699ad64a73ad107a7f
   fi
 fi
 if (( $(available) < 8 * 1024 * 1024 )); then

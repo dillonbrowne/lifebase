@@ -41,7 +41,7 @@ Financial and approval rules apply to the feature wherever you put it. Create a 
 
 ## Track macros
 
-**Macro tracking** is new after RC3. On an upgraded workspace, install it from **Settings → Modules** using **Preview**. You can also add the **Macro tracking** feature to a custom collection by mapping a date and a nutrition property.
+**Macro tracking** requires RC4 or later. On an upgraded workspace, finish the API and worker rollout, then install it from **Settings → Modules** using **Preview**. You can also add the **Macro tracking** feature to a custom collection by mapping a date and a nutrition property.
 
 1. Open **Food log**. For an earlier meal, select the day under **Daily macros** first. Choose **New food entry**, name the meal, check the date and optionally choose a meal category.
 2. Choose **Add ingredient**. Enter **Amount eaten** in grams. For **Label serving**, use the weight printed beside the nutrition facts, or leave it blank for 100 g. Enter protein, carbs, fat and optional calories for that serving. For example, if the label says 80 kcal per 30 g and you ate 45 g, the preview shows 120 kcal. Without label calories, the estimate uses 4 kcal per gram of protein or carbs and 9 per gram of fat.

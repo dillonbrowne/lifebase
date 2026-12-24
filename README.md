@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** [Download Lifebase 2026.12.0-rc.3](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3). Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.4](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -177,7 +177,7 @@ New workspaces start with all 14 modules enabled. In **Settings → Modules**, d
 | **Personal finance** | Accounts, credit cards, transactions, transfers and budgets |
 | **Trips** | Itineraries, reservations, packing lists and local arrival times |
 | **Recipes** | Scaled ingredients, step timers, meal plans and shopping lists |
-| **Macro tracking** | [Log ingredients](docs/modules.md#track-macros) manually or review photo estimates. See calories, protein, carbs and fat per meal and day (after RC3). |
+| **Macro tracking** | [Log ingredients](docs/modules.md#track-macros) manually or review photo estimates. See calories, protein, carbs and fat per meal and day. |
 | **Habits** | Weekly targets, daily check-ins and measurements |
 | **Checklists** | Reusable templates with a fresh copy for each run |
 | **Subscriptions** | Prices and renewal dates |
@@ -292,9 +292,9 @@ Read more about using Lifebase as an alternative to [Notion](https://www.lifebas
 
 ## Quick start
 
-[Download the RC3 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC4 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
-Already running RC1 or RC2? [Upgrade with Compose](docs/UPGRADES.md#upgrade-an-installation) or [use the signed RC3 Helm chart](deploy/helm/lifebase/README.md#upgrade). Take a recovery point first. Keep your database, volumes, public URL and secrets.
+Already running RC1, RC2 or RC3? [Upgrade with Compose](docs/UPGRADES.md#upgrade-an-installation) or [use the signed RC4 Helm chart](deploy/helm/lifebase/README.md#upgrade). Take a recovery point first. Keep your database, volumes, public URL and secrets. After all APIs and workers are on RC4, you can install **Macro tracking** in **Settings → Modules**.
 
 ### Build from source
 

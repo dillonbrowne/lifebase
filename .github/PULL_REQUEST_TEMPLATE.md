@@ -1,5 +1,6 @@
 ## What changed and why?
 
+<!-- Link at least one Lifebase issue. Use "Refs" instead of "Closes" for partial work. -->
 Closes #
 
 ## Verification

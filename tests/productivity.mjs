@@ -287,7 +287,7 @@ await isolated(
       const { button } = studioControls(page)
       const workspace = await api('workspace')
       const definitions = workspace.objects.filter((x) => x.enabled)
-      assert.equal(definitions.length, 33)
+      assert.equal(definitions.length, 34)
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: width < 600 ? 720 : 900 })
         for (const d of definitions) {

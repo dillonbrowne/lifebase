@@ -91,7 +91,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
   'files.read': ['listFiles', 'downloadFile'],
   'files.upload': ['uploadFile'],
   'search.read': ['search'],
-  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal', 'readInventoryPhoto'],
+  'ai.ask': ['ask', 'runAgent', 'applyAgentProposal', 'readInventoryPhoto', 'readMealPhoto'],
 }
 groups.dispatch?.push('stageBlueprint')
 groups['schema.fields.create'] = ['addField']

@@ -1,6 +1,6 @@
 # Set up personal modules
 
-Starting in RC3, new workspaces have all 13 built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
+Starting in RC3, new workspaces have all built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
 
 Disabling a module hides its collections and saved views without deleting records, attachments, mappings or customizations. Use **Workspace objects** to show or hide individual collections and change their order. Visibility does not replace access permissions.
 
@@ -8,7 +8,7 @@ Upgrades keep your existing setup. Use **Preview** to install a missing module o
 
 ## Build a collection from reusable features
 
-The recipe editor requires RC3 or later. Each of the 33 collections is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
+The recipe editor requires RC3 or later. Each collection is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
 
 Try an inspection checklist with the same step timer used in Recipes:
 
@@ -38,6 +38,17 @@ Financial and approval rules apply to the feature wherever you put it. Create a 
 2. Under **Ingredients**, add an ingredient such as two cups of flour. Save the ingredient. Add a step, its instructions and a time, then save the step and create the recipe.
 3. Open the recipe and change **Servings** to three. Two cups should now read as one and a half. Choose **Create shopping list** and open the resulting list to check items off.
 4. When cooking, start the timer beside a timed step. Keep the recipe open to follow the next step.
+
+## Track macros
+
+**Macro tracking** is new after RC3. On an upgraded workspace, install it from **Settings → Modules** using **Preview**. You can also add the **Macro tracking** feature to a custom collection by mapping a date and a nutrition property.
+
+1. Open **Food log → New food entry**. Name the meal, check the date (today by default) and optionally choose a meal category.
+2. Choose **Add ingredient**. Enter the weight you ate in grams, then protein, carbs and fat **per 100 g** from the label. For example, 150 g of yogurt with 10 g protein, 4 g carbs and 2 g fat per 100 g contributes 15 g protein, 6 g carbs, 3 g fat and about 111 kcal. Choose **Save ingredient** and repeat for other foods.
+3. Optionally, with a [photo model](AI.md#use-a-separate-model-for-photos) configured, take or choose a picture. Only **Estimate ingredients** sends the resized photo to the displayed model. Lifebase does not attach or retain it. Check estimated weights and nutrition using the ingredient menu, and add anything the photo missed, such as oil. Choose **Add reviewed ingredients** to append them or **Discard estimates** to start over.
+4. Choose **Create food entry**. In **Food log**, use the date beside **Daily macros** to total the entries in the current view. Filters and access permissions apply. Entries without dates or ingredients are excluded. Editing a portion recalculates its contribution. Calories use 4 kcal per gram of protein or carbs and 9 per gram of fat, so they can differ from the label.
+
+![Food log on a phone showing daily totals for a breakfast bowl with 100 g of yogurt and 50 g of berries.](images/food-log.webp)
 
 ## Pack from a checklist
 

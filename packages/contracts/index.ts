@@ -39,6 +39,7 @@ export const kinds = [
   'rich text',
   'steps',
   'ingredients',
+  'nutrition',
   'checklist',
   'contacts',
   'addresses',
@@ -347,6 +348,7 @@ const group = (type: RowType) => ({ ...property('group', () => structuredSchema(
 export const fieldTypes = {
   steps: group('steps'),
   ingredients: group('ingredients'),
+  nutrition: group('nutrition'),
   contacts: group('contacts'),
   addresses: group('addresses'),
   measurements: group('measurements'),

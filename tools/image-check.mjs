@@ -219,10 +219,17 @@ try {
   })
   await api('records/' + note.id, { title: 'Updated release fixture', version: note.version }, 'PATCH')
   // Older release baselines start with core only. A clean candidate must supply the whole catalog.
+  const deferred = []
   if (previous) {
     for (const kit of library) {
       const { objects } = await api('workspace')
       if (objects.some((d) => d.module?.id === kit.id)) continue
+      // Published baselines through RC3 cannot parse nutrition fields. Verify
+      // preservation first, then explicitly install the new module on the candidate.
+      if (kit.id === 'nutrition') {
+        deferred.push(kit)
+        continue
+      }
       // Seed pre-RC3 servers with their strict, pre-recipe manifest format.
       // Clone first: the catalog is also the reference for post-upgrade checks.
       const legacy = structuredClone(moduleFor(kit, objects))
@@ -256,7 +263,7 @@ try {
   } = await api('backups')
   await api('backups', { action: 'verify', source: 'local', name: snapshot.name })
   console.log(
-    `Verified pre-upgrade restore drill for ${snapshot.records} records, ${snapshot.revisions} revisions, ${snapshot.attachments} files and ${library.length} installed modules`,
+    `Verified pre-upgrade restore drill for ${snapshot.records} records, ${snapshot.revisions} revisions, ${snapshot.attachments} files and ${library.length - deferred.length} installed modules`,
   )
   compose('stop', 'lifebase', 'sandbox')
   env.LIFEBASE_IMAGE = image
@@ -281,6 +288,12 @@ try {
   const release = await api('release')
   assert.equal(release.version, manifest.version)
   if (process.env.GITHUB_SHA) assert.equal(release.revision, process.env.GITHUB_SHA.slice(0, 12))
+  assert.equal(fingerprint(), before)
+  for (const kit of deferred) {
+    const { objects } = await api('workspace')
+    assert(!objects.some((d) => d.module?.id === kit.id))
+    await api('modules', moduleFor(kit, objects))
+  }
   // Legacy definitions retain their original fields, but must resolve the same tools.
   const installed = (await api('workspace')).objects.filter((object) => object.enabled)
   assert.deepEqual(new Set(installed.map((object) => object.slug)), new Set(expectedObjects.keys()))
@@ -298,7 +311,6 @@ try {
   assert.equal(await checkDevice(), cursor)
   assert((await api('sync')).some((row) => row.id === credential.id && row.device))
   console.log('Existing device password and sync cursor survived upgrade')
-  assert.equal(fingerprint(), before)
   assert.equal(
     await (
       await fetch(`${origin}/api/v1/files/${id}`, { headers: { cookie, connection: 'close' } })

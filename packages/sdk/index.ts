@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mealDraft } from '../contracts/nutrition'
 import { release, health, batch, type Measurement } from '../contracts/health'
 import { moduleSchema } from '../module-sdk'
 import { backupAction, backupStatus, backupResult } from '../contracts/backups'
@@ -378,6 +379,11 @@ export class Lifebase {
       undefined,
       idempotencyKey,
     )
+  }
+  readMealPhoto(file: File, kind: string) {
+    const data = new FormData()
+    data.set('file', file)
+    return this.request('/nutrition/photo?kind=' + encodeURIComponent(kind), mealDraft, 'POST', data)
   }
   readInventoryPhoto(file: File, mode: PhotoMode = 'contents', kind?: string) {
     const data = new FormData()

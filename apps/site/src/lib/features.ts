@@ -215,8 +215,8 @@ export const features = [
     items: [
       ['Custom collections', 'Create your own record types, default content, page sections and layout.'],
       [
-        '35 field types',
-        'Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, measurements and more.',
+        '36 field types',
+        'Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, nutrition, measurements and more.',
       ],
       [
         'Relations, formulas and rollups',

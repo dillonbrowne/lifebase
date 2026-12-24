@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Ellipsis, Plus } from 'lucide-react'
 import { Button, Checkbox, DatePicker, IconButton, Input, Textarea, Menu, Item } from '../../packages/ui'
-import { rowText } from './records/summary'
+import { macroText, rowText } from './records/summary'
 import { isGroup, rowSchemas, type Row, type RowType } from '../../packages/contracts/structured'
 import type { Value } from '../../packages/contracts'
+import { macroTotals, portions } from '../../packages/contracts/nutrition'
 
 const nouns = {
+  nutrition: 'ingredient',
   ingredients: 'ingredient',
   steps: 'step',
   contacts: 'value',
@@ -14,22 +16,36 @@ const nouns = {
   coordinates: 'location',
   measurements: 'measurement',
 }
+const nutritionLabels: Record<string, string> = {
+  grams: 'Portion (g)',
+  protein: 'Protein (g per 100 g)',
+  carbs: 'Carbs (g per 100 g)',
+  fat: 'Fat (g per 100 g)',
+}
 export function Rows({
   label,
   type,
   value,
   set,
+  pending,
 }: {
   label: string
   type: RowType
   value: Value | undefined
   set?: (v: Value) => void
+  pending?: ((busy: boolean) => void) | undefined
 }) {
   const rows = isGroup(value) ? value.rows : []
   const [draft, edit] = useState<{ index: number; row: Row } | null>(null)
   const [error, report] = useState('')
   const schema = rowSchemas[type]
   const noun = nouns[type]
+  const editing = !!draft
+  useEffect(() => {
+    if (!editing || !pending) return
+    pending(true)
+    return () => pending(false)
+  }, [editing, pending])
   function update(next: Row[]) {
     set?.(next.length ? { rows: next } : '')
     edit(null)
@@ -50,10 +66,14 @@ export function Rows({
     }
     const row: Row = {}
     for (const [key, v] of Object.entries(parsed.data)) if (v !== undefined) row[key] = v
-    move(draft.index, 0, row)
+    if (draft.index === -1) update([...rows, row])
+    else move(draft.index, 0, row)
   }
   return (
     <div className="rowGroup stack">
+      {type === 'nutrition' && !!rows.length && (
+        <strong aria-live="polite">Total · {macroText(macroTotals(portions(value)))}</strong>
+      )}
       {type === 'checklist' && !!rows.length && (
         <small>
           {rows.filter((r) => r['done']).length} of {rows.length} complete
@@ -107,9 +127,11 @@ export function Rows({
             }}
           >
             {Object.keys(schema.shape).map((k) => {
-              const title = k[0]?.toUpperCase() + k.slice(1)
+              const title =
+                (type === 'nutrition' && nutritionLabels[k]) || k[0]?.toUpperCase() + k.slice(1)
               const text = String(draft.row[k] ?? '')
               const numeric =
+                (type === 'nutrition' && k !== 'ingredient') ||
                 ['minutes', 'amount', 'latitude', 'longitude'].includes(k) ||
                 (k === 'quantity' && type === 'checklist')
               const change = (v: string | boolean) => {
@@ -177,7 +199,7 @@ export function Rows({
               size="sm"
               variant="outline"
               aria-label={`Add ${noun} to ${label}`}
-              onClick={() => edit({ index: rows.length, row: {} })}
+              onClick={() => edit({ index: -1, row: {} })}
             >
               <Plus />
               Add {noun}

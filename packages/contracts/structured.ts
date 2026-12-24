@@ -25,7 +25,20 @@ export const money = z
     return (v.split('.')[1]?.length ?? 0) <= precision
   }, 'Use a currency and exact amount, such as USD 19.95')
 
+const nutrient = z.number().min(0).max(100)
 export const rowSchemas = {
+  nutrition: z
+    .strictObject({
+      ingredient: text,
+      grams: z.number().positive().max(100000),
+      protein: nutrient,
+      carbs: nutrient,
+      fat: nutrient,
+    })
+    .refine((r) => r.protein + r.carbs + r.fat <= 101, {
+      message: 'Check the values per 100 g. Their sum exceeds 100 g, even allowing for rounding.',
+      path: ['protein'],
+    }),
   steps: z.strictObject({
     instruction: text,
     minutes: z.int().positive().max(10080).optional(),

@@ -11,7 +11,8 @@ import {
   photoMode,
 } from '../../packages/contracts/inventory'
 import { addInventory, lookupBarcode } from '../../packages/core/inventory'
-import { readPhoto } from '../../packages/ai/inventory'
+import { readMealPhoto, readPhoto } from '../../packages/ai/photos'
+import { mealDraft } from '../../packages/contracts/nutrition'
 import { Problem } from '../../packages/core/service'
 
 app.openapi(
@@ -37,6 +38,33 @@ app.openapi(
       200,
     ),
 )
+const photoBody = {
+  required: true,
+  content: {
+    'multipart/form-data': {
+      schema: z.object({
+        file: z.instanceof(File).openapi({ type: 'string', format: 'binary' }),
+      }),
+    },
+  },
+}
+async function photoBytes(file: File) {
+  if (file.size > maxPhoto) throw new Problem('Choose a photo under 5 MiB')
+  return new Uint8Array(await file.arrayBuffer())
+}
+app.openapi(
+  route('readMealPhoto', 'Nutrition', 'Estimate portions and macros per 100 g without saving', 'owner', {
+    method: 'post',
+    path: base + '/nutrition/photo',
+    request: { query: z.object({ kind: key }), body: photoBody },
+    responses: ok(mealDraft),
+  }),
+  async (c) =>
+    c.json(
+      await readMealPhoto(await photoBytes(c.req.valid('form').file), c.req.valid('query').kind),
+      200,
+    ),
+)
 app.openapi(
   route(
     'readInventoryPhoto',
@@ -48,29 +76,15 @@ app.openapi(
       path: base + '/inventory/photo',
       request: {
         query: z.object({ mode: photoMode.default('contents'), kind: key.optional() }),
-        body: {
-          required: true,
-          content: {
-            'multipart/form-data': {
-              schema: z.object({
-                file: z.instanceof(File).openapi({ type: 'string', format: 'binary' }),
-              }),
-            },
-          },
-        },
+        body: photoBody,
       },
       responses: ok(photoDraft),
     },
   ),
   async (c) => {
     const { file } = c.req.valid('form')
-    if (file.size > maxPhoto) throw new Problem('Choose a photo under 5 MiB')
     return c.json(
-      await readPhoto(
-        new Uint8Array(await file.arrayBuffer()),
-        c.req.valid('query').mode,
-        c.req.valid('query').kind,
-      ),
+      await readPhoto(await photoBytes(file), c.req.valid('query').mode, c.req.valid('query').kind),
       200,
     )
   },

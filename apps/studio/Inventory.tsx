@@ -204,10 +204,10 @@ async function shrink(file: File) {
   image.close()
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
   if (!blob) throw Error('This browser could not prepare the photo.')
-  return new File([blob], 'inventory.jpg', { type: 'image/jpeg' })
+  return new File([blob], 'photo.jpg', { type: 'image/jpeg' })
 }
 type Photo = { file: File; url: string }
-function usePhoto() {
+export function usePhoto() {
   const [photo, set] = useState<Photo>()
   const uploaded = useRef<{ file: File; url: string } | null>(null)
   useEffect(
@@ -218,6 +218,7 @@ function usePhoto() {
   )
   return {
     photo,
+    clear: () => set(undefined),
     choose: async (file: File) => {
       const small = await shrink(file)
       set({ file: small, url: URL.createObjectURL(small) })
@@ -231,7 +232,7 @@ function usePhoto() {
     },
   }
 }
-function PhotoButtons({
+export function PhotoButtons({
   photo,
   choose,
   disabled,
@@ -287,7 +288,7 @@ function PhotoButtons({
     </div>
   )
 }
-function ReadButton({
+export function ReadButton({
   photo,
   busy,
   read,

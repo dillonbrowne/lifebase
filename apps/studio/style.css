@@ -2228,6 +2228,23 @@ textarea.source {
 .rowDraft > :is(.wideField, div, small) {
   grid-column: 1/-1;
 }
+.macroTotals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.macroTotals dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.macroTotals dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .recipeFields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

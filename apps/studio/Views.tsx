@@ -3,6 +3,7 @@ import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
 import { findFeature } from '../../packages/contracts/features'
 import { InventoryActions } from './Inventory'
+import { DailyMacros } from './Nutrition'
 import { isInventory } from '../../packages/contracts/inventory'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
@@ -71,6 +72,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const rows = active(w, d.slug)
   const result = viewRows(rows, d, v, w.records)
   const count = result.filtered.length
+  const macros = findFeature(d, 'macros')
   const incomplete = v.filters.some((f) => missingRelation(d, f))
   const dated = v.layout === 'Calendar' || v.layout === 'Timeline'
   function store(copy = false) {
@@ -113,6 +115,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         </Button>
       )}
       {isInventory(d) && <InventoryActions d={d} />}
+      {macros && <DailyMacros feature={macros} records={result.filtered} />}
       <div className="row wrap tools">
         <Select
           aria-label="Layout"

@@ -144,7 +144,7 @@ Give anything its own collection.
 | Feature | What you get |
 | --- | --- |
 | **Custom collections** | Create your own record types, default content, page sections and layout. |
-| **35 field types** | Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, measurements and more. |
+| **36 field types** | Text, dates, money, ratings, people, files, photos, locations, coordinates, checklists, ingredients, nutrition, measurements and more. |
 | **Relations, formulas and rollups** | Link records, calculate values, and count, sum or average linked records. |
 | **Eight layouts** | Table, list, board, calendar, gallery, timeline, graph and canvas. |
 | **Saved views** | Filter, sort and group, use rolling dates, then pin or embed the result. |
@@ -168,7 +168,7 @@ See what needs doing and let rules handle the routine.
 
 ### Modules for everyday life
 
-New workspaces start with all 13 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. Upgrades preserve your existing selections.
+New workspaces start with all 14 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. Upgrades preserve your existing selections.
 
 | Module | What it does |
 | --- | --- |
@@ -177,6 +177,7 @@ New workspaces start with all 13 modules enabled. In **Settings → Modules**, d
 | **Personal finance** | Accounts, credit cards, transactions, transfers and budgets |
 | **Trips** | Itineraries, reservations, packing lists and local arrival times |
 | **Recipes** | Scaled ingredients, step timers, meal plans and shopping lists |
+| **Macro tracking** | [Log ingredients](docs/modules.md#track-macros) manually or review photo estimates. See calories, protein, carbs and fat per meal and day (after RC3). |
 | **Habits** | Weekly targets, daily check-ins and measurements |
 | **Checklists** | Reusable templates with a fresh copy for each run |
 | **Subscriptions** | Prices and renewal dates |

@@ -60,6 +60,8 @@ Starting in RC3, `GET /api/v1/objects` returns each permitted definition with an
 
 Pass the collection slug as `kind` to `/daily`, `/inventory/items`, `/inventory/barcode`, `/codex/resolve`, `/import/feed`, `/email` and `/notion`. For `/inventory/photo` pass it in the query string. In `/modules/run` supply the source record ID, source version, action, title and the instance ID as `feature` when more than one instance handles that action. The configured destination determines where the result is saved. In a create-task automation, `destination` identifies the collection with task completion. Existing rules default to Tasks.
 
+For [macro tracking](modules.md#track-macros), `POST /nutrition/photo?kind=food_log` accepts a JPEG, PNG or WebP multipart `file` up to 5 MiB. The SDK method is `readMealPhoto(file, kind)`. Use the actual collection slug. The request needs `ai.ask`, full field visibility, schema and record read access, and permission to create records and write the mapped ingredients. It returns a draft such as `{"rows":[{"ingredient":"Yogurt","grams":150,"protein":10,"carbs":4,"fat":2}]}`. Nutrients are grams per 100 g. Review before writing the nutrition property through the normal records API. Manual entries use the same format without an AI request.
+
 REST, SDK, MCP and Code Mode use the same permission checks for checklist runs, shopping lists and approved standards. An installation grants no new access. The server checks the source, target, versions and mappings when executing. A disabled or ambiguous destination requires an explicit enabled choice.
 
 ## Reference

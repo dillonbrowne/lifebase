@@ -23,7 +23,8 @@ import {
 } from '../../packages/ui'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { displayValue } from './records/summary'
-import { recipeOf } from '../../packages/contracts/features'
+import { isFinancial, recipeOf } from '../../packages/contracts/features'
+import { MealPhoto } from './Nutrition'
 import { lazy, Suspense } from 'react'
 const RecipeEditor = lazy(() => import('./Recipes').then((m) => ({ default: m.RecipeEditor })))
 const ScanField = lazy(() => import('./Recipes').then((m) => ({ default: m.ScanField })))
@@ -106,7 +107,13 @@ export function FieldInput({
     return inline ? (
       <span>{valueText(value)}</span>
     ) : (
-      <Rows label={f.label} type={spec.type} value={value} set={set} />
+      <Rows
+        label={f.label}
+        type={spec.type}
+        value={value}
+        set={set}
+        pending={spec.type === 'nutrition' ? pending : undefined}
+      />
     )
   const numeric = editor === 'number'
   if (editor === 'computed') return <span>{text || '—'}</span>
@@ -365,6 +372,19 @@ export function Properties({
                   value={data[f.key]}
                   set={(v) => set(assign(data, f, v))}
                 />
+                {recipe.features.some((x) => x.type === 'macros' && x.fields['ingredients'] === f.key) &&
+                  !isFinancial(d) &&
+                  can.global('ai.ask') &&
+                  can.fullRead(d.slug) &&
+                  can.allow(d.slug, 'records.read') &&
+                  can.createKind(d.slug) && (
+                    <MealPhoto
+                      kind={d.slug}
+                      value={data[f.key]}
+                      set={(v) => set(assign(data, f, v))}
+                      pending={pending}
+                    />
+                  )}
                 {recipe.features.some((x) => x.type === 'barcode' && x.fields['barcode'] === f.key) && (
                   <Suspense>
                     <ScanField label={f.label} set={(v) => set(assign(data, f, v))} />
@@ -395,7 +415,7 @@ export function starting(d: Definition): Data {
       data[fields['status'] ?? 'status'] = 'Active'
       data[fields['progress'] ?? 'progress'] = 0
     }
-    if (type === 'daily') data[fields['date'] ?? 'date'] = day()
+    if (type === 'daily' || type === 'macros') data[fields['date'] ?? 'date'] = day()
   }
   return { ...data, ...recipeOf(d).defaults }
 }

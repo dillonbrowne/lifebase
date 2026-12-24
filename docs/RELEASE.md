@@ -92,6 +92,21 @@ If promotion fails after a registry write, inspect the staged index and existing
 
 If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
 
+## RC4 verification record
+
+[v2026.12.0-rc.4](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4) was published on December 24, 2026 UTC as an immutable prerelease. [Install or upgrade with Compose](UPGRADES.md) or [use the signed Helm chart](../deploy/helm/lifebase/README.md#upgrade). After updating every API and worker, existing workspaces can install [Macro tracking](modules.md#track-macros).
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `05dc377d40ff070a495b122623c93b68221dbf0c` |
+| [Linux amd64 and arm64 image index](https://github.com/dillonbrowne/lifebase/attestations/86479988) | `sha256:48be4a3d268c1afdbc84ab3e3e8ec76ed54c9297ea872127bd491b5b2e5bf3a9` |
+| OCI chart manifest | `sha256:632acc05a4711407925d1c6a423388282e9d634bd717c542d7f92ca376f5493f` |
+| [SHA256SUMS](https://github.com/dillonbrowne/lifebase/attestations/86480022) | `sha256:2548b5b6306bc8aeb15ae60cb400db6d8c75e1a6166fc253bb71b77b8ca99fb9` |
+
+The [rehearsal](https://github.com/dillonbrowne/lifebase/actions/runs/51639496383) and [publication](https://github.com/dillonbrowne/lifebase/actions/runs/51645201406) passed all 27 prerequisite jobs. Compose upgrades and rollback from RC1, RC2 and RC3 passed on both architectures. Kubernetes upgrades from each chart passed. Five APIs and two workers retained a session, record and attachment through rolling replacement.
+
+Both image scans returned zero findings at publication. The signed OCI chart matched the release archive byte for byte. [Report an independent installation or upgrade](https://github.com/dillonbrowne/lifebase/issues/48).
+
 ## RC3 verification record
 
 [v2026.12.0-rc.3](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.3) was published on December 23, 2026 UTC as an immutable prerelease. [Upgrade with Helm](../deploy/helm/lifebase/README.md#upgrade) or [install with Compose](UPGRADES.md).

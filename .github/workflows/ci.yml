@@ -77,12 +77,22 @@ jobs:
       - name: Check hosting under a path
         env:
           SITE_URL: https://dillonbrowne.github.io/lifebase/
+          SITE_STARS: '1234'
         run: |
           pnpm site:build
           pnpm site:test
+      # The build stays offline. Without a count, the header button shows no number.
+      - name: Read the GitHub star count
+        id: stars
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count) || count=
+          echo "count=$count" >> "$GITHUB_OUTPUT"
       - name: Check the production artifact
         env:
           SITE_URL: https://www.lifebase.dev/
+          SITE_STARS: ${{ steps.stars.outputs.count }}
         run: |
           pnpm site:build
           pnpm site:test

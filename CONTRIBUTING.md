@@ -2,6 +2,8 @@
 
 Start with a reproducible issue or a short proposal for the behavior you want to change. Use synthetic data. Report security issues through [SECURITY.md](SECURITY.md). The whole project uses [AGPL-3.0-only](LICENSE); third-party components keep the licenses described in [NOTICE](NOTICE).
 
+Link at least one existing Lifebase issue in your pull request description. Use `Closes #123` or `Fixes #123` to close it on merge, or `Refs #123` to keep it open. For multiple issues, write `Closes #123, fixes #456`. Links to other PRs don’t count. The **Linked issue** check runs again when you edit the description. It applies to maintainers too; only Dependabot is exempt.
+
 ## Contribution agreement 1.0
 
 Read this before submitting a pull request. You retain copyright in your original contributions. By checking the agreement box and submitting your contribution, you confirm that you have the authority to grant the following rights, including any required employer authorization:

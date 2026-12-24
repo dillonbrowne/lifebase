@@ -5,7 +5,47 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { inactiveCaches } from '../tools/ci-cleanup'
+import { linkedIssue } from '../tools/ci-linked-issue'
 import { scope } from '../tools/ci-scope'
+
+describe('linked issue policy', () => {
+  const repo = 'dillonbrowne/lifebase'
+  const link = (path: string) => `<a href="https://github.com/${repo}/${path}">issue</a>`
+  function check(html: string | null) {
+    return linkedIssue(repo, '12', async (url) => {
+      switch (url) {
+        case `https://api.github.com/repos/${repo}/pulls/12`:
+          return Response.json({ body_html: html })
+        case `https://api.github.com/repos/${repo}/issues/1`:
+          return Response.json({ number: 1, pull_request: { url: 'pulls/1' } })
+        case `https://api.github.com/repos/${repo}/issues/2`:
+          return new Response(null, { status: 404 })
+        case `https://api.github.com/repos/${repo}/issues/3`:
+          return Response.json({ number: 3 })
+        case `https://api.github.com/repos/${repo}/issues/4`:
+          return new Response(null, { status: 403 })
+        default:
+          throw Error(`Unexpected request: ${JSON.stringify(url)}`)
+      }
+    })
+  }
+
+  it('accepts closing and non-closing links, including a valid second issue', async () => {
+    expect(await check(`Refs ${link('issues/3#issuecomment-11')}`)).toBe('3')
+    expect(await check(`Closes ${link('issues/2')}, fixes ${link('issues/3')}`)).toBe('3')
+  })
+
+  it('rejects placeholders, other repositories, missing issues and PRs disguised as issues', async () => {
+    expect(await check(null)).toBeUndefined()
+    expect(await check('Closes # <code>Refs #3</code>')).toBeUndefined()
+    expect(await check(link('issues/3').replace(repo, 'other/lifebase'))).toBeUndefined()
+    expect(await check([link('pull/3'), link('issues/1'), link('issues/2')].join(' '))).toBeUndefined()
+  })
+
+  it('reports API failures separately from missing links', async () => {
+    await expect(check(link('issues/4'))).rejects.toThrow('HTTP 403')
+  })
+})
 
 describe('CI change selection', () => {
   const docs = ['README.md', 'docs/UPGRADES.md', 'apps/site/src/pages/ai.astro']

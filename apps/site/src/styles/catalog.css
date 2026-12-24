@@ -215,6 +215,23 @@
   margin-top: 12px;
   font-size: 15px;
 }
+.shots {
+  margin-bottom: 72px;
+}
+.shots img {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.shots.several {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  max-width: 960px;
+}
 .group + .group {
   margin-top: 56px;
 }
@@ -233,6 +250,9 @@
 }
 .versus table {
   min-width: 720px;
+}
+.versus .even tr > :nth-child(2) {
+  background: none;
 }
 .versus tr > :first-child {
   width: 24%;
@@ -309,6 +329,17 @@
   }
   .catalog details dl {
     padding: 16px 16px 0;
+  }
+  .pair > div + div {
+    margin-top: 48px;
+  }
+  .shots {
+    margin-bottom: 48px;
+  }
+  .shots.several {
+    grid-template-columns: repeat(3, min(72vw, 300px));
+    gap: 16px;
+    overflow-x: auto;
   }
   .jump {
     gap: 0 16px;

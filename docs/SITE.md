@@ -18,6 +18,10 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 - Edit module metadata in `packages/module-sdk/library.ts`, core collections in `packages/core/seed.ts` and layouts in `packages/contracts`. The catalog reads those definitions directly. Check each linked vendor source before changing a comparison in `apps/site/src/lib/features.ts`.
 - Reuse Astro components under `src/components` and the shared `@lifebase/ui` controls. Site styles live under `src/styles`. The vendored presentation assets in `public/` are the Taste system, layout, UI, motion, fluted-glass effect and two moments. The build needs no locally installed design skills.
 
+## Star button
+
+The header links to the GitHub repository and shows its star count. CI reads the count before each production build and passes it as `SITE_STARS`, so it updates when the site deploys and pages request nothing from GitHub. The number is hidden when the count is zero or missing. Preview it with `SITE_STARS=1234 pnpm site:dev`.
+
 ## Search engines and AI agents
 
 - **Alternative pages** come from `apps/site/src/lib/alternatives.ts`. Add an entry to create the page, its Markdown copy, structured data and sitemap entry. Check every claim against the vendor's own site, link that source, say when the other product is the better choice and update the `checked` date.

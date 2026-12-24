@@ -83,11 +83,17 @@ assert(
     `Sitemap: ${new URL(base + 'sitemap.xml', target).href}`,
   ),
 )
+const starred = Number(process.env.SITE_STARS) > 0
 // Agents read a Markdown copy of each page, found through the page or llms.txt.
 const origins = (text) => [...text.matchAll(/\]\((https?:[^)\s]+)\)/g)].map((match) => new URL(match[1]))
 for (const [route, ids] of routes) {
   const html = assets.get(route).bytes.toString()
   assert(html.includes(`aria-label="v${manifest.version}, latest version and release notes"`), route)
+  assert(
+    html.includes('nav__star" href="https://github.com/dillonbrowne/lifebase"'),
+    `${route} star button`,
+  )
+  assert.equal(html.includes('class="nav__stars"'), starred, `${route} star count`)
   assert(html.includes(`type="text/markdown" href="${route}index.md"`), `${route} Markdown link`)
   assert(
     assets
@@ -167,12 +173,17 @@ try {
     for (const v of result.violations)
       errors.add(`${label} ${v.id}: ${String(v.nodes[0].target)} ${v.nodes[0].failureSummary}`)
   }
-  for (const width of [1024, 1280, 1440]) {
+  for (const width of [640, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto(host + base)
     await page.evaluate(() => document.fonts.ready)
+    assert.equal((await page.locator('.nav__star svg').boundingBox())?.width, 16, `${width}px star`)
     const overlap = await page.evaluate(() => {
-      const items = [...document.querySelectorAll('header .nav__logo, header .nav__link, header .btn')]
+      const items = [
+        ...document.querySelectorAll(
+          'header .nav__logo, header .nav__link, header .btn, header .nav__toggle',
+        ),
+      ]
         .map((el) => el.getBoundingClientRect())
         .sort((a, b) => a.left - b.left)
       return items.some((box, i) => i && box.left < items[i - 1].right - 1)
@@ -249,6 +260,8 @@ try {
         if (width === 390) {
           const menu = page.getByRole('button', { name: 'Menu', exact: true })
           await menu.click()
+          assert(await page.locator('.nav__star').isVisible(), 'Star button in the phone menu')
+          await audit('Phone menu')
           await page.locator('.nav__links').getByText('Compare').click()
           await page.waitForURL(host + base + 'compare/')
         }

@@ -255,15 +255,43 @@ body .nav__actions .nav__link,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* The star button sits in the bar on tablets and wider, and in the menu on phones. */
+body .nav__actions .nav__star {
+  padding-inline: 16px;
+}
+.nav__star svg {
+  flex: none;
+}
+.nav__stars {
+  padding-left: 8px;
+  border-left: 1px solid var(--line-strong);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1023px) {
+  .nav.is-open .nav__star {
+    order: 1;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  body .nav:not(.is-open) .nav__actions > .nav__star {
+    display: inline-flex;
+  }
+}
 /* The header shows the version from 1024px, so the hero only needs it below that. */
 @media (min-width: 1024px) {
   .home .hero__c .pill {
     display: none;
   }
 }
-@media (min-width: 1024px) and (max-width: 1279px) {
+/* Links centred on the page would run under the version and star button. */
+@media (min-width: 1024px) {
   body .nav--centre .nav__bar {
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body .nav__actions {
+    gap: 8px;
   }
 }
 .home footer.closing > .wrap {

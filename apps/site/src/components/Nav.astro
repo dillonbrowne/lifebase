@@ -1,8 +1,8 @@
 ---
 import Brand from './Brand.astro'
 import Action from './Action.astro'
-import { ArrowUpRight, Menu } from 'lucide-react'
-import { url, doc, repo, version } from '../lib/product'
+import { Menu, Star } from 'lucide-react'
+import { url, doc, repo, stars, version } from '../lib/product'
 const links = [
   ['AI', url('ai/')],
   ['Features', url('features/')],
@@ -39,8 +39,15 @@ const links = [
       >
         v{version}
       </a>
-      <a class="nav__link" href={repo}>
-        GitHub <ArrowUpRight size={15} />
+      <a class="btn btn--secondary nav__star" href={repo}>
+        <Star size={16} aria-hidden="true" />
+        Star on GitHub
+        {stars && (
+          <span class="nav__stars">
+            {stars}
+            <span class="sr-only"> stars</span>
+          </span>
+        )}
       </a>
       <Action />
     </div>

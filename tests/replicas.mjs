@@ -249,6 +249,46 @@ try {
     for (const result of await Promise.all(attempts.pending)) assert.equal(result.isError, true)
     assert.equal((await db`select id from records where value->>'title'='interrupted'`).length, 0)
     console.log('Distributed Code Mode limits and in-flight revocation passed')
+    // Five replicas handle an agent's first changes together. One takes the snapshot before any of them.
+    const { secret: rogue } = await api(a, 'keys', { scope: 'write', label: 'rogue' })
+    const wrecked = await Promise.all(
+      pods.map((p, i) => api(p, 'records', { kind: 'notes', title: 'before ' + i })),
+    )
+    await Promise.all(
+      wrecked.map((r, i) => api(pods[i], 'records/' + r.id, { title: 'rogue' }, 'PATCH', rogue)),
+    )
+    const snapshots = async () => (await api(e, 'snapshots')).snapshots
+    const [taken, ...duplicates] = (await snapshots()).filter((s) => s.label === 'rogue')
+    assert(taken && !duplicates.length)
+    const { digest, revert } = await api(b, `snapshots/${taken.id}/preview`, { agent: taken.agent })
+    assert.equal(revert, wrecked.length)
+    const rollback = (p) =>
+      api(p, `snapshots/${taken.id}/rollback`, { agent: taken.agent, digest, settings: false })
+    // Kill the replica that is rolling back while it waits for its last page. Nothing may change.
+    const doomed = await start()
+    const interrupted = await db.begin(async (tx) => {
+      await tx`select id from records where id=${wrecked[0].id} for update`
+      const pending = rollback(doomed).then(
+        () => 'finished',
+        () => 'lost',
+      )
+      await until(
+        async () =>
+          (
+            await db`select 1 from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%with incoming%'`
+          ).length,
+      )
+      await stop(doomed.child, 'SIGKILL')
+      return { pending }
+    })
+    assert.equal(await interrupted.pending, 'lost')
+    const titles = () => Promise.all(wrecked.map(async (r) => (await api(c, 'records/' + r.id)).title))
+    assert((await titles()).every((title) => title === 'rogue'))
+    assert(!(await snapshots()).some((s) => s.reason === 'rollback'))
+    // Another replica applies the same preview.
+    assert.equal((await rollback(d)).revert, wrecked.length)
+    assert((await titles()).every((title, i) => title === 'before ' + i))
+    console.log('One snapshot across replicas, interrupted rollback and retry elsewhere passed')
     const grant = await api(b, 'sync', { kind: 'meetings', protocol: 'caldav', label: 'Phone' })
     const phone = await api(a, 'sync', {
       kind: 'notes',

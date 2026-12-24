@@ -25,9 +25,11 @@ A snapshot lists which saved version of every page and collection was current. I
 4. Check the list. Pages someone else edited after the agent stay as they are unless you include them.
 5. Choose **Roll back**.
 
+![Rollback review for a research assistant: three pages go back to an earlier version and one new page moves to Trash.](images/rollback.webp)
+
 Pages go back to the version from before the agent. Pages it deleted come back, and pages it created move to Trash. Nothing is erased: the rollback is saved as a new version in each page’s history.
 
-The rollback applies completely or not at all. If anything changed since you opened the review, Lifebase asks you to look again. Other saves wait while it runs, which takes a few seconds for 10,000 pages.
+The rollback applies completely or not at all. If anything changed since you opened the review, Lifebase asks you to look again. Other saves wait while it runs. In our test, 10,000 changed pages took about 7 seconds.
 
 To change your mind, choose **Undo this rollback**, or review the **Before a rollback** snapshot.
 

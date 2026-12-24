@@ -217,7 +217,7 @@ Give each person and tool only what it needs.
 | **Access inspector** | Check what a member or key can do, down to a record and field. |
 | **Audit log** | Review recent decisions, who made them and with which credential. |
 | **Live revocation** | Reduced or revoked access applies to the next request. |
-| **Agent rollback** | Automatic snapshots before an agent makes changes. [Preview and undo](docs/ROLLBACK.md) only its work, or go back to an earlier point (after RC4). |
+| **Agent rollback** | Automatic snapshots before an agent makes changes. Preview and undo only its work, or go back to an earlier point (after RC4). |
 
 ### Import, export and backup
 

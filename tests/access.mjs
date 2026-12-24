@@ -1007,6 +1007,41 @@ try {
     exchange.set('code', new URL(reconsent.url ?? reconsent.redirect_uri).searchParams.get('code'))
     const replacement = await client.call(spec.token_endpoint, exchange)
     await tools(replacement.access_token)
+    // An administrator can pause someone else's app and undo what it did, within their own access.
+    const [{ binding, tenant }] = await rootDB.$client`
+      select binding,tenant from app_access where client=${client_id}`
+    const { save } = await import('../packages/core/service.ts')
+    const secret = await alice('records', { kind: 'notes', title: 'Secret plan', body: 'v1' })
+    const open = await alice('records', { kind: 'notes', title: 'Open plan', body: 'v1' })
+    await alice('collaboration/' + open.id, { ...grant, targets: ['user:' + b.id], children: false })
+    await bob('snapshots', undefined, 403)
+    await bob('snapshots', {}, 403)
+    await alice('collaboration', { action: 'member', user: b.id, role: 'admin' })
+    const point = await bob('snapshots', {})
+    const app = { id: a.id, tenant, role: 'owner', credential: binding }
+    for (const { id, version } of [secret, open])
+      await scoped(app, () => save({ version, body: 'Rewritten' }, 'Desktop test', id))
+    const path = 'snapshots/' + point.id
+    const seen = await bob(path + '/preview', { agent: binding })
+    assert.deepEqual(
+      seen.agents.map((x) => [x.label, x.changes, x.paused, x.own]),
+      [['Desktop test', 1, false, false]],
+    )
+    assert.deepEqual(
+      [seen.changes, seen.kept],
+      [[], [{ title: 'Open plan', reason: 'You cannot change this page.' }]],
+    )
+    await bob('snapshots/agents/' + binding, { paused: true }, 200, {}, 'PATCH')
+    await tools(replacement.access_token, 401)
+    await bob('snapshots/agents/' + binding, { paused: false }, 404, {}, 'PATCH')
+    await alice('snapshots/agents/' + binding, { paused: false }, 200, {}, 'PATCH')
+    await tools(replacement.access_token)
+    const undo = await alice(path + '/preview', { agent: binding })
+    assert.equal(undo.revert, 2)
+    await alice(path + '/rollback', { agent: binding, digest: undo.digest })
+    for (const { id } of [secret, open]) assert.equal((await alice('records/' + id)).body, 'v1')
+    await alice('collaboration', { action: 'member', user: b.id, role: 'editor' })
+    console.log('Rollback and pausing kept to each administrator’s own access')
     await tools(rotated.access_token, 401)
     const obsolete = await client.call(
       spec.token_endpoint,

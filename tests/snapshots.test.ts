@@ -87,6 +87,36 @@ describe.runIf(url)('Snapshots and rollback', () => {
     expect((await list()).snapshots).toHaveLength(before)
   })
 
+  it('takes a snapshot before an MCP tool changes something, but not before it reads', async () => {
+    const agent = await key('MCP ' + sample)
+    const note = await add('notes', 'Tool ' + sample)
+    const tool = async (name: string, args: object) => {
+      const res = await app.request('http://localhost/api/v1/mcp', {
+        method: 'POST',
+        headers: {
+          ...json,
+          accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${agent.token}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      })
+      const { result } = z
+        .object({ result: z.object({ isError: z.boolean().optional() }) })
+        .parse(await res.json())
+      expect(result.isError ?? false).toBe(false)
+    }
+    await tool('get_record', { id: note.id })
+    expect(await forAgent(agent.id)).toEqual([])
+    await tool('create_record', { record: { kind: 'notes', title: 'Made by tool ' + sample } })
+    const [taken] = await forAgent(agent.id)
+    expect(await preview(taken?.id ?? '', { agent: agent.id })).toMatchObject({ trash: 1 })
+  })
+
   it('undoes everything since a snapshot, and can undo that', async () => {
     const agent = await key('Everything ' + sample)
     const changed = await add('notes', 'Changed ' + sample, { body: 'Original', tags: ['kept'] })

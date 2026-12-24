@@ -639,6 +639,9 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     const first = { ...(await propose()), section: 'suggestions', index: 0 }
     expect((await call(path + '/apply', { ...first, patch: { title: 'Unreviewed' } })).status).toBe(400)
     expect((await call(path + '/apply', first)).status).toBe(200)
+    expect(await (await call('snapshots')).json()).toMatchObject({
+      snapshots: expect.arrayContaining([expect.objectContaining({ reason: 'agent', agent: id })]),
+    })
     expect((await call(path + '/apply', first)).status).toBe(409)
     const pending = { ...(await propose()), section: 'suggestions', index: 0 }
     expect(

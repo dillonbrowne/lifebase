@@ -170,7 +170,7 @@ function Review({
     !(settings && Object.values(data.settings).some(Boolean))
   return (
     <div className="stack">
-      <Button variant="ghost" className="self-start" onClick={close}>
+      <Button variant="ghost" className="-ml-2.5 self-start" autoFocus onClick={close}>
         <ChevronLeft />
         All snapshots
       </Button>

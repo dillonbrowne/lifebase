@@ -3,6 +3,7 @@ import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
 import { findFeature } from '../../packages/contracts/features'
 import { InventoryActions } from './Inventory'
+import { DailyMacros } from './Nutrition'
 import { isInventory } from '../../packages/contracts/inventory'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
@@ -71,6 +72,11 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const rows = active(w, d.slug)
   const result = viewRows(rows, d, v, w.records)
   const count = result.filtered.length
+  const macros = findFeature(d, 'macros')
+  const [macroDate, selectDate] = useKept(macros && `macros:${d.slug}`, () => '')
+  const dateKey = macros?.fields['date']
+  const createKind =
+    macroDate && dateKey && can.field(d.slug, dateKey) ? `${d.slug}::${dateKey}:${macroDate}` : d.slug
   const incomplete = v.filters.some((f) => missingRelation(d, f))
   const dated = v.layout === 'Calendar' || v.layout === 'Timeline'
   function store(copy = false) {
@@ -100,7 +106,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           </IconButton>
         )}
         {can.createKind(d.slug) && (
-          <Button onClick={() => show('create', d.slug)}>
+          <Button onClick={() => show('create', createKind)}>
             <Plus />
             New {d.singular.toLowerCase()}
           </Button>
@@ -113,6 +119,14 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         </Button>
       )}
       {isInventory(d) && <InventoryActions d={d} />}
+      {macros && (
+        <DailyMacros
+          feature={macros}
+          records={result.filtered}
+          selected={macroDate}
+          select={selectDate}
+        />
+      )}
       <div className="row wrap tools">
         <Select
           aria-label="Layout"
@@ -292,7 +306,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           )}
         </div>
       )}
-      <DataView d={d} v={v} hierarchy={showTree} result={result} />
+      <DataView d={d} v={v} hierarchy={showTree} result={result} createKind={createKind} />
     </div>
   )
 }
@@ -301,11 +315,13 @@ export function DataView({
   v,
   hierarchy = false,
   result,
+  createKind = d.slug,
 }: {
   d: Definition
   v: View
   hierarchy?: boolean
   result?: ReturnType<typeof viewRows>
+  createKind?: string
 }) {
   const can = useCapabilities()
   const w = useWorkspace()
@@ -318,7 +334,7 @@ export function DataView({
       <div className="empty">
         No matching records.
         {can.createKind(d.slug) && (
-          <Button size="sm" variant="outline" onClick={() => show('create', d.slug)}>
+          <Button size="sm" variant="outline" onClick={() => show('create', createKind)}>
             <Plus />
             Add {d.singular.toLowerCase()}
           </Button>

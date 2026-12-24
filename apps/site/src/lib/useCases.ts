@@ -338,7 +338,7 @@ export const useCases: readonly UseCase[] = [
       ],
       [
         'Turn off what you don’t need',
-        'Everything comes in 13 modules. Disable one and its records are kept in case you want it back.',
+        'Everything comes in 14 modules. Disable one and its records are kept in case you want it back.',
         'modules',
       ],
     ],

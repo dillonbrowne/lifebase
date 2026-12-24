@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mealDraft } from '../contracts/nutrition'
 import { release, health, batch, type Measurement } from '../contracts/health'
 import { moduleSchema } from '../module-sdk'
 import { backupAction, backupStatus, backupResult } from '../contracts/backups'
@@ -379,6 +380,13 @@ export class Lifebase {
       idempotencyKey,
     )
   }
+  readMealPhoto(file: File, kind: string, visionRevision?: string) {
+    const data = new FormData()
+    data.set('file', file)
+    const query = new URLSearchParams({ kind })
+    if (visionRevision) query.set('visionRevision', visionRevision)
+    return this.request('/nutrition/photo?' + query, mealDraft, 'POST', data)
+  }
   readInventoryPhoto(file: File, mode: PhotoMode = 'contents', kind?: string) {
     const data = new FormData()
     data.set('file', file)
@@ -460,6 +468,7 @@ export class Lifebase {
         failed: z.number(),
         chat: z.string(),
         vision: z.string().default(''),
+        visionRevision: z.string().default(''),
         protected: z.boolean(),
         embeddingName: z.string(),
         productLookup: z.boolean().default(false),

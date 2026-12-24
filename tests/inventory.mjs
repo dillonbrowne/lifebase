@@ -11,6 +11,7 @@ import { prepareZXingModule as prepareReader, readBarcodes } from 'zxing-wasm/re
 import { auditPage } from './accessibility.ts'
 import { isolated } from './isolated.mjs'
 import { library, moduleFor } from '../packages/module-sdk/library.ts'
+import { copyModule } from '../packages/module-sdk/index.ts'
 
 // Use the pinned local binaries even when the test host has no external network.
 await prepareWriter({
@@ -209,6 +210,21 @@ try {
       await api('inventory/items', { items: [{ title: 'No' }] }, 403, reader)
       await api('inventory/barcode', { code: camera }, 403, reader)
       await upload(photo, 'contents', 403, reader)
+      const estimate = (kind, status, extra = {}, bytes = photo, revision) => {
+        const form = new FormData()
+        form.set('file', new File([bytes], 'meal.jpg', { type: 'image/jpeg' }))
+        const query = new URLSearchParams({ kind })
+        if (revision) query.set('visionRevision', revision)
+        return api('nutrition/photo?' + query, form, status, extra)
+      }
+      await estimate('food_log', 403, reader)
+      await estimate('inventory', 409)
+      await estimate('food_log', 400, {}, Buffer.from('<svg/>'))
+      await estimate('food_log', 400, {}, Buffer.alloc(5 * 1024 * 1024 + 1))
+      await estimate('food_log', 413, {}, Buffer.alloc(6 * 1024 * 1024))
+      await api('modules/nutrition', { enabled: false }, 200, {}, 'PATCH')
+      await estimate('food_log', 409)
+      await api('modules/nutrition', { enabled: true }, 200, {}, 'PATCH')
       assert.equal(calls.length, 0)
 
       // Lookup stays silent while off, and never receives a private asset tag.
@@ -268,7 +284,12 @@ try {
       reply.status = 200
       assert.equal(await model(), 'vision-test')
       reply.content = '{"color":"Yellow"}'
+      const { visionRevision } = await api('status')
+      assert.match(visionRevision, /^[a-f0-9]{64}$/)
       const saved = await settings({ ...better, apiKey: 'photo-key' })
+      const afterSwitch = calls.length
+      await estimate('food_log', 409, {}, photo, visionRevision)
+      assert.equal(calls.length, afterSwitch)
       assert.equal(saved.vision.model, 'better-vision')
       assert.equal(saved.chat.model, 'vision-test')
       assert(!JSON.stringify(saved).includes('photo-key'))
@@ -356,6 +377,167 @@ try {
         }
       }
       try {
+        // A meal photo follows the same privacy boundary as inventory. Review before appending.
+        const yogurt = { ingredient: 'Yogurt', grams: 150, protein: 10, carbs: 4, fat: 2 }
+        reply.content = JSON.stringify({ rows: [{ ...yogurt, grams: -1 }] })
+        await estimate('food_log', 503)
+        reply.content = JSON.stringify({ rows: [yogurt] })
+        const original = (await api('workspace')).objects.find((o) => o.slug === 'food_log')
+        await api(
+          'modules',
+          copyModule(
+            'Lunches',
+            'lunch',
+            [original],
+            { food_log: 'lunches' },
+            {
+              food_log: { ingredients: 'foods', date: 'eaten' },
+            },
+          ),
+        )
+        const grant = (writeFields, global = ['ai.ask']) => ({
+          policy: {
+            global,
+            objects: [
+              {
+                kind: 'lunches',
+                allow: ['schema.read', 'records.read', 'records.create'],
+                writeFields,
+              },
+            ],
+          },
+        })
+        const issued = await api('keys', {
+          label: 'Meal estimates',
+          scope: 'custom',
+          permissions: grant(['$title', 'foods']),
+        })
+        const keyId = (await api('keys')).find((k) => k.label === 'Meal estimates').id
+        const scoped = { authorization: 'Bearer ' + issued.secret, cookie: '' }
+        await api('modules/nutrition', { enabled: false }, 200, {}, 'PATCH')
+        assert.deepEqual(await estimate('lunches', 200, scoped), { rows: [yogurt] })
+        const allowedCalls = calls.length
+        for (const permissions of [grant(['$title']), grant(['$title', 'foods'], [])]) {
+          await api('keys/' + keyId, { permissions }, 200, {}, 'PATCH')
+          await estimate('lunches', 403, scoped)
+          assert.equal(calls.length, allowedCalls)
+        }
+        await api('modules/nutrition', { enabled: true }, 200, {}, 'PATCH')
+        await api('modules/lunch', { enabled: false }, 200, {}, 'PATCH')
+        const meal = await studio({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        })
+        const food = async () => (await api('workspace')).records.filter((r) => r.kind === 'food_log')
+        const start = calls.length
+        await meal.page.goto('/#/home')
+        await meal.button('Menu').tap()
+        await meal.page.locator('aside').getByText('Food log', { exact: true }).first().tap()
+        await meal.button('New food entry').tap()
+        await meal.label('Title').fill('Breakfast bowl')
+        await meal.button('Add ingredient to Ingredients').tap()
+        await meal.label('Ingredient').fill('Berries')
+        await meal.label('Amount eaten (g)').fill('50')
+        await meal.label('Protein (g)').fill('0')
+        await meal.label('Carbs (g)').fill('10')
+        await meal.label('Fat (g)').fill('0')
+        await meal.inspect('manual-ingredient')
+        await meal.button('Save ingredient').tap()
+        await meal.page.getByText(/Total · ≈ 20 kcal/).waitFor()
+        await meal.label('Choose a photo').setInputFiles(join(dir, 'box.jpg'))
+        await meal.button('Estimate ingredients').waitFor()
+        assert.equal(calls.length, start)
+        await meal.button('Estimate ingredients').tap()
+        await meal.button('Add reviewed ingredients').waitFor()
+        assert.equal(calls.length, start + 1)
+        assert(!JSON.stringify(calls.at(-1)).includes('Breakfast bowl'))
+        assert(
+          !Buffer.from(
+            calls.at(-1).messages[1].content[0].image_url.url.split(',')[1],
+            'base64',
+          ).includes('private-location'),
+        )
+        assert.deepEqual(await food(), [])
+        await meal.inspect('meal-review')
+        await meal.button('Actions for ingredient 1').last().tap()
+        await meal.page.getByRole('menuitem', { name: 'Edit ingredient' }).tap()
+        await meal.label('Amount eaten (g)').fill('100')
+        assert(await meal.button('Add reviewed ingredients').isDisabled())
+        await meal.button('Save ingredient').tap()
+        await meal.button('Add reviewed ingredients').tap()
+        await meal.page.getByText(/Total · ≈ 94 kcal/).waitFor()
+        assert.deepEqual(await food(), [])
+        await meal.button('Create food entry').tap()
+        await meal.page.waitForURL(/#\/page\//)
+        const [breakfast] = await food()
+        assert.deepEqual(breakfast.data.ingredients.rows, [
+          { ingredient: 'Berries', grams: 50, protein: 0, carbs: 10, fat: 0 },
+          { ...yogurt, grams: 100, estimated: true },
+        ])
+        await meal.button('Back').tap()
+        await meal.page.locator('.macroTotals').getByText('≈ 94 kcal').waitFor()
+        await meal.inspect('meal-totals')
+        await meal.page.getByText('1 entry in this view').tap()
+        await meal.page.locator('.macroEntry').getByText('Breakfast bowl').waitFor()
+        await meal.button('Previous day').tap()
+        await meal.page.getByText('No ingredients logged for this date in this view.').waitFor()
+        await meal.button('New food entry').tap()
+        await meal.label('Title').fill('Earlier snack')
+        await meal.button('Recent ingredients').tap()
+        await meal.page.getByRole('option', { name: /Yogurt/ }).tap()
+        assert.equal(await meal.label('Amount eaten (g)').inputValue(), '100')
+        await meal.label('Amount eaten (g)').fill('45')
+        await meal.label('Label serving (g)').fill('30')
+        await meal.label('Calories (kcal)').fill('80')
+        await meal.label('Estimated from a photo').uncheck()
+        await meal.page.getByText(/Your portion · ≈ 120 kcal/).waitFor()
+        await meal.button('Save ingredient').tap()
+        await meal.label('Choose a photo').setInputFiles(join(dir, 'box.jpg'))
+        await meal.button('Estimate ingredients').tap()
+        await meal.button('Discard estimates').tap()
+        await meal.button('Create food entry').tap()
+        await meal.page.waitForURL(/#\/page\//)
+        const logged = await food()
+        const snack = logged.find((r) => r.title === 'Earlier snack')
+        const prior = new Date(breakfast.data.date)
+        prior.setUTCDate(prior.getUTCDate() - 1)
+        assert.equal(snack.data.date, prior.toISOString().slice(0, 10))
+        assert.deepEqual(snack.data.ingredients.rows, [
+          { ...yogurt, grams: 45, serving: 30, calories: 80 },
+        ])
+        assert.deepEqual(
+          logged.find((r) => r.id === breakfast.id),
+          breakfast,
+        )
+        await meal.button('Back').tap()
+        await meal.page.locator('.macroTotals').getByText('≈ 120 kcal').waitFor()
+        await meal.button('Back to today').tap()
+        await meal.page.locator('.macroTotals').getByText('≈ 94 kcal').waitFor()
+        await meal.page.getByText('1 entry in this view').tap()
+        await meal.page.locator('.macroEntry').tap()
+        await meal.button('Actions for ingredient 1').tap()
+        await meal.page.getByRole('menuitem', { name: 'Edit ingredient' }).tap()
+        const amount = meal.label('Amount eaten (g)')
+        await amount.fill('')
+        await amount.pressSequentially('25.05')
+        assert.equal(await amount.inputValue(), '25.05')
+        const corrected = meal.page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PATCH' &&
+            response.url().endsWith('/records/' + breakfast.id),
+        )
+        await meal.button('Save ingredient').tap()
+        assert((await corrected).ok())
+        await meal.button('Back').tap()
+        await meal.page.locator('.macroTotals').getByText('≈ 84 kcal').waitFor()
+        assert.equal(
+          (await food()).find((r) => r.id === breakfast.id).data.ingredients.rows[0].grams,
+          25.05,
+        )
+        await meal.context.close()
+        console.log('Manual nutrition, photo review, permission checks and saved daily macros passed')
+
         // An administrator can pick a separate photo model, on a computer or a phone.
         for (const width of [1440, 320]) {
           const admin = await studio({ viewport: { width, height: 800 } })

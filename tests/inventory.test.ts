@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { planModule, object } from '../packages/module-sdk'
 import { library, moduleFor } from '../packages/module-sdk/library'
-import { imageType } from '../packages/ai/inventory'
+import { imageType } from '../packages/ai/photos'
 import {
   barcodeKey,
   inventoryAdd,

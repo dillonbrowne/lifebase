@@ -42,6 +42,7 @@ export const registry = {
   },
   goals: { title: 'Goal progress', slots: { progress: 'percentage', deadline: 'date' } },
   daily: { title: 'Daily record', slots: { date: 'date' } },
+  macros: { title: 'Macro tracking', slots: { date: 'date', ingredients: 'nutrition' } },
   reminder: { title: 'Renewals and follow-ups', slots: { date: 'date' }, multiple: true },
   steps: { title: 'Guided steps with timers', slots: { steps: 'steps' }, multiple: true },
   scale: {

@@ -129,7 +129,7 @@ try {
     assert.equal((await bob('workspace')).records.length, 0)
     const modules = async (user) => (await user('objects')).filter((d) => d.module)
     const personal = await modules(bob)
-    assert.equal(new Set(personal.map((d) => d.module.id)).size, 13)
+    assert.equal(new Set(personal.map((d) => d.module.id)).size, 14)
     assert(personal.every((d) => d.enabled))
     await bob('modules/inventory', { enabled: false }, 200, {}, 'PATCH')
     assert.deepEqual(

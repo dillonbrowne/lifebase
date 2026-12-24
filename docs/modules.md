@@ -1,6 +1,6 @@
 # Set up personal modules
 
-Starting in RC3, new workspaces have all 13 built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
+Starting in RC3, new workspaces have all built-in modules enabled, with or without sample records. Open **Settings → Modules** and choose **Disable** beside anything you don’t need. Choose **Enable** to bring it back. Both actions apply to every collection in that module for the whole workspace and require a workspace administrator.
 
 Disabling a module hides its collections and saved views without deleting records, attachments, mappings or customizations. Use **Workspace objects** to show or hide individual collections and change their order. Visibility does not replace access permissions.
 
@@ -8,7 +8,7 @@ Upgrades keep your existing setup. Use **Preview** to install a missing module o
 
 ## Build a collection from reusable features
 
-The recipe editor requires RC3 or later. Each of the 33 collections is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
+The recipe editor requires RC3 or later. Each collection is a starting configuration. A **property** holds a value, a **feature** uses one or more properties, and a **component** groups properties and features for reuse. A **module** packages related collections. An administrator can combine them without writing code.
 
 Try an inspection checklist with the same step timer used in Recipes:
 
@@ -38,6 +38,18 @@ Financial and approval rules apply to the feature wherever you put it. Create a 
 2. Under **Ingredients**, add an ingredient such as two cups of flour. Save the ingredient. Add a step, its instructions and a time, then save the step and create the recipe.
 3. Open the recipe and change **Servings** to three. Two cups should now read as one and a half. Choose **Create shopping list** and open the resulting list to check items off.
 4. When cooking, start the timer beside a timed step. Keep the recipe open to follow the next step.
+
+## Track macros
+
+**Macro tracking** is new after RC3. On an upgraded workspace, install it from **Settings → Modules** using **Preview**. You can also add the **Macro tracking** feature to a custom collection by mapping a date and a nutrition property.
+
+1. Open **Food log**. For an earlier meal, select the day under **Daily macros** first. Choose **New food entry**, name the meal, check the date and optionally choose a meal category.
+2. Choose **Add ingredient**. Enter **Amount eaten** in grams. For **Label serving**, use the weight printed beside the nutrition facts, or leave it blank for 100 g. Enter protein, carbs, fat and optional calories for that serving. For example, if the label says 80 kcal per 30 g and you ate 45 g, the preview shows 120 kcal. Without label calories, the estimate uses 4 kcal per gram of protein or carbs and 9 per gram of fat.
+3. Choose **Save ingredient** and repeat for other foods. **Recent ingredients** lets you search up to 100 distinct foods from visible entries in the same collection. Adjust the copied portion without changing the original.
+4. Optionally, with a [photo model](AI.md#use-a-separate-model-for-photos) configured, take or choose a picture. Only **Estimate ingredients** sends the resized photo to the displayed model. Lifebase does not attach or retain it. Check portions and nutrition in the ingredient menu and add anything the photo missed, such as oil. Choose **Add reviewed ingredients** to append them or **Discard estimates** to start over. Photo estimates stay marked until you verify them and uncheck **Estimated from a photo**.
+5. Choose **Create food entry**. Expand the entry count under **Daily macros** to see which meals contributed. Filters and access permissions apply. Entries without dates or ingredients are excluded. Editing a portion recalculates its contribution.
+
+![Food log on a phone showing daily totals for a breakfast bowl with 100 g of yogurt and 50 g of berries.](images/food-log.webp)
 
 ## Pack from a checklist
 

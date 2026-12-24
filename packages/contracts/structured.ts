@@ -25,7 +25,43 @@ export const money = z
     return (v.split('.')[1]?.length ?? 0) <= precision
   }, 'Use a currency and exact amount, such as USD 19.95')
 
+const weight = z.number().min(0.001).max(100000)
+const nutrient = z.number().nonnegative().max(100000)
+const ingredient = z.strictObject({
+  ingredient: text,
+  grams: weight,
+  protein: nutrient,
+  carbs: nutrient,
+  fat: nutrient,
+})
+function plausible(r: z.infer<typeof ingredient> & { serving?: number | undefined }) {
+  const basis = r.serving ?? 100
+  // Allow for whole-gram rounding on labels, without permitting a tiny
+  // serving to multiply an impossible amount of any single nutrient.
+  return (
+    Math.max(r.protein, r.carbs, r.fat) <= basis &&
+    r.protein + r.carbs + r.fat <= basis + Math.min(1, basis * 0.05)
+  )
+}
+const massError = {
+  message: 'Check the serving size. Nutrients exceed the weight of the food.',
+  path: ['protein'],
+}
+// A model can only estimate the portion and per-100-g macros. It cannot
+// supply a calorie override or change the meaning of the reference weight.
+export const photoIngredient = ingredient.refine(plausible, massError)
 export const rowSchemas = {
+  nutrition: ingredient
+    .extend({
+      serving: weight.optional(),
+      calories: z.number().nonnegative().optional(),
+      estimated: z.boolean().optional(),
+    })
+    .refine(plausible, massError)
+    .refine((r) => r.calories === undefined || r.calories <= (r.serving ?? 100) * 10, {
+      message: 'Check the calories for one serving.',
+      path: ['calories'],
+    }),
   steps: z.strictObject({
     instruction: text,
     minutes: z.int().positive().max(10080).optional(),
@@ -82,6 +118,11 @@ export const groupValue = z.strictObject({
 })
 export type Group = z.infer<typeof groupValue>
 export type Row = Group['rows'][number]
+export function storedRow(value: Record<string, Row[string] | undefined>): Row {
+  const row: Row = {}
+  for (const [key, v] of Object.entries(value)) if (v !== undefined) row[key] = v
+  return row
+}
 export function isGroup(value: unknown): value is Group {
   return typeof value === 'object' && value !== null && 'rows' in value && Array.isArray(value.rows)
 }

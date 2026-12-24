@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { PhotoButtons, ReadButton, usePhoto } from './PhotoInput'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -9,7 +10,6 @@ import {
   Checkbox,
   Disclosure,
   DisclosureTitle,
-  FilePicker,
   finePointer,
   Form,
   IconButton,
@@ -186,133 +186,6 @@ function useAdd(kind: string) {
     records.forEach(acceptRecord)
     return records
   }
-}
-/** Re-encoding drops location and camera metadata and keeps the upload small. */
-async function shrink(file: File) {
-  const image = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
-    throw Error('Choose a JPEG, PNG or WebP photo.')
-  })
-  const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(image.width * scale))
-  canvas.height = Math.max(1, Math.round(image.height * scale))
-  const context = canvas.getContext('2d')
-  if (!context) throw Error('This browser could not prepare the photo.')
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  image.close()
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-  if (!blob) throw Error('This browser could not prepare the photo.')
-  return new File([blob], 'inventory.jpg', { type: 'image/jpeg' })
-}
-type Photo = { file: File; url: string }
-function usePhoto() {
-  const [photo, set] = useState<Photo>()
-  const uploaded = useRef<{ file: File; url: string } | null>(null)
-  useEffect(
-    () => () => {
-      if (photo) URL.revokeObjectURL(photo.url)
-    },
-    [photo],
-  )
-  return {
-    photo,
-    choose: async (file: File) => {
-      const small = await shrink(file)
-      set({ file: small, url: URL.createObjectURL(small) })
-    },
-    // Upload only when the item is saved, and only once if saving is retried.
-    upload: async () => {
-      if (!photo) return undefined
-      if (uploaded.current?.file !== photo.file)
-        uploaded.current = { file: photo.file, url: await api.upload(photo.file) }
-      return uploaded.current.url
-    },
-  }
-}
-function PhotoButtons({
-  photo,
-  choose,
-  disabled,
-}: {
-  photo: Photo | undefined
-  choose: (file: File) => Promise<void>
-  disabled: boolean
-}) {
-  const camera = useRef<HTMLInputElement>(null)
-  const library = useRef<HTMLInputElement>(null)
-  const pick = (input: HTMLInputElement) => {
-    const file = input.files?.[0]
-    input.value = ''
-    if (file) run(choose(file))
-  }
-  return (
-    <div className="stack">
-      {photo && <img className="inventoryPhoto" src={photo.url} alt="Selected" />}
-      <div className="row wrap">
-        <FilePicker
-          hidden
-          ref={camera}
-          aria-label="Take a photo"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => pick(e.currentTarget)}
-        />
-        <FilePicker
-          hidden
-          ref={library}
-          aria-label="Choose a photo"
-          accept="image/*"
-          onChange={(e) => pick(e.currentTarget)}
-        />
-        <Button
-          type="button"
-          className="takePhoto"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => camera.current?.click()}
-        >
-          Take photo
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => library.current?.click()}
-        >
-          {photo ? 'Replace photo' : 'Choose photo'}
-        </Button>
-      </div>
-    </div>
-  )
-}
-function ReadButton({
-  photo,
-  busy,
-  read,
-  children,
-}: {
-  photo: Photo | undefined
-  busy: boolean
-  read: () => void
-  children: string
-}) {
-  const can = useCapabilities()
-  const status = useStatus()
-  if (!can.global('ai.ask') || !status) return null
-  if (!status.vision)
-    return <small>To fill this in with AI, choose a photo model in Settings → AI & search.</small>
-  if (!photo) return null
-  return (
-    <div className="stack readPhoto">
-      <Button type="button" disabled={busy} onClick={read}>
-        <Sparkles />
-        {busy ? 'Reading photo…' : children}
-      </Button>
-      <small>Sends this photo to {status.vision}. Review the result before saving.</small>
-    </div>
-  )
 }
 function Destination({ d, value, set }: { d: Definition; value: string; set: (id: string) => void }) {
   const w = useWorkspace()

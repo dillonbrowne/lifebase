@@ -153,6 +153,7 @@ type Access = (typeof access)[number]
 const delegated = [
   'ask',
   'readInventoryPhoto',
+  'readMealPhoto',
   'saveView',
   'deleteView',
   'exportArchive',

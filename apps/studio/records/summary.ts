@@ -3,6 +3,12 @@ export { excerpt }
 import type { Definition, Entry, Field, Value } from '../../../packages/contracts'
 import { recipeOf } from '../../../packages/contracts/features'
 import { isGroup, type Row, type RowType } from '../../../packages/contracts/structured'
+import { macroTotals, portions } from '../../../packages/contracts/nutrition'
+
+export function macroText(totals: ReturnType<typeof macroTotals>) {
+  const grams = (n: number) => `${Math.round(n * 10) / 10} g`
+  return `≈ ${Math.round(totals.calories)} kcal · ${grams(totals.protein)} protein · ${grams(totals.carbs)} carbs · ${grams(totals.fat)} fat`
+}
 
 export function rowText(type: RowType, row: Row) {
   const join = (keys: string[], sep = ' ') =>
@@ -11,6 +17,8 @@ export function rowText(type: RowType, row: Row) {
       .filter((v) => v !== undefined && v !== '')
       .join(sep)
   switch (type) {
+    case 'nutrition':
+      return `${row['ingredient']} · ${row['grams']} g${row['estimated'] ? ' · Photo estimate' : ''} · ${macroText(macroTotals(portions({ rows: [row] })))}`
     case 'ingredients':
       return join(['quantity', 'unit', 'ingredient']).replace(
         /^(?:(\d+) )?(1\/2|1\/4|3\/4|1\/3|2\/3)(?= |$)/,
@@ -36,6 +44,7 @@ export function rowText(type: RowType, row: Row) {
 export function displayValue(f: Field, v: Value | undefined): string {
   if (v === undefined || v === '' || f.type === 'file' || f.type === 'photo' || f.type === 'relation')
     return ''
+  if (isGroup(v) && f.type === 'nutrition') return macroText(macroTotals(portions(v)))
   if (isGroup(v))
     return f.type === 'checklist'
       ? `${v.rows.filter((x) => x['done']).length}/${v.rows.length} complete`

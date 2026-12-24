@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { createHash } from 'node:crypto'
 import { cache } from '../cache'
 import { meter, observe } from '../observability'
 import { eq, sql } from 'drizzle-orm'
@@ -81,6 +82,12 @@ export async function activeProfile(purpose: Purpose) {
 export async function photoProfile() {
   const own = await activeProfile('vision')
   return own.provider === 'local' ? activeProfile('chat') : own
+}
+/** Let Studio detect a changed destination without disclosing the configured endpoint. */
+export function photoRevision(profile: Profile) {
+  return createHash('sha256')
+    .update(JSON.stringify([identity(profile), profile.purpose, profile.generation]))
+    .digest('hex')
 }
 export function identity(p: Profile) {
   return p.provider === 'local'

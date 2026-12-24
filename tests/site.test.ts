@@ -81,8 +81,8 @@ describe('public feature inventory', () => {
     expect(labels).toContain(`${kinds.length} field types`)
   })
   it('counts People once and includes the contacts extension', () => {
-    expect(library).toHaveLength(13)
-    expect(objects.size).toBe(33)
+    expect(library).toHaveLength(14)
+    expect(objects.size).toBe(34)
     expect(objects.get('people')?.fields.some((field) => field.type === 'photo')).toBe(true)
     expect(objects.get('people')?.module?.id).toBe('contacts')
     expect(defaults.find((item) => item.slug === 'people')?.module).toBeUndefined()

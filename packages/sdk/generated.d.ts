@@ -1625,26 +1625,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Draft inventory items from a photo without saving
-         * @description Minimum access: owner.
-         */
-        post: operations["readInventoryPhoto"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/inventory/barcode": {
         parameters: {
             query?: never;
@@ -1659,6 +1639,46 @@ export interface paths {
          * @description Minimum access: write.
          */
         post: operations["lookupBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nutrition/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate portions and macros per 100 g without saving
+         * @description Minimum access: owner.
+         */
+        post: operations["readMealPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft inventory items from a photo without saving
+         * @description Minimum access: owner.
+         */
+        post: operations["readInventoryPhoto"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1826,7 +1846,7 @@ export interface components {
             features: {
                 id: string;
                 /** @enum {string} */
-                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
+                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "macros" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
                 /** @enum {number} */
                 version: 1;
                 label?: string;
@@ -3200,7 +3220,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -3574,7 +3594,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -3732,7 +3752,7 @@ export interface operations {
                         key: string;
                         label: string;
                         /** @enum {string} */
-                        type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                        type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                         /** @default [] */
                         options?: string[];
                         /** @default false */
@@ -3805,7 +3825,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -4086,7 +4106,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -4199,7 +4219,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -7856,7 +7876,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -8170,7 +8190,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -12442,7 +12462,7 @@ export interface operations {
                     key: string;
                     label: string;
                     /** @enum {string} */
-                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                     /** @default [] */
                     options?: string[];
                     /** @default false */
@@ -12471,7 +12491,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -13067,7 +13087,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -13457,7 +13477,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -13806,7 +13826,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -13906,7 +13926,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -14071,7 +14091,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -14402,7 +14422,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -16755,11 +16775,125 @@ export interface operations {
             };
         };
     };
-    readInventoryPhoto: {
+    lookupBarcode: {
         parameters: {
-            query?: {
-                mode?: "contents" | "item";
-                kind?: string;
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind?: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        product: {
+                            title: string;
+                            brand?: string;
+                            model?: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    readMealPhoto: {
+        parameters: {
+            query: {
+                kind: string;
+                visionRevision?: string;
             };
             header?: never;
             path?: never;
@@ -16781,14 +16915,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            title: string;
-                            quantity?: number;
-                            category?: string;
-                            brand?: string;
-                            model?: string;
-                            serial?: string;
-                            notes?: string;
+                        rows: {
+                            ingredient: string;
+                            grams: number;
+                            protein: number;
+                            carbs: number;
+                            fat: number;
                         }[];
                     };
                 };
@@ -16876,18 +17008,21 @@ export interface operations {
             };
         };
     };
-    lookupBarcode: {
+    readInventoryPhoto: {
         parameters: {
-            query?: never;
+            query?: {
+                mode?: "contents" | "item";
+                kind?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    kind?: string;
-                    code: string;
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: Blob;
                 };
             };
         };
@@ -16899,11 +17034,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        product: {
+                        items: {
                             title: string;
+                            quantity?: number;
+                            category?: string;
                             brand?: string;
                             model?: string;
-                        } | null;
+                            serial?: string;
+                            notes?: string;
+                        }[];
                     };
                 };
             };
@@ -17218,6 +17357,7 @@ export interface operations {
                         failed: number;
                         chat: string;
                         vision: string;
+                        visionRevision: string;
                         protected: boolean;
                         embeddingName: string;
                         productLookup: boolean;
@@ -17609,7 +17749,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */

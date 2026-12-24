@@ -2228,6 +2228,40 @@ textarea.source {
 .rowDraft > :is(.wideField, div, small) {
   grid-column: 1/-1;
 }
+.macroDate {
+  gap: 2px;
+  justify-content: space-between;
+  max-width: 100%;
+}
+.macroDate .dateTrigger {
+  min-width: 0;
+}
+.macroEntry {
+  width: 100%;
+  padding-block: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.macroEntry small {
+  white-space: nowrap;
+}
+.macroTotals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.macroTotals dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.macroTotals dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .recipeFields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2278,6 +2312,19 @@ textarea.source {
     gap: 5px;
     margin-bottom: 12px;
   }
+}
+@container (min-width:310px) {
+  .rowDraft.nutritionDraft {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+.nutritionDraft label {
+  min-width: 0;
+  align-self: end;
+}
+.nutritionDraft input:not([type='checkbox']) {
+  width: 100%;
 }
 @media (max-width: 600px) {
   .collection > .row:first-child h1 {

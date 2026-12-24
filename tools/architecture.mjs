@@ -31,6 +31,8 @@ const runtime = [
   'apps/api/sync.ts',
   'apps/api/records.ts',
   'apps/api/inventory.ts',
+  'apps/api/photos.ts',
+  'packages/ai/photos.ts',
   'apps/api/policies.ts',
   'packages/core/finance.ts',
   'packages/core/productivity.ts',
@@ -48,7 +50,7 @@ const runtime = [
 for (const file of runtime) {
   const text = readFileSync(file, 'utf8')
   if (
-    /\.module\??\.(?:id|source)\b|\b(?:slug|kind)\s*[!=]==?\s*['"](?:notes|journal|tasks|projects|people|meetings|recipes|transactions|inventory)['"]/.test(
+    /\.module\??\.(?:id|source)\b|\b(?:slug|kind)\s*[!=]==?\s*['"](?:notes|journal|tasks|projects|people|meetings|recipes|transactions|inventory|food_log)['"]/.test(
       text,
     )
   )

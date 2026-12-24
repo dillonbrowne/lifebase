@@ -242,6 +242,27 @@ export const library = [
     ],
   ),
   kit(
+    'nutrition',
+    'Food',
+    'Macro tracking',
+    'Log ingredients by weight, review optional photo estimates and total calories, protein, carbs and fat by day.',
+    [
+      collection(
+        'Food log',
+        'Food entry',
+        'Leaf',
+        green,
+        [
+          date('Date'),
+          select('Meal', 'Breakfast', 'Lunch', 'Dinner', 'Snack'),
+          f('Ingredients', 'nutrition'),
+        ],
+        'List',
+        ['Calendar'],
+      ),
+    ],
+  ),
+  kit(
     'travel',
     'Travel',
     'Trips',

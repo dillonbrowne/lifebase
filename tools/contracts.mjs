@@ -28,7 +28,7 @@ for (const [path, endpoints] of Object.entries(spec.paths)) {
     operations.set(key, op.operationId)
   }
 }
-const excluded = new Set(['/api/docs', '/api/docs/scalar.js', '/api/v1/openapi.json', '/*'])
+const excluded = new Set(['/api/docs', '/api/docs/scalar.js', '/api/v1/openapi.json', '/assets/*', '/*'])
 const actual = new Set(
   app.routes
     .filter((r) => r.method !== 'ALL' && !excluded.has(r.path))

@@ -1,13 +1,35 @@
-import { PromptHost, Action, Button, Menu, Item, IconButton, cn, usePanelWidth } from '../../packages/ui'
+import {
+  PromptHost,
+  Action,
+  Button,
+  Menu,
+  Item,
+  IconButton,
+  cn,
+  trackVisibleArea,
+  useCompact,
+  usePanelWidth,
+} from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useLayoutEffect, lazy, Suspense, useMemo, useRef } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { accentPair, accents, selectedColor } from '../../packages/ui/accent'
 import { Capabilities, capabilities } from './Capabilities'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { createRootRoute, createRouter, RouterProvider, useLocation } from '@tanstack/react-router'
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  CloudOff,
   PanelLeftOpen,
   House,
   Plus,
@@ -27,7 +49,7 @@ import { Toaster } from 'sonner'
 import { inventoryObject, placeType } from '../../packages/contracts/inventory'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
-import { Sidebar, setCollapsed, useDesktop } from './Sidebar'
+import { closeDrawer, Sidebar, setCollapsed, useDesktop } from './Sidebar'
 import { Brand } from './Brand'
 import { OfflineReader } from './Offline'
 import { repository } from './issues'
@@ -46,19 +68,21 @@ import {
   activeById,
   Glyph,
   change,
-  history,
   go,
+  unreachable,
   openRecord,
   sortedObjects,
   recentRecords,
   close,
 } from './store'
+import { goBack, history, rememberScroll, restoreScroll } from './navigation'
 import { Home, RecordList, Actions } from './Home'
 import { Collection, NetworkView } from './Views'
 import { Overlays } from './Overlays'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/source-serif-4'
 import './style.css'
+import './touch.css'
 const Page = lazy(() => import('./Page'))
 const code = /^#\/pair\/([\w-]{43})$/.exec(location.hash)?.[1]
 if (code) {
@@ -101,23 +125,26 @@ function Session() {
         <OfflineReader />
       </main>
     )
-  if (!data)
+  if (!data && error)
     return (
       <div className="login stack">
         <Brand compact />
-        {error ? (
-          <>
-            {error.message}
-            <Button onClick={() => void refetch()}>Retry</Button>
-          </>
-        ) : (
-          'Opening Lifebase…'
-        )}
+        {unreachable(error)
+          ? 'Can’t reach Lifebase. Check your connection, then try again.'
+          : error.message}
+        <Button onClick={() => void refetch()}>Retry</Button>
+      </div>
+    )
+  // The same mark index.html shows, so opening the app is one steady picture.
+  if (!data)
+    return (
+      <div className="splash" role="status" aria-label="Opening Lifebase">
+        <img src="/mark.svg" alt="" width={64} height={64} />
       </div>
     )
   if (invitation) return <Join />
   if (location.pathname === '/consent') return <Consent />
-  return <Studio />
+  return <Studio offline={unreachable(error)} />
 }
 import { Captures } from './Captures'
 function StudioTheme() {
@@ -133,14 +160,34 @@ function StudioTheme() {
     root.dataset['typeface'] = appearance.typeface
     root.dataset['accent'] =
       appearance.accent === 'Mono' ? 'Mono' : color === accents.Forest ? 'Forest' : 'Custom'
+    // Read by public/theme.js, so the next visit starts in the right colors.
+    localStorage.setItem('theme', appearance.theme)
+    const paint = () => {
+      const color = getComputedStyle(root).backgroundColor
+      for (const meta of document.querySelectorAll('meta[name=theme-color]'))
+        meta.setAttribute('content', color)
+    }
+    const system = matchMedia('(prefers-color-scheme: dark)')
+    paint()
+    system.addEventListener('change', paint)
     return () => {
+      system.removeEventListener('change', paint)
       root.style.removeProperty('--palette')
       for (const key of ['theme', 'density', 'typeface', 'accent']) delete root.dataset[key]
     }
   }, [appearance])
   return null
 }
-function Studio() {
+function subscribe(change: () => void) {
+  window.addEventListener('online', change)
+  window.addEventListener('offline', change)
+  return () => {
+    window.removeEventListener('online', change)
+    window.removeEventListener('offline', change)
+  }
+}
+function Studio({ offline }: { offline: boolean }) {
+  const online = useSyncExternalStore(subscribe, () => navigator.onLine)
   const { data: release } = useQuery({
     queryKey: ['release'],
     queryFn: () => api.releaseInfo(),
@@ -194,6 +241,13 @@ function Studio() {
   const compact = desktop && s.collapsed
   const drawer = !desktop && s.mobile
   const openDrawer = useRef<HTMLButtonElement>(null)
+  const content = useRef<HTMLElement>(null)
+  // The heading in the page is the title. The bar repeats it once that has scrolled away.
+  const [scrolled, setScrolled] = useState(false)
+  // Pages reached from a list or a link, rather than from the navigation.
+  const deeper = !desktop && ['page', 'recent', 'external'].includes(screen)
+  const phone = useCompact()
+  const creates = canWrite && !(phone && deeper)
   const { mobile, sidebar } = s
   const secondary = usePanelWidth('split-width', 300, 820, 480)
   useEffect(() => {
@@ -210,7 +264,7 @@ function Studio() {
   }, [title])
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented && !s.modal) s.sidebar(false)
+      if (e.key === 'Escape' && !e.defaultPrevented && !s.modal) void closeDrawer()
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return
       const k = e.key.toLowerCase()
       const hot = w.prefs.shortcuts
@@ -218,7 +272,8 @@ function Studio() {
         e.preventDefault()
         if (k === hot.sidebar) {
           if (desktop) setCollapsed(!s.collapsed)
-          else s.sidebar(!s.mobile)
+          else if (s.mobile) void closeDrawer()
+          else s.sidebar(true)
         } else if (k !== hot.capture || canWrite)
           show(k === hot.capture ? 'capture' : 'search', k === hot.capture ? capture : '')
       }
@@ -226,11 +281,11 @@ function Studio() {
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   }, [s, w.prefs.shortcuts, canWrite, desktop, capture])
+  useLayoutEffect(() => (content.current ? restoreScroll(content.current) : undefined), [path])
   const captureRoute = screen === 'capture' ? capture : ''
   useEffect(() => {
     close()
     if (sessionStorage.getItem('devicePair')) show('settings', 'Device sync')
-    document.querySelector('main')?.scrollTo(0, 0)
     if (screen === 'capture' || screen === 'search') {
       history.replace('/home')
       window.requestAnimationFrame(() => show(screen, captureRoute))
@@ -241,6 +296,9 @@ function Studio() {
       if (inventory) window.requestAnimationFrame(() => show('inventory', `scan::${inventory}`))
     }
   }, [path, screen, inventory, captureRoute])
+  // Tapping the tab you are on goes back to its top.
+  const visit = (tab: string) =>
+    screen === tab ? content.current?.scrollTo({ top: 0, behavior: 'smooth' }) : go(tab)
   const current = r && !r.favorite ? 'object/' + r.kind : path.slice(1) || 'home'
   const objects = sortedObjects(w).filter((x) => x.enabled)
   return (
@@ -248,7 +306,7 @@ function Studio() {
       <StudioTheme />
       <div className={cn('app', compact && 'collapsed', drawer && 'mobile')}>
         {drawer && (
-          <Action aria-label="Dismiss sidebar" className="scrim" onClick={() => s.sidebar(false)} />
+          <Action aria-label="Dismiss sidebar" className="scrim" onClick={() => void closeDrawer()} />
         )}
         <Sidebar
           compact={compact}
@@ -257,18 +315,13 @@ function Studio() {
           current={current}
           objects={objects}
         />
-        <div className="shell" inert={drawer}>
+        <div className="shell" inert={drawer} data-scrolled={scrolled}>
           <div className="bar row" role="banner">
-            <IconButton
-              ref={openDrawer}
-              title="Open sidebar"
-              aria-expanded={drawer}
-              aria-controls="sidebar"
-              className="mobileOnly"
-              onClick={() => s.sidebar(true)}
-            >
-              <Bars />
-            </IconButton>
+            {deeper && (
+              <IconButton title="Back" onClick={() => goBack(def ? '/object/' + def.slug : '/home')}>
+                <ChevronLeft size={24} />
+              </IconButton>
+            )}
             {compact && (
               <IconButton
                 className="desktop"
@@ -293,7 +346,11 @@ function Studio() {
             {r && (
               <>
                 <ShareButton id={r.id} />
-                <IconButton title="Toggle favorite" onClick={() => change(r, { favorite: !r.favorite })}>
+                <IconButton
+                  className="roomy"
+                  title="Toggle favorite"
+                  onClick={() => change(r, { favorite: !r.favorite })}
+                >
                   <Star fill={r.favorite ? 'var(--accent)' : 'none'} />
                 </IconButton>
                 <Menu
@@ -326,14 +383,14 @@ function Studio() {
               <Sparkles className="sparkles" />
               <span className="desktop">Ask AI</span>
             </Button>
-            {canWrite && <div className="separator" />}
-            {canWrite && (
+            {creates && <div className="separator" />}
+            {creates && (
               <Menu
                 trigger={
-                  <Button className="newButton" size="sm">
+                  <Button className="newButton" size="sm" aria-label="New">
                     <Plus />
-                    New
-                    <ChevronDown size={14} />
+                    <span className="roomy">New</span>
+                    <ChevronDown className="roomy" size={14} />
                   </Button>
                 }
               >
@@ -381,8 +438,21 @@ function Studio() {
               })}
             </div>
           )}
+          {(offline || !online) && (
+            <div className="row offlineNote" role="status">
+              <CloudOff size={16} />
+              You’re offline. Page edits are kept on this device.
+            </div>
+          )}
           <div className="panes">
-            <main>
+            <main
+              ref={content}
+              onScroll={(e) => {
+                if (e.target !== e.currentTarget) return
+                rememberScroll(e.currentTarget.scrollTop)
+                setScrolled(e.currentTarget.scrollTop > 48)
+              }}
+            >
               {screen === 'home' ? (
                 <Home />
               ) : screen === 'external' ? (
@@ -421,7 +491,7 @@ function Studio() {
                   {screen === 'page' ? (
                     <p>This page is missing or in Trash.</p>
                   ) : list.length ? (
-                    <RecordList key={path} rows={list} inbox={screen === 'inbox'} />
+                    <RecordList key={path} keep={screen} rows={list} inbox={screen === 'inbox'} />
                   ) : (
                     <p className="muted">Nothing here yet.</p>
                   )}
@@ -445,7 +515,7 @@ function Studio() {
               <Button
                 variant="ghost"
                 aria-current={screen === 'home' ? 'page' : undefined}
-                onClick={() => go('home')}
+                onClick={() => visit('home')}
               >
                 <House />
                 Home
@@ -477,10 +547,25 @@ function Studio() {
               <Button
                 variant="ghost"
                 aria-current={screen === 'inbox' ? 'page' : undefined}
-                onClick={() => go('inbox')}
+                onClick={() => visit('inbox')}
               >
                 <Inbox />
                 Inbox
+                {inbox.length > 0 && (
+                  <span className="badge" aria-hidden>
+                    {inbox.length > 99 ? '99+' : inbox.length}
+                  </span>
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                ref={openDrawer}
+                aria-expanded={drawer}
+                aria-controls="sidebar"
+                onClick={() => s.sidebar(true)}
+              >
+                <Bars />
+                Menu
               </Button>
             </nav>
           )}
@@ -488,6 +573,18 @@ function Studio() {
         <Overlays />
       </div>
     </Capabilities>
+  )
+}
+function Messages() {
+  // The bottom of a phone holds the navigation, form buttons and the keyboard.
+  const phone = useCompact()
+  return (
+    <Toaster
+      position={phone ? 'top-center' : 'bottom-right'}
+      closeButton={!phone}
+      mobileOffset={{ top: 'calc(8px + env(safe-area-inset-top))' }}
+      {...(phone && { offset: { top: 'calc(8px + env(safe-area-inset-top))' } })}
+    />
   )
 }
 function Recovery() {
@@ -510,6 +607,16 @@ function Recovery() {
 const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root, errorComponent: Recovery })
 const router = createRouter({ routeTree: rootRoute, history, defaultNotFoundComponent: Root })
 const root = document.getElementById('root')
+trackVisibleArea()
+// Safari only shows pressed styles when the page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true })
+// An update can remove a file this copy of the app still points to. Start again on the new one.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('reloaded'))
+  if (Date.now() - last < 60_000) return
+  sessionStorage.setItem('reloaded', String(Date.now()))
+  location.reload()
+})
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => {})
 if (root)
@@ -517,11 +624,6 @@ if (root)
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
       <PromptHost />
-      <Toaster
-        position="bottom-right"
-        closeButton
-        // Stay clear of the navigation and form buttons at the bottom of a phone.
-        mobileOffset={{ bottom: 'calc(76px + env(safe-area-inset-bottom))' }}
-      />
+      <Messages />
     </QueryClientProvider>,
   )

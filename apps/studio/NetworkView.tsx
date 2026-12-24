@@ -23,10 +23,19 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
   const saveLayout = useCapabilities().global('dashboards.manage')
   const [zoom, set] = useState(1)
   const [xy, move] = useState(w.prefs.positions)
-  const drag = useRef<{ x: number; y: number; id: string } | null>(null)
+  const drag = useRef<{
+    x: number
+    y: number
+    id: string
+    left: number
+    top: number
+    moved: boolean
+  } | null>(null)
   const [query, search] = useState(''),
     [kind, filter] = useState('')
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const touches = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const focalPoint = useRef<{ x: number; y: number } | null>(null)
   const matches = useMemo(() => rows.filter((x) => !kind || x.kind === kind), [rows, kind])
@@ -88,6 +97,14 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
     }
     set(next)
   }
+  const spread = () => {
+    const [a, b] = [...touches.current.values()]
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+  }
+  function lift(e: React.PointerEvent) {
+    touches.current.delete(e.pointerId)
+    if (touches.current.size < 2) pinch.current = null
+  }
   const boundX = (x: number) => Math.max(left + 82, Math.min(left + width - 82, x))
   const boundY = (y: number) => Math.max(top + 42, Math.min(top + height - 45, y))
   const points = layout.nodes.map(({ r, links, x, y }) => ({
@@ -146,8 +163,26 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
       <div
         className="map"
         ref={viewport}
+        onPointerDownCapture={(e) => {
+          if (e.pointerType !== 'touch') return
+          touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+          if (touches.current.size === 2) {
+            pinch.current = { distance: spread(), zoom }
+            drag.current = null
+          }
+        }}
+        onPointerMoveCapture={(e) => {
+          if (!touches.current.has(e.pointerId)) return
+          touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+          const start = pinch.current
+          if (start?.distance)
+            scale(Math.max(0.35, Math.min(2, (start.zoom * spread()) / start.distance)))
+        }}
+        onPointerUpCapture={lift}
+        onPointerCancelCapture={lift}
         onPointerDown={(e) => {
-          if ((e.target as Element).closest('g')) return
+          // The browser already scrolls the map for a finger.
+          if (e.pointerType === 'touch' || (e.target as Element).closest('g')) return
           const el = e.currentTarget
           pan.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop }
           el.setPointerCapture(e.pointerId)
@@ -200,24 +235,28 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
                 }
               }}
               onPointerDown={(e) => {
-                drag.current = { id: r.id, x: e.clientX, y: e.clientY }
+                if (touches.current.size > 1) return
+                drag.current = { id: r.id, x: e.clientX, y: e.clientY, left: x, top: y, moved: false }
                 e.currentTarget.setPointerCapture(e.pointerId)
               }}
               onPointerMove={(e) => {
-                if (drag.current?.id === r.id && e.buttons)
-                  move({
-                    ...xy,
-                    [r.id]: [boundX(x + e.movementX / zoom), boundY(y + e.movementY / zoom)],
-                  })
+                const from = drag.current
+                if (from?.id !== r.id || !e.buttons) return
+                const by = [e.clientX - from.x, e.clientY - from.y] as const
+                // A finger is less steady than a mouse. Don't treat a tap as a drag.
+                if (!from.moved && Math.hypot(...by) < (e.pointerType === 'touch' ? 10 : 4)) return
+                from.moved = true
+                move({
+                  ...xy,
+                  [r.id]: [boundX(from.left + by[0] / zoom), boundY(from.top + by[1] / zoom)],
+                })
               }}
               onPointerUp={(e) => {
-                if (
-                  drag.current &&
-                  Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) < 4
-                )
-                  openRecord(r.id)
-                else if (saveLayout) configure(w, { prefs: { ...w.prefs, positions: xy } })
+                const from = drag.current
                 drag.current = null
+                if (from?.id !== r.id || !e.isPrimary) return
+                if (!from.moved) openRecord(r.id)
+                else if (saveLayout) configure(w, { prefs: { ...w.prefs, positions: xy } })
               }}
             >
               {canvas ? (
@@ -231,7 +270,10 @@ export function NetworkView({ rows, canvas = false }: { rows: Entry[]; canvas?: 
                   stroke={d?.color}
                 />
               ) : (
-                <circle r="10" fill={d?.color} />
+                <>
+                  <circle r="22" fill="transparent" />
+                  <circle r="10" fill={d?.color} />
+                </>
               )}
               <text y={canvas ? 0 : 27} textAnchor="middle" fill="currentColor" aria-hidden="true">
                 {r.title.length > 24 ? r.title.slice(0, 23) + '…' : r.title}

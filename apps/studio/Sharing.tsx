@@ -427,7 +427,7 @@ export function ShareButton({ id }: { id: string }) {
         <Users />
       </IconButton>
       {open && (
-        <Dialog title="Share and discuss" close={() => set(false)}>
+        <Dialog guard title="Share and discuss" close={() => set(false)}>
           {d ? <AccessPanel id={id} d={d} /> : <Members />}
         </Dialog>
       )}

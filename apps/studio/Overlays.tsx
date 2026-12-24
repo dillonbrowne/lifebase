@@ -9,6 +9,7 @@ import {
   DisclosureTitle,
   Dialog,
   Button,
+  finePointer,
 } from '../../packages/ui'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { useCapabilities } from './Capabilities'
@@ -52,6 +53,7 @@ function SearchPanel() {
     return () => clearTimeout(t)
   }, [text])
   const commands = text.trimStart().startsWith('>')
+  const [touch] = useState(() => !finePointer())
   const { data, isFetching } = useQuery({
     queryKey: ['search', q, semantic],
     queryFn: () => api.search(q, semantic),
@@ -115,12 +117,14 @@ function SearchPanel() {
     ? actions.filter((x) => x.title.toLowerCase().includes(text.trim().slice(1).trim().toLowerCase()))
     : Array.from(new Set(rows)).map((x) => ({ title: x.title, fn: () => openRecord(x.id), record: x }))
   return (
-    <div className="stack">
+    <div className="stack searchPanel">
       <div className="row">
         <Search />
         <Input
           autoFocus
           placeholder="Search pages, people, tasks…"
+          enterKeyHint="go"
+          autoCapitalize="none"
           value={text}
           onChange={(e) => {
             set(e.target.value)
@@ -157,7 +161,7 @@ function SearchPanel() {
               choose(0)
             }}
           >
-            Type &gt; for commands
+            {touch ? 'Commands' : 'Type > for commands'}
           </Action>
         </div>
       )}
@@ -166,7 +170,11 @@ function SearchPanel() {
           <Action id={`result-${i}`} key={i} className={i === index ? 'selected' : ''} onClick={x.fn}>
             {'record' in x && <Glyph record={x.record} />}
             <span className="growText">{x.title}</span>
-            <small>{'record' in x ? x.record.kind : 'Command'}</small>
+            <small>
+              {x.record
+                ? (w.objects.find((d) => d.slug === x.record?.kind)?.singular ?? x.record.kind)
+                : 'Command'}
+            </small>
           </Action>
         ))}
       </div>
@@ -343,6 +351,7 @@ function Assistant({ id }: { id: string }) {
           value={text}
           onChange={(e) => set(e.target.value)}
           placeholder="Ask about your workspace…"
+          enterKeyHint="send"
         />
         <Button disabled={busy} aria-label="Send">
           {busy ? 'Searching…' : <ArrowUp />}
@@ -443,6 +452,7 @@ export function Overlays() {
       title={title}
       close={() => show(null)}
       wide={['schema', 'settings', 'assistant'].includes(modal)}
+      guard={['schema', 'layout', 'inventory', 'bug', 'feature'].includes(modal)}
     >
       {children}
     </Dialog>

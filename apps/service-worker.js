@@ -1,4 +1,5 @@
-// Vite injects the exact public asset allowlist and build-specific cache name.
+// Vite injects the build-specific cache name and two exact lists of public files:
+// shell is stored on install, later is stored the first time each file is used.
 self.addEventListener('install', (event) =>
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell))),
 )
@@ -18,12 +19,25 @@ self.addEventListener('fetch', (event) => {
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||
     url.search ||
-    !shell.includes(url.pathname)
+    !(shell.includes(url.pathname) || later.includes(url.pathname))
   )
     return
   const cached = () => caches.open(cacheName).then((cache) => cache.match(url.pathname))
+  const load = async () => {
+    const response = await fetch(request)
+    if (response.ok && later.includes(url.pathname)) {
+      const copy = response.clone()
+      event.waitUntil(
+        caches
+          .open(cacheName)
+          .then((cache) => cache.put(url.pathname, copy))
+          .catch(() => {}),
+      )
+    }
+    return response
+  }
   event.respondWith(
-    url.pathname === '/' ? fetch(request).catch(cached) : cached().then((hit) => hit || fetch(request)),
+    url.pathname === '/' ? fetch(request).catch(cached) : cached().then((hit) => hit || load()),
   )
 })
 self.addEventListener('push', (event) => {

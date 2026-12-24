@@ -361,7 +361,7 @@ try {
   }
   console.log('Archive restore, inbox capture, daily note, diagram rendering, all eight layouts')
   await p.setViewportSize({ width: 390, height: 844 })
-  await button('Open sidebar').click()
+  await button('Menu').click()
   await nav('Home')
   await button('Quick capture').click()
   await p.getByLabel('Title', { exact: true }).fill('Mobile thought ' + stamp)

@@ -36,6 +36,22 @@ Use the Workspace `+` to create an object, or the collection gear to change the 
 
 Choose Table, List, Board, Calendar, Gallery, Timeline, Graph or Canvas. Resize table columns, move between cells with Alt + arrows, and select up to 100 rows for atomic changes. Group boards by a select or status field. Drag cards or use their menus to move them. Calendar offers month, week, day and agenda modes. Timeline supports one-, two- and four-week ranges and rescheduling by drag or date picker. Filter with `@today` for a rolling date. Save a view to pin it in navigation, embed it or add it to Home. Graph and Canvas lay out up to 350 matching records.
 
+## Phones and tablets
+
+Studio adapts to phones held upright or sideways, and to tablets. For a full-screen app, open Lifebase over HTTPS and add it to your Home Screen from the browser's share or install menu.
+
+- **Getting around:** Home, Search, Capture and Inbox are at the bottom of the screen. **Menu** opens the sidebar. Tap the current tab again to return to the top.
+- **Closing things:** go back, swipe a dialog down or swipe the menu left. This closes only what is open and leaves you on the same page.
+- **Unfinished forms:** a new record or quick capture you close by accident is there when you open the form again, until you save it, choose **Cancel** or reload. Other dialogs ask before discarding changes.
+- **Weak signal:** edits to a page are saved on the device and sent when Lifebase can be reached again. Keep Lifebase open until the page says **Saved**. If it closes first, open the page again to recover the draft.
+- **Tables:** tap **Select** above the names to choose several rows. Swipe sideways for more columns.
+- **Calendar:** in the month view, a dot marks each day with records. Tap a day to list them.
+- **Settings:** choose a section, then **All settings** to go back.
+- **Editor:** on a phone, the toolbar appears above the keyboard while you type. Swipe it sideways for more tools. It hides when a phone on its side has too little room.
+- **Graph:** drag with one finger to move around, pinch to zoom, and tap a record to open it.
+
+Diagrams, non-Latin fonts and the barcode decoder download the first time you use them, so open each one online once before relying on it offline.
+
 ## Home
 
 Choose **Customize home** to arrange widgets, change widths and show or hide the cover. Resize the sidebar and split pane by dragging their separators or using the arrow keys.

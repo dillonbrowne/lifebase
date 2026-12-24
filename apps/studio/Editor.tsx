@@ -9,7 +9,7 @@ import {
   Item,
   SearchPicker,
 } from '../../packages/ui'
-import { useState, useId, useEffect, useMemo } from 'react'
+import { useState, useId, useEffect, useMemo, useRef } from 'react'
 import {
   EditorContent,
   NodeViewWrapper,
@@ -69,6 +69,12 @@ import {
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import { blocks } from './Blocks'
 
+// The tools take a strip above the keyboard on a phone.
+const toolStrip = 60
+function visibleBottom() {
+  const view = window.visualViewport
+  return (view ? view.offsetTop + view.height : innerHeight) - toolStrip
+}
 function Embedded({ node, deleteNode }: NodeViewProps) {
   const w = useWorkspace(),
     key = String(node.attrs['source'])
@@ -208,6 +214,17 @@ export function EditorArea({
   const [original, setOriginal] = useState('')
   const [focus, full] = useState(false)
   const [hint, suggest] = useState('')
+  // On a phone the tools show while there is something to use them on.
+  const [writing, write] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
+  function follow() {
+    const box = area.current
+    write(
+      !!box?.querySelector(
+        '.tiptap:focus, .source:focus, .toolbar :focus, .toolbar [data-state="open"]',
+      ),
+    )
+  }
   const [cursor, highlight] = useState(0)
   const file = useId()
   const can = useCapabilities()
@@ -229,6 +246,9 @@ export function EditorArea({
       suggest(text.match(/(?:\[\[[^\]]*|^\/[\w ]*)$/)?.[0] ?? '')
     },
     editorProps: {
+      // Keep the line being written clear of the tools, whichever edge they are on.
+      scrollThreshold: { top: toolStrip, right: 0, bottom: toolStrip, left: 0 },
+      scrollMargin: { top: toolStrip + 10, right: 5, bottom: toolStrip + 20, left: 5 },
       attributes: { 'aria-label': 'Page content', 'aria-multiline': 'true' },
       handleClick(_view, _pos, e) {
         const target = e.target instanceof HTMLElement ? e.target : null
@@ -397,7 +417,12 @@ export function EditorArea({
   }
   return (
     <div
+      ref={area}
       className={focus ? 'editor focusMode' : 'editor'}
+      data-writing={writing || focus || source}
+      onFocus={follow}
+      // Moving to a tool blurs the text first. Look once the focus has landed.
+      onBlur={() => setTimeout(follow)}
       onKeyDownCapture={(e) => {
         if (
           !coords ||
@@ -425,6 +450,8 @@ export function EditorArea({
             <IconButton
               disabled={title === 'Attach file' && !upload}
               title={title}
+              // Keep the caret, and the on-screen keyboard, where they are.
+              onMouseDown={(e) => e.preventDefault()}
               onClick={action}
               key={title}
             >
@@ -511,8 +538,11 @@ export function EditorArea({
         <div
           className="menu suggestions"
           style={{
-            left: Math.min(coords.left, innerWidth - 250),
-            top: Math.min(coords.bottom + 8, innerHeight - 220),
+            left: Math.max(8, Math.min(coords.left, innerWidth - 250)),
+            // Open upward when the list would sit behind the on-screen keyboard.
+            ...(coords.bottom + 220 > visibleBottom() && coords.top > 230
+              ? { bottom: innerHeight - coords.top + 8 }
+              : { top: Math.min(coords.bottom + 8, innerHeight - 220) }),
           }}
         >
           {choices.map((x, i) => (

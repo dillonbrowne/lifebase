@@ -743,3 +743,23 @@ body .nav__actions .nav__star {
     gap: 4px;
   }
 }
+/* Finger-sized controls on phones and tablets. */
+@media (max-width: 800px), (pointer: coarse) {
+  body .nav__logo,
+  .footer__legal a,
+  .docs .source {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .home .hero__c .pill,
+  .home .tab,
+  .docs pre button {
+    min-width: 44px;
+    height: 44px;
+  }
+  .doc-search input {
+    height: 44px;
+  }
+}

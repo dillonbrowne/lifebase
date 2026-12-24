@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   CalendarDays,
   CircleHelp,
@@ -22,7 +22,19 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { Action, cn, Hint, HintGroup, IconButton, Item, Menu, usePanelWidth } from '../../packages/ui'
+import {
+  Action,
+  cn,
+  Hint,
+  HintGroup,
+  IconButton,
+  Item,
+  Menu,
+  slideAway,
+  useDragAway,
+  useLayer,
+  usePanelWidth,
+} from '../../packages/ui'
 import type { Definition } from '../../packages/contracts'
 import type { Directory } from '../../packages/contracts/access'
 import { Brand } from './Brand'
@@ -46,6 +58,13 @@ export function setCollapsed(value: boolean) {
     requestAnimationFrame(() =>
       document.querySelector<HTMLButtonElement>('.desktop[aria-controls="sidebar"]')?.focus(),
     )
+}
+
+/** Slides the drawer out before it goes. Opening a page skips this and shows the page at once. */
+export async function closeDrawer() {
+  const { mobile, sidebar } = useStudio.getState()
+  if (!mobile) return
+  await slideAway(document.getElementById('sidebar'), '-105% 0', () => sidebar(false))
 }
 
 type Destination = {
@@ -156,13 +175,22 @@ export function Sidebar({
   const w = useWorkspace()
   const can = useCapabilities()
   const sidebar = usePanelWidth('sidebar-width', 210, 390, 250)
-  const drawer = useStudio((s) => s.sidebar)
+  const wide = useDesktop()
+  const open = useStudio((s) => s.mobile) && !wide
+  const panel = useRef<HTMLElement>(null)
+  useLayer(open, () => void closeDrawer())
+  useDragAway(panel, open, 'left', () => void closeDrawer())
   const nav = (item: Destination) => <NavItem item={item} compact={compact} current={current} />
   const favorites = active(w).filter((r) => r.favorite && objects.some((d) => d.slug === r.kind))
   const searchKey = w.prefs.shortcuts.search.toUpperCase()
   return (
     <HintGroup>
-      <aside id="sidebar" aria-label="Workspace" style={{ width: compact ? 64 : sidebar.width }}>
+      <aside
+        ref={panel}
+        id="sidebar"
+        aria-label="Workspace"
+        style={{ width: compact ? 64 : sidebar.width }}
+      >
         <div className="brand row">
           <Hint label={compact ? 'Lifebase home' : undefined}>
             <Action aria-label="Lifebase home" onClick={() => go('home')}>
@@ -180,7 +208,7 @@ export function Sidebar({
               <PanelLeftClose />
             </IconButton>
           )}
-          <IconButton className="mobileOnly" title="Close sidebar" onClick={() => drawer(false)}>
+          <IconButton className="mobileOnly" title="Close sidebar" onClick={() => void closeDrawer()}>
             <X />
           </IconButton>
         </div>

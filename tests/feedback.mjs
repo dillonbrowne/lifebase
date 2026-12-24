@@ -46,7 +46,9 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
       if (cross) return
       const { violations } = await auditPage(page)
       assert.deepEqual(
-        violations.map((v) => v.id),
+        violations.flatMap((v) =>
+          v.nodes.map((n) => `${name}: ${v.id} ${n.target.join(' ')} ${n.failureSummary}`),
+        ),
         [],
       )
       await page.screenshot({ path: `test-results/${name}.png` })

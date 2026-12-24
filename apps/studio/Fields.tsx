@@ -7,6 +7,7 @@ import {
   Action,
   TextLink,
   FilePicker,
+  finePointer,
   MediaPicker,
   Rating,
   type MediaShape,
@@ -33,7 +34,7 @@ import { isGroup, valueText } from '../../packages/contracts/structured'
 import { useCapabilities } from './Capabilities'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowUp, ArrowDown, Plus, Trash2, X, Check, ChevronDown } from 'lucide-react'
+import { ArrowUp, ArrowDown, Camera, Mic, Plus, Trash2, X, Check, ChevronDown } from 'lucide-react'
 import {
   definition,
   fieldTypes,
@@ -219,7 +220,16 @@ export function FieldInput({
     return <Rating label={f.label} value={typeof value === 'number' ? value : undefined} set={set} />
   if (editor === 'long' && !inline)
     return <Textarea aria-label={f.label} value={text} onChange={(e) => set(e.target.value)} />
-  const type = numeric ? 'number' : ['url', 'email'].includes(f.type) ? f.type : 'text'
+  const type = numeric
+    ? 'number'
+    : f.type === 'phone'
+      ? 'tel'
+      : ['url', 'email'].includes(f.type)
+        ? f.type
+        : // The time wheel beats typing HH:MM on a phone.
+          f.type === 'time' && !finePointer()
+          ? 'time'
+          : 'text'
   function commit(v: string) {
     set(numeric && v ? Number(v) : v)
   }
@@ -227,7 +237,7 @@ export function FieldInput({
     <Input
       aria-label={f.label}
       type={type}
-      step={f.type === 'rating' ? 1 : 'any'}
+      step={type === 'time' ? 60 : f.type === 'rating' ? 1 : 'any'}
       placeholder={
         f.type === 'money'
           ? 'USD 19.95'
@@ -474,9 +484,9 @@ function CaptureMedia({
     }
   }
   return (
-    <div className="row wrap">
+    <div className="row wrap captureMedia">
       <label>
-        Camera
+        <span>Camera</span>
         <FilePicker
           disabled={saving || recording}
           accept="image/*"
@@ -485,43 +495,68 @@ function CaptureMedia({
             const file = e.target.files?.[0]
             if (file) run(upload(file))
           }}
-        />
+        >
+          {finePointer() ? undefined : (
+            <>
+              <Camera size={17} />
+              Take photo
+            </>
+          )}
+        </FilePicker>
       </label>
       {'MediaRecorder' in window && navigator.mediaDevices && (
         <Button disabled={saving} variant="outline" type="button" onClick={() => run(voice())}>
+          <Mic size={17} />
           {recording ? 'Stop and attach' : 'Record voice memo'}
         </Button>
       )}
     </div>
   )
 }
+// A stray tap or swipe closes the form. Keep what was typed until it is saved or cancelled.
+type Unfinished = { slug: string; path: string; title: string; data: Data; body: string }
+const unfinished = new Map<string, Unfinished>()
 export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const can = useCapabilities()
   const w = useWorkspace()
   const [slug, parent, field, initial, folder] = kind.split(':')
-  const [path, setPath] = useState(() =>
-    folder
-      ? decodeURIComponent(folder)
-      : (w.records.find((x) => x.id === parent && x.kind === slug)?.folderPath ?? ''),
+  const draftKey = [api.namespace, capture, kind].join()
+  const [draft] = useState(() => {
+    const saved = unfinished.get(draftKey)
+    return saved && can.createKind(saved.slug) ? saved : undefined
+  })
+  const [resumed, resume] = useState(!!draft)
+  const [path, setPath] = useState(
+    () =>
+      draft?.path ??
+      (folder
+        ? decodeURIComponent(folder)
+        : (w.records.find((x) => x.id === parent && x.kind === slug)?.folderPath ?? '')),
   )
   const [d, select] = useState(
-    w.objects.find((x) => x.enabled && x.slug === slug && can.createKind(x.slug)) ??
+    w.objects.find((x) => x.enabled && x.slug === (draft?.slug ?? slug) && can.createKind(x.slug)) ??
       w.objects.find((x) => x.enabled && can.createKind(x.slug)),
   )
-  const [title, setTitle] = useState('')
+  const [title, setTitle] = useState(draft?.title ?? '')
   const [data, set] = useState<Data>(() => {
     if (!d) return {}
+    if (draft?.slug === d.slug) return draft.data
     const values = starting(d)
     const f = d.fields.find((f) => f.key === field)
     return f ? assign(values, f, decodeURIComponent(initial ?? '')) : values
   })
-  const [body, write] = useState(d?.template ?? '')
+  const [body, write] = useState(draft?.body ?? d?.template ?? '')
   const [details, expand] = useState(false)
   const [media, setMedia] = useState(false)
   const [uploads, count] = useState(0)
   const pending = useCallback((active: boolean) => count((n) => n + (active ? 1 : -1)), [])
   const [saving, load] = useState(false)
   const busy = saving || uploads > 0
+  const typed = !!title.trim() || body.trim() !== (d?.template ?? '').trim()
+  useEffect(() => {
+    if (typed && d) unfinished.set(draftKey, { slug: d.slug, path, title, data, body })
+    else unfinished.delete(draftKey)
+  }, [typed, draftKey, d, path, title, data, body])
   if (!d) return null
   const selected = d
   const location = !capture && hierarchyEnabled(d) && can.field(d.slug, '$parent')
@@ -537,10 +572,12 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       ...(location && path ? { folderPath: path } : {}),
       tags: capture && can.field(selected.slug, '$tags') ? ['inbox'] : [],
     }
-    void (local ? keepCapture(input) : add(input, !capture)).catch((err) => {
-      problem(err)
-      load(false)
-    })
+    void (local ? keepCapture(input) : add(input, !capture))
+      .then(() => unfinished.delete(draftKey))
+      .catch((err) => {
+        problem(err)
+        load(false)
+      })
   }
   return (
     <Form
@@ -550,6 +587,24 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
         submit()
       }}
     >
+      {resumed && (
+        <div className="row between resumed">
+          <span role="status">Picked up where you left off.</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              resume(false)
+              setTitle('')
+              write(d.template)
+              set(starting(d))
+            }}
+          >
+            Start over
+          </Button>
+        </div>
+      )}
       <Select
         aria-label="Object type"
         disabled={media || busy}
@@ -573,10 +628,11 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           ))}
       </Select>
       <Input
-        autoFocus={!capture || !matchMedia('(pointer: coarse)').matches}
+        autoFocus={!capture || finePointer()}
         className="titleField"
         required
         aria-label="Title"
+        enterKeyHint="done"
         placeholder={capture ? 'What’s on your mind?' : `${d.singular} title`}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -623,7 +679,14 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
             Save on device
           </Button>
         )}
-        <Button type="button" variant="ghost" onClick={close}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            unfinished.delete(draftKey)
+            close()
+          }}
+        >
           Cancel
         </Button>
         <Button
@@ -701,7 +764,7 @@ export function Schema({ kind }: { kind: string }) {
         <label className="grow">
           Object name
           <Input
-            autoFocus
+            autoFocus={!existing || finePointer()}
             required
             onFocus={(e) => e.target.select()}
             value={d.label}
@@ -947,7 +1010,7 @@ export function Schema({ kind }: { kind: string }) {
         }
         return (
           <div key={i} className="fieldCard stack">
-            <div className="row">
+            <div className="row fieldTitle">
               <Input
                 required
                 aria-label="Property label"

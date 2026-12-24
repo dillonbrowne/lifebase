@@ -23,6 +23,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 44px;
   min-height: 44px;
 }
 .catalog a:hover,

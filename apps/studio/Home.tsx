@@ -45,6 +45,7 @@ import {
 } from './store'
 import { toast } from 'sonner'
 import { useCapabilities } from './Capabilities'
+import { useKept } from './navigation'
 
 function trash(r: Entry, undo: boolean) {
   run(
@@ -179,13 +180,16 @@ export function RecordList({
   definition,
   inbox = false,
   split = false,
+  keep,
 }: {
   rows: Entry[]
   definition?: Definition
   inbox?: boolean
   split?: boolean
+  /** Name of a page's main list. Coming back to the page shows as many rows as before. */
+  keep?: string
 }) {
-  const [limit, more] = useState(80)
+  const [limit, more] = useKept(keep, () => 80)
   const can = useCapabilities()
   return (
     <>
@@ -717,7 +721,7 @@ export function Layout() {
         const label = w.views.find((v) => v.id === id)?.label ?? choices.get(id) ?? id
         return (
           <div
-            className="row"
+            className="row layoutRow"
             key={id}
             draggable={enabled}
             onDragStart={(e) => e.dataTransfer.setData('text/plain', id)}

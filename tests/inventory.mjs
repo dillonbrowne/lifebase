@@ -360,7 +360,7 @@ try {
         for (const width of [1440, 320]) {
           const admin = await studio({ viewport: { width, height: 800 } })
           await admin.page.goto('/#/home')
-          if (width < 700) await admin.button('Open sidebar').click()
+          if (width < 700) await admin.button('Menu').click()
           await admin.button('Settings').click()
           await admin.page
             .locator('.settingsWorkspace nav')

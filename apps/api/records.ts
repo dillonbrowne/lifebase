@@ -1,4 +1,6 @@
 import { z } from '@hono/zod-openapi'
+import { createMiddleware } from 'hono/factory'
+import { compress } from 'hono/compress'
 import { and, desc, eq, gt, sql } from 'drizzle-orm'
 import { db, records, revisions, config, types } from '../../packages/db'
 import { findFeature } from '../../packages/contracts/features'
@@ -47,6 +49,16 @@ import {
 } from '../../packages/permissions/policy'
 import { principal } from '../../packages/db'
 
+// The whole workspace travels in one reply, often to a phone. The tag is a cursor that clients send
+// back to ask for changes, so keep it as it was.
+const zip = compress()
+const smaller = createMiddleware(async (c, next) => {
+  await zip(c, next)
+  const tag = c.res.headers.get('ETag')
+  if (tag?.startsWith('W/')) c.res.headers.set('ETag', tag.slice(2))
+})
+app.use(`${base}/workspace`, smaller)
+app.use(`${base}/workspace/changes`, smaller)
 app.openapi(
   route('workspace', 'Workspace', 'Read a complete workspace snapshot', 'read', {
     method: 'get',
@@ -61,7 +73,8 @@ app.openapi(
         if (!row) throw new Problem('Workspace unavailable', 404)
         const tag = `"${(await cursor(tx))(row.generation)}"`
         c.header('ETag', tag)
-        return c.req.header('If-None-Match') === tag ? null : state(tx)
+        // A proxy that compresses replies marks the tag as weak. It still names the same snapshot.
+        return c.req.header('If-None-Match')?.replace(/^W\//, '') === tag ? null : state(tx)
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     )

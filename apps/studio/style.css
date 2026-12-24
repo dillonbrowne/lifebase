@@ -14,7 +14,7 @@
   display: flex;
   gap: 4px;
   padding: 6px 8px max(6px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .mobileNav button {
   flex: 1;
@@ -159,8 +159,10 @@
   font-variant-numeric: tabular-nums;
   font-weight: 520;
 }
-.healthList a:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .healthList a:hover {
+    color: var(--accent);
+  }
 }
 .modal:has(.issueDraft) {
   display: flex;
@@ -203,8 +205,10 @@
   padding: 6px;
   font-weight: 500;
 }
-.themeChoice:hover {
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .themeChoice:hover {
+    border-color: var(--border-strong);
+  }
 }
 .themeChoice[aria-pressed='true'] {
   border-color: var(--accent);
@@ -289,8 +293,10 @@
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px #0001;
 }
-.swatches button:hover span {
-  box-shadow: 0 0 0 3px var(--hover);
+@media (hover: hover) {
+  .swatches button:hover span {
+    box-shadow: 0 0 0 3px var(--hover);
+  }
 }
 .swatches [aria-pressed='true'] span {
   outline: 2px solid var(--ink);
@@ -401,23 +407,6 @@
     grid-column: 5;
   }
 }
-@media (max-width: 700px) {
-  .settingsWorkspace {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-height: 0;
-  }
-  .settingsWorkspace nav {
-    flex-direction: row;
-    overflow: auto;
-    border: none;
-    padding: 3px;
-  }
-  .settingsWorkspace > section {
-    max-height: 56dvh;
-  }
-}
 aside {
   position: relative;
 }
@@ -432,8 +421,10 @@ aside {
 .navHeading .action {
   font-weight: 575;
 }
-.navHeading .action:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .navHeading .action:hover {
+    color: var(--ink);
+  }
 }
 .navMenuTitle {
   padding: 7px 10px 5px;
@@ -469,10 +460,12 @@ aside {
   font-size: 13.5px;
   font-weight: 560;
 }
-.searchBar:hover {
-  border-color: var(--border-strong);
-  background: var(--paper);
-  color: var(--ink);
+@media (hover: hover) {
+  .searchBar:hover {
+    border-color: var(--border-strong);
+    background: var(--paper);
+    color: var(--ink);
+  }
 }
 .wordmark img,
 :is(.nav, .menu) svg:not([stroke='currentColor']),
@@ -544,6 +537,15 @@ aside > .resizeHandle {
   flex: 1;
   min-height: 0;
 }
+/* Hidden labels inside a scroller are positioned. Contain them, or they widen the page on phones. */
+main,
+.split,
+.tableWrap,
+.board,
+.map,
+.settingsWorkspace > section {
+  position: relative;
+}
 main,
 .split {
   flex: 1;
@@ -602,6 +604,14 @@ main,
     linear-gradient(light-dark(#fff1, #0009), light-dark(#fff1, #0006)),
     url('/valley.webp') center right / cover;
 }
+@media (max-width: 600px) {
+  .landscape:not(.plain)::before {
+    background:
+      linear-gradient(90deg, var(--soft) 3%, transparent 78%),
+      linear-gradient(light-dark(#fff1, #0009), light-dark(#fff1, #0006)),
+      url('/valley-small.webp') center right / cover;
+  }
+}
 :root:is([data-accent='Mono'], [data-accent='Custom']) .landscape::before {
   filter: grayscale(1);
 }
@@ -643,9 +653,11 @@ main,
   gap: 8px;
   height: 34px;
 }
-.landscape .outlineBtn:hover {
-  border-color: var(--border-strong);
-  background: var(--paper);
+@media (hover: hover) {
+  .landscape .outlineBtn:hover {
+    border-color: var(--border-strong);
+    background: var(--paper);
+  }
 }
 .landscape .outlineBtn svg {
   color: var(--accent);
@@ -694,8 +706,10 @@ main,
   width: 14px;
   height: 14px;
 }
-.more:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .more:hover {
+    color: var(--accent);
+  }
 }
 .recentGrid {
   display: grid;
@@ -784,7 +798,7 @@ main,
 }
 .columns .panel > .listRow {
   flex: none;
-  height: 44px;
+  min-height: 44px;
 }
 .columns .panel > :last-child {
   border-bottom: none;
@@ -811,7 +825,7 @@ main,
 }
 .taskLine,
 .listRow {
-  height: 48px;
+  min-height: 48px;
   border-bottom: 1px solid var(--border);
   gap: 11px;
 }
@@ -839,9 +853,11 @@ main,
   position: absolute;
   inset: -6px;
 }
-.taskCheck:not(:disabled):hover {
-  border-color: var(--green);
-  background: var(--tint);
+@media (hover: hover) {
+  .taskCheck:not(:disabled):hover {
+    border-color: var(--green);
+    background: var(--tint);
+  }
 }
 .taskCheck.done {
   color: var(--paper);
@@ -889,8 +905,10 @@ main,
   text-align: left;
   border-bottom: 1px solid var(--border);
 }
-.projectLine:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .projectLine:hover {
+    color: var(--accent);
+  }
 }
 .projectLine strong {
   font-size: 13.5px;
@@ -1073,9 +1091,13 @@ main,
   min-height: 46px;
   border-top: 1px solid var(--border);
 }
-.branch:hover,
 .branch:focus-within {
   background: var(--soft);
+}
+@media (hover: hover) {
+  .branch:hover {
+    background: var(--soft);
+  }
 }
 .branch > svg,
 .location,
@@ -1106,8 +1128,10 @@ main,
   gap: 5px;
   text-align: left;
 }
-.location .action:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  .location .action:hover {
+    color: var(--accent);
+  }
 }
 .tools {
   margin: 22px 0 14px;
@@ -1268,9 +1292,13 @@ main,
   cursor: col-resize;
   touch-action: none;
 }
-.columnSizer:hover,
 .columnSizer:focus-visible {
   background: var(--accent);
+}
+@media (hover: hover) {
+  .columnSizer:hover {
+    background: var(--accent);
+  }
 }
 @media (max-width: 700px) {
   .dataTable td:first-child,
@@ -1289,10 +1317,12 @@ td .selectTrigger,
   padding: 6px;
   font-size: 13px;
 }
-td input:hover,
-td .selectTrigger:hover,
-.page .property :is(input, .selectTrigger):hover {
-  background: var(--soft);
+@media (hover: hover) {
+  td input:hover,
+  td .selectTrigger:hover,
+  .page .property :is(input, .selectTrigger):hover {
+    background: var(--soft);
+  }
 }
 .gallery {
   display: grid;
@@ -1378,6 +1408,49 @@ td .selectTrigger:hover,
   margin-top: 3px;
   width: 100%;
 }
+.compactMonth {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+.compactMonth .action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.compactMonth .off {
+  color: var(--muted);
+}
+.compactMonth [aria-current='date'] {
+  color: var(--accent);
+  font-weight: 650;
+}
+.compactMonth [aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--paper);
+}
+.dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+.dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.compactMonth [aria-pressed='true'] i {
+  background: currentColor;
+}
+.touchHint {
+  display: none;
+}
 .calendar .off {
   background: var(--soft);
   color: var(--muted);
@@ -1407,6 +1480,7 @@ td .selectTrigger:hover,
   font-weight: 450;
 }
 .timeline {
+  --schedule-label: 215px;
   max-height: 65dvh;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1505,6 +1579,8 @@ td .selectTrigger:hover,
   border-radius: 12px;
   background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 20px 20px;
   max-height: 75vh;
+  /* Two fingers zoom the graph instead of the page. */
+  touch-action: pan-x pan-y;
 }
 .map svg {
   margin: auto;
@@ -1518,8 +1594,10 @@ td .selectTrigger:hover,
   user-select: none;
   touch-action: none;
 }
-.map g:hover {
-  font-weight: bold;
+@media (hover: hover) {
+  .map g:hover {
+    font-weight: bold;
+  }
 }
 .content.page {
   max-width: 930px;
@@ -1869,7 +1947,7 @@ textarea.source {
     padding-top: 10px;
   }
   .taskLine {
-    height: 43px;
+    min-height: 43px;
   }
   .projectLine {
     height: 71.66px;
@@ -2214,7 +2292,6 @@ textarea.source {
   .collection > .row:first-child > .primary {
     max-width: 39%;
     white-space: normal;
-    min-height: 36px;
     height: auto;
     padding: 7px;
   }
@@ -2267,8 +2344,10 @@ textarea.source {
   text-align: left;
   border-bottom: 1px solid var(--border);
 }
-.inventoryContents > .action:hover {
-  background: var(--soft);
+@media (hover: hover) {
+  .inventoryContents > .action:hover {
+    background: var(--soft);
+  }
 }
 .inventoryContents img {
   width: 36px;
@@ -2374,102 +2453,8 @@ textarea.source {
 .printSheet {
   display: none;
 }
-@media (max-width: 700px) {
-  .modal:has(.inventoryTool, .itemForm) {
-    inset: 0;
-    transform: none;
-    width: 100%;
-    top: var(--visible-top, 0);
-    bottom: auto;
-    height: var(--visible-height, 100dvh);
-    max-height: none;
-    border: none;
-    border-radius: 0;
-    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-      max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  }
-  .modal:has(.itemForm, .inventoryTool .formFooter, .inventoryTool.recordForm) {
-    padding-bottom: 0;
-  }
-  :is(.itemForm, .inventoryTool) .formFooter {
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .inventoryActions {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .inventoryActions > button {
-    flex-direction: column;
-    gap: 5px;
-    height: auto;
-    min-height: 60px !important;
-    padding: 8px 4px;
-    font-size: 13px;
-    white-space: normal;
-  }
-}
-/* Phones either way up, and tablets. */
-@media (max-width: 700px), (pointer: coarse) {
-  .modal:has(.inventoryTool, .itemForm)
-    :is(.dialogHead button, .btn, .selectTrigger, summary, .filePicker) {
-    min-height: 44px;
-  }
-  /* iPhone zooms the page when a smaller field takes focus. */
-  .modal:has(.inventoryTool, .itemForm) :is(input:not(.checkbox), textarea) {
-    min-height: 44px;
-    font-size: 16px;
-  }
-  .modal:has(.inventoryTool, .itemForm) :is(label.row, .labelChoices .row) {
-    min-height: 44px;
-  }
-  .modal:has(.inventoryTool, .itemForm) :is(.dialogHead button, .draftItems .panel > .row > button) {
-    min-width: 44px;
-  }
-  .draftItems .includeItem {
-    display: grid;
-    place-items: center;
-    flex: 0 0 44px;
-    min-height: 44px;
-  }
-  .draftItems .checkbox {
-    width: 24px;
-    height: 24px;
-    flex: none;
-  }
-  .draftItems .panel > .row {
-    gap: 6px;
-  }
-  .draftItems .quantityField {
-    width: 56px;
-  }
-  .inventoryActions > button {
-    min-height: 44px;
-  }
-}
-/* A phone on its side: camera on the left, controls on the right. */
-@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
-  .modal:has(.inventoryTool, .itemForm) {
-    inset: 0;
-    transform: none;
-    width: 100%;
-    height: var(--visible-height, 100dvh);
-    max-height: none;
-    border-radius: 0;
-  }
-  .viewfinder {
-    height: 62dvh;
-  }
-  .inventoryTool:has(.viewfinder):has(.scanner:not([hidden])) {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-  .inventoryTool > .scanner {
-    grid-row: 1 / span 6;
-  }
+.modal:has(.formFooter) {
+  padding-bottom: 0;
 }
 @media print {
   body:has(> .printSheet) > :not(.printSheet) {

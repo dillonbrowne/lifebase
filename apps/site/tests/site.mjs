@@ -5,6 +5,7 @@ import { extname } from 'node:path'
 import { Parser } from 'htmlparser2'
 import { chromium } from 'playwright'
 import { auditPage } from '../../../tests/accessibility.ts'
+import { devices, measure, touch } from '../../../tests/touch.mjs'
 import { objects, library } from '@lifebase/core/catalog'
 import manifest from '../../../package.json' with { type: 'json' }
 
@@ -268,6 +269,20 @@ try {
       }
     }
   }
+  // Every page again with touch input: nothing off-screen, tiny, or zooming when tapped.
+  await Promise.all(
+    Object.keys(devices).map(async (device) => {
+      const context = await browser.newContext(touch(device))
+      const page = await context.newPage()
+      for (const route of routes.keys()) {
+        await page.goto(host + route)
+        await page.evaluate(() => document.fonts.ready)
+        for (const found of await page.evaluate(measure, devices[device].width))
+          errors.add(`${device} ${route}: ${found.join(' ')}`)
+      }
+      await context.close()
+    }),
+  )
   await page.goto(host + base + 'docs/')
   const searchbox = page.getByRole('searchbox')
   // A missing index should leave guides usable and allow a new request.

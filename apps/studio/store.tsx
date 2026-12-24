@@ -50,7 +50,7 @@ import {
   Map as MapIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { createHashHistory } from '@tanstack/react-router'
+import { navigate } from './navigation'
 import type { Workspace, Definition, Entry, Patch, Settings, Input } from '../../packages/contracts'
 import { day } from '../../packages/contracts'
 import { Lifebase, ApiError } from '../../packages/sdk'
@@ -58,7 +58,6 @@ export const api = new Lifebase()
 export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
-export const history = createHashHistory()
 export const icons: Record<string, LucideIcon> = {
   Landmark,
   ArrowLeftRight,
@@ -199,7 +198,7 @@ export const show = (modal: Modal | null, arg = '') => useStudio.setState({ moda
 export const close = () => show(null)
 export function go(path: string) {
   useStudio.setState({ modal: null, mobile: false, split: '' })
-  history.push('/' + path)
+  navigate('/' + path)
 }
 export function openRecord(id: string) {
   const tabs = useStudio.getState().tabs
@@ -251,7 +250,17 @@ export function activeById(w: Workspace, id: string, kind?: string) {
   const row = visibleRows(w).byId.get(id)
   return !kind || row?.kind === kind ? row : undefined
 }
+/** The request never got an answer: no signal, or the server is down. */
+export const unreachable = (err: unknown) =>
+  err instanceof TypeError && /fetch|load failed|network/i.test(err.message)
 export function problem(err: unknown) {
+  if (unreachable(err)) {
+    toast.error('Can’t reach Lifebase', {
+      id: 'unreachable',
+      description: 'Check your connection, then try again.',
+    })
+    return
+  }
   toast.error(
     err instanceof Error ? err.message : String(err),
     err instanceof ApiError && err.status >= 500

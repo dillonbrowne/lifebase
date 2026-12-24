@@ -876,7 +876,7 @@ function PhotoTool({ d, start }: { d: Definition; start: string }) {
         </label>
       )}
       {!!rows.length && (
-        <fieldset className="stack draftItems" disabled={busy}>
+        <fieldset className="stack draftItems" data-unsaved disabled={busy}>
           <legend>Review items</legend>
           {rows.map((row, i) => (
             <div key={row.key} className="panel stack">

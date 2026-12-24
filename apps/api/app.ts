@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import type { Context } from 'hono'
 import { build } from '../../packages/observability/config'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Scalar } from '@scalar/hono-api-reference'
@@ -170,6 +171,21 @@ app.get('/api/docs/scalar.js', async (c) => {
   return c.body(await readFile(bundle), 200, { 'Content-Type': 'text/javascript; charset=utf-8' })
 })
 app.all('/api/*', (c) => fail(c, 404, 'Unknown API endpoint'))
-app.use('*', serveStatic({ root: './dist' }))
-app.get('*', serveStatic({ path: './dist/index.html' }))
+// File names under /assets change with their content. Everything else is checked for updates.
+const files = {
+  precompressed: true,
+  onFound(path: string, c: Context) {
+    c.header(
+      'Cache-Control',
+      /(^|\/)assets\//.test(path)
+        ? 'public, max-age=31536000, immutable'
+        : /\.(webp|png|svg)$/.test(path)
+          ? 'public, max-age=86400'
+          : 'no-cache',
+    )
+  },
+}
+app.use('*', serveStatic({ root: './dist', ...files }))
+app.get('/assets/*', (c) => c.notFound())
+app.get('*', serveStatic({ path: './dist/index.html', ...files }))
 export default app

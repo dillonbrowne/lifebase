@@ -37,6 +37,7 @@ export function FilePicker({
   hidden,
   multiple,
   disabled,
+  children,
   ...props
 }: Omit<ComponentProps<'input'>, 'type'>) {
   const input = <input type="file" multiple={multiple} disabled={disabled} hidden={hidden} {...props} />
@@ -44,8 +45,12 @@ export function FilePicker({
     input
   ) : (
     <span className="filePicker">
-      <Upload size={16} />
-      {multiple ? 'Choose files' : 'Choose file'}
+      {children ?? (
+        <>
+          <Upload size={16} />
+          {multiple ? 'Choose files' : 'Choose file'}
+        </>
+      )}
       {input}
     </span>
   )

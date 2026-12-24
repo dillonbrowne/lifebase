@@ -6,10 +6,46 @@ import { devices, measure, touch } from './touch.mjs'
 
 // Opens every screen at phone and tablet sizes with touch input.
 const out = 'test-results/phone'
+// A first visit on mobile data. fetch() undoes the compression, so sizes come from the header.
+async function delivery(origin) {
+  const get = (path, headers = {}) =>
+    fetch(origin + path, { headers: { 'Accept-Encoding': 'br, gzip', ...headers } })
+  const home = await get('/')
+  assert.equal(home.headers.get('cache-control'), 'no-cache')
+  const files = (await home.text()).match(/\/assets\/[\w.-]+/g)
+  let total = 0
+  for (const file of files) {
+    const reply = await get(file)
+    assert.match(reply.headers.get('cache-control'), /immutable/)
+    if (Number(reply.headers.get('content-length')) > 1024)
+      assert.equal(reply.headers.get('content-encoding'), 'br')
+    total += Number(reply.headers.get('content-length'))
+    await reply.arrayBuffer()
+  }
+  assert(total < 450_000, `The first screen needs ${total} bytes`)
+  assert.equal((await get('/assets/gone-12345678.js')).status, 404)
+  const login = await fetch(origin + '/api/login', {
+    method: 'POST',
+    headers: { origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: 'initial-secret' }),
+  })
+  const cookie = login.headers.getSetCookie()[0].split(';')[0]
+  const all = await get('/api/v1/workspace', { cookie })
+  assert.equal(all.headers.get('content-encoding'), 'gzip')
+  await all.arrayBuffer()
+  // Proxies that compress replies mark the tag as weak.
+  const tag = all.headers.get('etag')
+  assert.match(tag, /^"/)
+  for (const seen of [tag, 'W/' + tag]) {
+    const reply = await get('/api/v1/workspace', { cookie, 'If-None-Match': seen })
+    assert.equal(reply.status, 304)
+  }
+}
 const report = process.env.PHONE_REPORT === 'true'
 
 await isolated(async ({ origin }) => {
   await mkdir(out, { recursive: true })
+  await delivery(origin)
   const browser = await chromium.launch({ channel: 'chrome' })
   const results = {}
   const errors = []
@@ -59,7 +95,7 @@ await isolated(async ({ origin }) => {
       )
     }
     const drawer = async () => {
-      if (await button('Open sidebar').isVisible()) await button('Open sidebar').click()
+      if (await button('Menu').isVisible()) await button('Menu').click()
     }
     const dismiss = async () => {
       await page.keyboard.press('Escape')
@@ -82,6 +118,7 @@ await isolated(async ({ origin }) => {
         await route('object/' + d.slug)
         if (d.slug !== 'tasks') return
         const rows = page.locator('.dataTable tbody tr')
+        await rows.first().waitFor()
         const heights = await rows.evaluateAll((all) => all.map((row) => row.offsetHeight))
         assert(
           heights.length > 5 && Math.max(...heights) <= (device === 'small' ? 90 : 72),
@@ -182,17 +219,149 @@ await isolated(async ({ origin }) => {
       await page.locator('.dateMenu').waitFor()
     })
     await page.keyboard.press('Escape')
+    if (compact) {
+      const cdp = await context.newCDPSession(page)
+      const drag = async (from, to) => {
+        const at = ([x, y]) => [{ x, y }]
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await send('touchStart', at(from))
+        for (let i = 1; i <= 6; i++)
+          await send('touchMove', at(from.map((v, k) => v + ((to[k] - v) * i) / 6)))
+        await send('touchEnd', [])
+      }
+      const middle = devices[device].width / 2
+      const modal = page.locator('.modal')
+      const gone = () => modal.waitFor({ state: 'detached' })
+      const hash = () => page.evaluate(() => location.hash)
+      const open = async (name) => {
+        await button(name).first().tap()
+        await modal.waitFor()
+      }
+      await step('back-closes', async () => {
+        await route('home')
+        await route('object/tasks')
+        await open('Capture')
+        await page.locator('.titleField').fill('Half a thought')
+        await page.goBack()
+        await gone()
+        assert.equal(await hash(), '#/object/tasks', 'Back closes the dialog and stays on the page')
+        await button('Menu').tap()
+        await page.locator('.app.mobile').waitFor()
+        await page.goBack()
+        await page.locator('.app.mobile').waitFor({ state: 'detached' })
+        assert.equal(await hash(), '#/object/tasks', 'Back closes the menu and stays on the page')
+      })
+      await step('unfinished-form', async () => {
+        await open('Capture')
+        assert.equal(await page.locator('.titleField').inputValue(), 'Half a thought')
+        const top = async () => (await modal.boundingBox()).y
+        const before = await top()
+        // A nudge springs back. A push closes, and the text is still there next time.
+        await drag([middle, before + 20], [middle, before + 45])
+        assert.equal(await top(), before)
+        await drag([middle, before + 20], [middle, before + 260])
+        await gone()
+        await open('Capture')
+        assert.equal(await page.locator('.titleField').inputValue(), 'Half a thought')
+        await button('Start over').tap()
+        assert.equal(await page.locator('.titleField').inputValue(), '')
+        await button('Cancel').tap()
+        await gone()
+      })
+      await step('swipe-menu', async () => {
+        await button('Menu').tap()
+        await page.locator('.app.mobile').waitFor()
+        await drag([200, 200], [20, 205])
+        await page.locator('.app.mobile').waitFor({ state: 'detached' })
+        await button('Menu').tap()
+        assert(await page.locator('aside').getByText('Inbox').isVisible(), 'The menu opens again')
+        await button('Close sidebar').tap()
+        await page.locator('.app.mobile').waitFor({ state: 'detached' })
+      })
+      await step('unsaved-changes', async () => {
+        await open('Customize object')
+        await modal.getByLabel('Object name').fill('Renamed')
+        await page.goBack()
+        await page.getByRole('heading', { name: 'Discard changes?' }).waitFor()
+        await button('Cancel').tap()
+        await page.getByRole('heading', { name: 'Discard changes?' }).waitFor({ state: 'detached' })
+        assert.equal(await modal.getByLabel('Object name').inputValue(), 'Renamed')
+        await button('Close').tap()
+        await button('Discard').tap()
+        await gone()
+        assert.equal(await hash(), '#/object/tasks')
+      })
+      await step('keep-place', async () => {
+        // Moves with the app's own links, which is what gives a page its place in history.
+        await button('Home').tap()
+        await page.locator('.home').waitFor()
+        const main = page.locator('main')
+        await main.evaluate((el) => (el.scrollTop = 260))
+        await page.waitForFunction(() => document.querySelector('[data-scrolled=true]'))
+        const top = await main.evaluate((el) => el.scrollTop)
+        assert(top > 200)
+        await page.locator('.taskLine .growText').first().tap()
+        await page.locator('article').waitFor()
+        assert.equal(await main.evaluate((el) => el.scrollTop), 0)
+        await button('Back').tap()
+        await page.locator('.home').waitFor()
+        await page.waitForFunction(
+          (top) => Math.abs(document.querySelector('main').scrollTop - top) < 2,
+          top,
+        )
+      })
+      await step('no-signal', async () => {
+        // Every device in this test shares one workspace, so each edits a note of its own.
+        const own = await (
+          await context.request.post('/api/v1/records', {
+            headers: { origin },
+            data: { kind: 'notes', title: 'Written on a ' + device, body: 'Before' },
+          })
+        ).json()
+        await page.reload()
+        await button('Home').tap()
+        await page.locator('.home').waitFor()
+        await page.locator('.recentCard > .action').filter({ hasText: own.title }).first().tap()
+        const editor = page.locator('.tiptap[contenteditable=true]')
+        await editor.waitFor()
+        await context.setOffline(true)
+        await editor.locator('p').first().tap()
+        await page.keyboard.type(device)
+        await page.getByText('Saved on this device', { exact: true }).waitFor()
+        await page.locator('.offlineNote').waitFor()
+        assert.equal(await page.locator('[data-sonner-toast]').count(), 0)
+        // The edit goes out once there is a connection, even from another page.
+        await button('Back').tap()
+        await page.locator('article').waitFor({ state: 'detached' })
+        await context.setOffline(false)
+        for (let i = 0; ; i++) {
+          const r = await (await context.request.get('/api/v1/records/' + own.id)).json()
+          if (r.body.includes(device)) break
+          assert(i < 60, 'The edit was sent after reconnecting')
+          await page.waitForTimeout(200)
+        }
+      })
+    }
     await step('typing', async () => {
       await route('home')
       await route('page/' + note.id)
       const editor = page.locator('.tiptap[contenteditable=true]')
       await editor.waitFor()
+      const bar = page.locator('.toolbar')
       assert(await page.locator('.mobileNav').isVisible())
+      assert.equal(await bar.isVisible(), !compact, 'Reading needs no toolbar on a phone')
       await editor.locator('h2').first().tap()
       // The keyboard needs this space.
       assert(!(await page.locator('.mobileNav').isVisible()))
-      const bar = page.locator('.toolbar')
-      assert((await bar.boundingBox()).height < 60, 'The toolbar is one row')
+      const box = await bar.boundingBox()
+      assert(box.height < 60, 'The toolbar is one row')
+      if (!compact) return
+      assert.equal(Math.round(box.y + box.height), devices[device].height, 'It sits on the keyboard')
+      await button('Bold').tap()
+      assert(await editor.evaluate((el) => el === document.activeElement), 'Tools keep the keyboard')
+      await button('Bold').tap()
+      // Let the pressed button return to its size before measuring it.
+      await page.waitForTimeout(200)
     })
     await step('record-menu', async () => {
       await route('home')

@@ -1,7 +1,6 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { findFeature } from '../../packages/contracts/features'
 import type { Entry } from '../../packages/contracts'
-import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button, Checkbox, DataTable, Action, confirmAction, useCompact } from '../../packages/ui'
 import { fieldTypes, type Definition, type View } from '../../packages/contracts'
@@ -27,6 +26,8 @@ export function Grid({
   const selectable = can.allow(d.slug, 'records.bulk') ? rows.filter((r) => can.edit(r.id)) : []
   const [selection, select] = useState<string[]>([])
   const compact = useCompact()
+  // Height of the page above the table.
+  const [above, offset] = useState(0)
   const [choosing, choose] = useState(false)
   // Phones show the checkboxes on request, which leaves the width to the names.
   const boxes = !compact || choosing
@@ -165,7 +166,10 @@ export function Grid({
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual measures the rows in this scroll region.
   const virtual = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => viewport.current,
+    // On a phone the whole page scrolls. A long table isn't a second scrolling box inside it.
+    getScrollElement: () =>
+      compact ? (viewport.current?.closest<HTMLElement>('main') ?? null) : viewport.current,
+    scrollMargin: compact ? above : 0,
     estimateSize: () => 48,
     overscan: 8,
     enabled: rows.length > 80,
@@ -173,8 +177,23 @@ export function Grid({
   const model = table.getRowModel().rows
   const items = virtual.getVirtualItems()
   const visible = rows.length > 80 ? items.flatMap((i) => model[i.index] ?? []) : model
-  const before = items[0]?.start ?? 0
-  const after = items.length ? virtual.getTotalSize() - (items.at(-1)?.end ?? 0) : 0
+  const margin = virtual.options.scrollMargin
+  const before = items.length ? (items[0]?.start ?? 0) - margin : 0
+  const after = items.length ? virtual.getTotalSize() - ((items.at(-1)?.end ?? 0) - margin) : 0
+  useLayoutEffect(() => {
+    const box = viewport.current
+    const main = compact ? box?.closest('main') : undefined
+    if (!box || !main) return
+    const measure = () =>
+      offset(
+        Math.round(box.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop),
+      )
+    measure()
+    // Filters and other tools open above the table.
+    const watch = new ResizeObserver(measure)
+    for (const part of main.children) watch.observe(part)
+    return () => watch.disconnect()
+  }, [compact])
   return (
     <>
       {!!selected.length && (

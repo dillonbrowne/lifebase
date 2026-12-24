@@ -6,16 +6,23 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#fcfdfb" />
+    <meta name="theme-color" content="#ffffff" />
+    <script src="/theme.js"></script>
     <link rel="icon" href="/mark.svg" />
     <link rel="license" href="/third-party.txt" title="Studio dependency licenses" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Lifebase" />
     <title>Lifebase Studio</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash" role="status" aria-label="Opening Lifebase">
+        <img src="/mark.svg" alt="" width="64" height="64" />
+      </div>
+    </div>
     <script type="module" src="/apps/studio/main.tsx"></script>
   </body>
 </html>

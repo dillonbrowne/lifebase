@@ -339,7 +339,7 @@ export class Lifebase {
   }
   async workspace(cache?: { tag: string; value?: Workspace }) {
     if (cache?.value && cache.tag) {
-      const since = cache.tag.replaceAll('"', '')
+      const since = cache.tag.replace(/^W\//, '').replaceAll('"', '')
       const delta = await this.request(
         '/workspace/changes?since=' + encodeURIComponent(since),
         z.object({ generation: z.uuid(), reset: z.boolean(), records: z.array(record) }),

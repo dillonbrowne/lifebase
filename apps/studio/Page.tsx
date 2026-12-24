@@ -38,6 +38,7 @@ import {
   useWorkspace,
   refresh,
   problem,
+  unreachable,
   Glyph,
   show,
   openRecord,
@@ -62,8 +63,20 @@ import { z } from 'zod'
 const draftSchema = patchSchema.extend({ title: z.string().optional() })
 // Keep a failed save recoverable across route changes within this Studio session.
 const drafts = new Map<string, { base: Entry; changes: Patch }>()
-function autosaver(key: string, r: Entry, status: (s: string) => void, replace: (r: Entry) => void) {
+// A saver with unsent changes outlives its page and keeps trying. Coming back picks up the same one.
+const savers = new Map<string, ReturnType<typeof autosaver>>()
+type Watcher = { status: (s: string) => void; replace: (r: Entry) => void }
+function autosaver(key: string, r: Entry) {
+  let watcher: Watcher | undefined
+  let state = drafts.has(key) ? 'Not saved · Retry' : 'Saved'
+  const status = (s: string) => {
+    state = s
+    watcher?.status(s)
+  }
+  const replace = (r: Entry) => watcher?.replace(r)
   const draft = drafts.get(key)
+  // Unsent edits wait for the person and workspace they were made in.
+  const owner = api.namespace
   let inFlight: Patch = {}
   let edited = false
   let conflict = false
@@ -101,7 +114,7 @@ function autosaver(key: string, r: Entry, status: (s: string) => void, replace: 
     }
   }
   async function flush() {
-    if (saving || conflict || !Object.keys(pending).length) return
+    if (saving || conflict || !Object.keys(pending).length || api.namespace !== owner) return
     clearTimeout(timer)
     const patch = pending
     inFlight = patch
@@ -116,12 +129,22 @@ function autosaver(key: string, r: Entry, status: (s: string) => void, replace: 
       acceptRecord(current)
       saving = false
       if (Object.keys(pending).length) await flush()
-      else status('Saved')
+      else {
+        status('Saved')
+        if (!watcher) savers.delete(key)
+      }
     } catch (err) {
       pending = { ...patch, ...pending }
       inFlight = {}
       saving = false
       persistDraft()
+      if (unreachable(err)) {
+        // The draft is stored in this browser. Studio says it is offline, so don't add an alert.
+        status('Saved on this device')
+        clearTimeout(timer)
+        timer = setTimeout(() => void flush(), 5000)
+        return
+      }
       conflict = err instanceof ApiError && err.status === 409
       status(conflict ? 'Conflicting edits' : 'Not saved · Retry')
       problem(err)
@@ -153,6 +176,16 @@ function autosaver(key: string, r: Entry, status: (s: string) => void, replace: 
     schedule,
     flush,
     leave,
+    state: () => state,
+    /** Reports to the open page. Returns the way to let go of it. */
+    watch(next: Watcher) {
+      watcher = next
+      savers.set(key, this)
+      return () => {
+        watcher = undefined
+        if (!saving && (conflict || !Object.keys(pending).length)) savers.delete(key)
+      }
+    },
     discard,
     async recover() {
       const saved = await get<{ base: Entry; changes: Patch }>(key)
@@ -285,14 +318,16 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
   const [linking, link] = useState(false),
     [rev, reset] = useState(0)
   const [entry, set] = useState<Entry>(() => ({ ...r, ...drafts.get(key)?.changes }) as Entry)
-  const [status, report] = useState(() => (drafts.has(key) ? 'Not saved · Retry' : 'Saved'))
-  const [queue] = useState(() =>
-    autosaver(key, r, report, (next) => {
-      set(next)
-      reset((n) => n + 1)
-    }),
-  )
+  const [queue] = useState(() => savers.get(key) ?? autosaver(key, r))
+  const [status, report] = useState(queue.state)
   useEffect(() => {
+    const release = queue.watch({
+      status: report,
+      replace(next) {
+        set(next)
+        reset((n) => n + 1)
+      },
+    })
     run(queue.recover())
     const retry = () => run(queue.flush())
     window.addEventListener('online', retry)
@@ -301,6 +336,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
       window.removeEventListener('online', retry)
       window.removeEventListener('beforeunload', queue.leave)
       void queue.flush()
+      release()
     }
   }, [queue])
   useEffect(() => {

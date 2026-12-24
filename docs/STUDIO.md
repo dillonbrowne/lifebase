@@ -40,10 +40,14 @@ Choose Table, List, Board, Calendar, Gallery, Timeline, Graph or Canvas. Resize 
 
 Studio adapts to phones held upright or sideways, and to tablets. For a full-screen app, open Lifebase over HTTPS and add it to your Home Screen from the browser's share or install menu.
 
+- **Getting around:** Home, Search, Capture and Inbox are at the bottom of the screen. **Menu** opens the sidebar. Tap the current tab again to return to the top.
+- **Closing things:** go back, swipe a dialog down or swipe the menu left. This closes only what is open and leaves you on the same page.
+- **Unfinished forms:** a new record or quick capture you close by accident is there when you open the form again, until you save it, choose **Cancel** or reload. Other dialogs ask before discarding changes.
+- **Weak signal:** edits to a page are saved on the device and sent when Lifebase can be reached again. Keep Lifebase open until the page says **Saved**. If it closes first, open the page again to recover the draft.
 - **Tables:** tap **Select** above the names to choose several rows. Swipe sideways for more columns.
 - **Calendar:** in the month view, a dot marks each day with records. Tap a day to list them.
 - **Settings:** choose a section, then **All settings** to go back.
-- **Editor:** swipe the toolbar sideways for more tools. The bottom navigation hides while you type.
+- **Editor:** on a phone, the toolbar appears above the keyboard while you type. Swipe it sideways for more tools. It hides when a phone on its side has too little room.
 - **Graph:** drag with one finger to move around, pinch to zoom, and tap a record to open it.
 
 Diagrams, non-Latin fonts and the barcode decoder download the first time you use them, so open each one online once before relying on it offline.

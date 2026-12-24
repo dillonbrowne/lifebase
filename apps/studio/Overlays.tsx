@@ -9,6 +9,7 @@ import {
   DisclosureTitle,
   Dialog,
   Button,
+  finePointer,
 } from '../../packages/ui'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { useCapabilities } from './Capabilities'
@@ -52,6 +53,7 @@ function SearchPanel() {
     return () => clearTimeout(t)
   }, [text])
   const commands = text.trimStart().startsWith('>')
+  const [touch] = useState(() => !finePointer())
   const { data, isFetching } = useQuery({
     queryKey: ['search', q, semantic],
     queryFn: () => api.search(q, semantic),
@@ -159,7 +161,7 @@ function SearchPanel() {
               choose(0)
             }}
           >
-            Type &gt; for commands
+            {touch ? 'Commands' : 'Type > for commands'}
           </Action>
         </div>
       )}
@@ -168,7 +170,11 @@ function SearchPanel() {
           <Action id={`result-${i}`} key={i} className={i === index ? 'selected' : ''} onClick={x.fn}>
             {'record' in x && <Glyph record={x.record} />}
             <span className="growText">{x.title}</span>
-            <small>{'record' in x ? x.record.kind : 'Command'}</small>
+            <small>
+              {x.record
+                ? (w.objects.find((d) => d.slug === x.record?.kind)?.singular ?? x.record.kind)
+                : 'Command'}
+            </small>
           </Action>
         ))}
       </div>
@@ -446,6 +452,7 @@ export function Overlays() {
       title={title}
       close={() => show(null)}
       wide={['schema', 'settings', 'assistant'].includes(modal)}
+      guard={['schema', 'layout', 'inventory', 'bug', 'feature'].includes(modal)}
     >
       {children}
     </Dialog>

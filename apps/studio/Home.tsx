@@ -45,6 +45,7 @@ import {
 } from './store'
 import { toast } from 'sonner'
 import { useCapabilities } from './Capabilities'
+import { useKept } from './navigation'
 
 function trash(r: Entry, undo: boolean) {
   run(
@@ -179,13 +180,16 @@ export function RecordList({
   definition,
   inbox = false,
   split = false,
+  keep,
 }: {
   rows: Entry[]
   definition?: Definition
   inbox?: boolean
   split?: boolean
+  /** Name of a page's main list. Coming back to the page shows as many rows as before. */
+  keep?: string
 }) {
-  const [limit, more] = useState(80)
+  const [limit, more] = useKept(keep, () => 80)
   const can = useCapabilities()
   return (
     <>

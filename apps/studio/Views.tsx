@@ -47,13 +47,14 @@ import {
   refresh,
   run,
 } from './store'
+import { useKept } from './navigation'
 import { assign, fileUrl, photoShape } from './Fields'
 import { RecordList, TaskCheck } from './Home'
 
 export function Collection({ d, saved }: { d: Definition; saved: View | undefined }) {
   const can = useCapabilities()
   const w = useWorkspace()
-  const [current, set] = useState(() => saved ?? defaultView(d))
+  const [current, set] = useKept('view', () => saved ?? defaultView(d))
   const v = enabledLayouts(d).includes(current.layout) ? current : { ...current, layout: d.layout }
   const [filter, expand] = useState(false)
   const treeKey = hierarchyKey(d.slug)
@@ -340,7 +341,7 @@ type ViewProps = {
 }
 const viewRegistry = {
   Table: lazy(() => import('./Grid').then((m) => ({ default: m.Grid }))),
-  List: ({ rows, d }: ViewProps) => <RecordList rows={rows} definition={d} />,
+  List: ({ rows, d }: ViewProps) => <RecordList keep={'rows ' + d.slug} rows={rows} definition={d} />,
   Graph: ({ rows }: ViewProps) => <NetworkView rows={rows} />,
   Canvas: ({ rows }: ViewProps) => <NetworkView rows={rows} canvas />,
   Calendar: DatedView,

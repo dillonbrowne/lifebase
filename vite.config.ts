@@ -2,7 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { readFileSync } from 'node:fs'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { brotliCompress, constants, gzip } from 'node:zlib'
+
+const brotli = promisify(brotliCompress)
+const zip = promisify(gzip)
 
 export default defineConfig({
   cacheDir: 'node_modules/.vite/studio',
@@ -38,6 +45,7 @@ export default defineConfig({
         const files = [
           '/',
           '/manifest.webmanifest',
+          '/theme.js',
           '/mark.svg',
           '/icon-192.png',
           '/icon-512.png',
@@ -55,6 +63,24 @@ export default defineConfig({
             `const cacheName="lifebase-shell-${version}",shell=${JSON.stringify(files)},later=${JSON.stringify(later)};\n` +
             worker,
         })
+      },
+      // The server sends these copies to browsers that accept them. Phones download a quarter as much.
+      async writeBundle({ dir = 'dist' }) {
+        const names = await readdir(dir, { recursive: true })
+        await Promise.all(
+          names
+            .filter((name) => /\.(js|css|html|svg|json|webmanifest|ttf|wasm|txt)$/.test(name))
+            .map(async (name) => {
+              const file = join(dir, name)
+              const data = await readFile(file)
+              if (data.length < 1024) return
+              const params = { [constants.BROTLI_PARAM_SIZE_HINT]: data.length }
+              await Promise.all([
+                brotli(data, { params }).then((small) => writeFile(file + '.br', small)),
+                zip(data, { level: 9 }).then((small) => writeFile(file + '.gz', small)),
+              ])
+            }),
+        )
       },
     },
   ],

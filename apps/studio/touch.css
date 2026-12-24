@@ -21,6 +21,96 @@ input,
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+/* Controls answer a finger the way they answer a mouse, and a long press doesn't select their text. */
+button,
+summary,
+.selectTrigger,
+.mobileNav,
+.bar,
+.dialogHead,
+[role='menuitem'],
+[role='option'] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: none) {
+  :is(.ghost, .outlineBtn, .nav, .searchBar, .profile, .selectTrigger, .filePicker):active,
+  .results button:active,
+  .suggestions button:active,
+  .compactMonth button:active,
+  .gallery > .panel:active,
+  .recentCard:has(> button:first-child:active),
+  .projectLine:active {
+    background: var(--hover);
+  }
+  .btn.primary:active {
+    background: var(--primary-hover);
+  }
+  /* A row is one target. Show that, rather than shrinking its title. */
+  .recordHeading > .action:active,
+  .recentCard > button:active,
+  .taskLine > .growText:active,
+  .nav:active {
+    transform: none;
+  }
+  .listRow:has(> .recordHeading > .growText:active),
+  .taskLine:has(> .growText:active),
+  .dataTable tr:has(.recordHeading > .growText:active) > td {
+    background: var(--hover);
+  }
+  .listRow,
+  .taskLine,
+  .dataTable td {
+    transition: background-color 160ms;
+  }
+}
+
+/* index.html draws this before any script arrives. */
+.splash {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+}
+.offlineNote {
+  flex: none;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 13px;
+}
+.resumed {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mobileNav button {
+  position: relative;
+}
+.mobileNav .ghost[aria-current] {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.badge {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 3px);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 2px solid var(--paper);
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
+}
+
 /* Stay clear of notches, rounded corners and the home indicator. */
 .app {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -318,6 +408,12 @@ input,
     width: min(87vw, calc(290px + env(safe-area-inset-left))) !important;
   }
 }
+@media (max-width: 900px) {
+  .mobile .navFoot {
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+  }
+}
 /* Keep the list of collections usable when the drawer is short. */
 @media (max-width: 900px) and (max-height: 620px) {
   .mobile .brand {
@@ -329,7 +425,6 @@ input,
   .mobile .navFoot {
     display: flex;
     justify-content: space-between;
-    border-top: 1px solid var(--border);
     padding-block: 4px;
   }
   .mobile .navFoot > * {
@@ -353,20 +448,35 @@ input,
   .roomy {
     display: none;
   }
+  /* The green button on the page, or in the navigation, is the main one. */
   .bar .newButton {
     width: 44px;
-    border: 4px solid transparent;
-    border-radius: 50%;
     padding: 0;
-    background-clip: padding-box;
+    border: 0;
+    background: none;
     box-shadow: none;
+    color: var(--ink);
+  }
+  .bar .newButton svg {
+    width: 21px;
+    height: 21px;
   }
   .bar {
     gap: 0;
     padding-inline: 4px;
   }
   .crumb {
-    padding-left: 4px;
+    padding-left: 12px;
+  }
+  .bar > .btn[aria-label='Back'] {
+    color: var(--ink);
+  }
+  .bar > .btn[aria-label='Back'] svg {
+    width: 25px;
+    height: 25px;
+  }
+  .bar > .btn[aria-label='Back'] + .crumb {
+    padding-left: 0;
   }
 }
 
@@ -382,6 +492,8 @@ input,
       max(16px, env(safe-area-inset-left));
     border-width: 1px 0 0;
     border-radius: 18px 18px 0 0;
+    /* Safari's own bar over the keyboard is see-through. Carry the sheet on underneath it. */
+    box-shadow: 0 140px 0 var(--paper);
   }
   .modal:has(.searchPanel, .settingsWorkspace, .inventoryTool, .itemForm) {
     height: 100dvh;
@@ -391,8 +503,19 @@ input,
     top: 0;
     z-index: 5;
     margin: 0 -16px 10px;
-    padding: 8px 8px 8px 16px;
+    padding: 14px 8px 6px 16px;
     background: var(--paper);
+  }
+  /* Push the sheet down by this, or by its top when nothing is scrolled, to close it. */
+  .dialogHead::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border-strong);
   }
   .modal:has(.formFooter) {
     padding-bottom: 0;
@@ -445,9 +568,125 @@ input,
     margin: -6px 0 8px -10px;
   }
 
+  /* The page heading is the title until it scrolls away. Then the bar takes over. */
+  .bar {
+    border-bottom-color: transparent;
+    transition: border-color 160ms;
+  }
+  [data-scrolled='true'] > .bar {
+    border-bottom-color: var(--border);
+  }
+  .crumb {
+    visibility: hidden;
+    translate: 0 7px;
+  }
+  [data-scrolled='true'] > .bar .crumb {
+    visibility: visible;
+    translate: none;
+    transition: translate 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* Writing: the tools sit on the keyboard, and only while there is something to use them on. */
+  .editor[data-writing='false'] > .toolbar.row {
+    display: none;
+  }
+  .editor[data-writing='true'] > .toolbar.row {
+    position: fixed;
+    inset: auto 0 var(--covered, 0px);
+    z-index: 13;
+    padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left));
+    border-width: 1px 0 0;
+    box-shadow:
+      0 50px 0 var(--paper),
+      0 100px 0 var(--paper),
+      0 150px 0 var(--paper);
+  }
+  .app:not(:has(.tiptap:focus, .source:focus)) .editor > .toolbar.row {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  main:has(.editor[data-writing='true']) {
+    padding-bottom: calc(56px + var(--covered, 0px));
+    scroll-padding-bottom: calc(64px + var(--covered, 0px));
+  }
+  .editor.focusMode {
+    padding-bottom: calc(64px + var(--covered, 0px));
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .editor {
+    margin-top: 6px;
+  }
+
+  /* The bar above holds only buttons here, so the page can start right under it. */
+  main > :is(.home, .content, .graph, article) {
+    padding-top: 6px;
+  }
+  /* Open pages side by side are for a wide screen. Back and Recently opened cover it here. */
+  .tabs {
+    display: none;
+  }
+  .captureMedia {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .captureMedia label > span:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .captureMedia .filePicker {
+    margin: 0;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .captureMedia .btn {
+    white-space: normal;
+  }
+  [data-cramped] .modal {
+    max-height: var(--visible-height);
+    padding-top: 3px;
+    border-radius: 0;
+    box-shadow:
+      0 45px 0 var(--paper),
+      0 90px 0 var(--paper),
+      0 135px 0 var(--paper);
+  }
+  [data-cramped] .dialogHead {
+    display: none;
+  }
+  [data-cramped] .formFooter {
+    position: static;
+  }
+  [data-cramped] .app:has(.editor[data-writing='true']) .bar,
+  [data-cramped] .editor[data-writing='true'] > .toolbar.row {
+    display: none;
+  }
+  .modal .row.end:not(.formFooter) > .btn {
+    flex: 1;
+  }
+  .modal .row.end > .btn.danger {
+    background: color-mix(in srgb, var(--danger) 11%, var(--paper));
+    color: var(--danger);
+  }
+  .app:has(.editor[data-writing='true']) .mobileNav {
+    display: none;
+  }
+
+  /* Results are chosen by touch. The highlight is for arrow keys. */
+  .results .selected:not(:active) {
+    background: none;
+    color: inherit;
+    font-weight: inherit;
+  }
+
   /* Records */
-  .gridScroll[data-long='false'] {
+  .gridScroll {
     max-height: none;
+  }
+  .bulkBar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
   }
   .timeline {
     --schedule-label: 136px;
@@ -553,6 +792,9 @@ input,
     gap: 8px;
     height: 44px;
   }
+  .badge {
+    position: static;
+  }
   .toolbar.row {
     padding-block: 0;
   }
@@ -568,15 +810,34 @@ input,
     grid-row: 1 / span 6;
   }
 }
-@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  @media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
+  .overlay,
+  .scrim {
+    animation: dim 200ms ease-out;
+  }
+  @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
     .modal {
-      animation: rise 220ms cubic-bezier(0.23, 1, 0.32, 1);
+      animation: rise 260ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+  }
+  @media (max-width: 900px) {
+    .mobile aside {
+      animation: enter 240ms cubic-bezier(0.23, 1, 0.32, 1);
     }
   }
 }
 @keyframes rise {
   from {
     translate: 0 100%;
+  }
+}
+@keyframes enter {
+  from {
+    translate: -105% 0;
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
   }
 }

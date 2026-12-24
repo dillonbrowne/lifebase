@@ -4,6 +4,14 @@ import { release, health, batch, type Measurement } from '../contracts/health'
 import { moduleSchema } from '../module-sdk'
 import { backupAction, backupStatus, backupResult } from '../contracts/backups'
 import {
+  pauseInput,
+  rollbackInput,
+  rollbackOptions,
+  rollbackPreview,
+  rollbackResult,
+  snapshotList,
+} from '../contracts/snapshots'
+import {
   connectionInfo,
   connectionInput,
   issuedConnection,
@@ -188,6 +196,26 @@ export class Lifebase {
   }
   manageBackups(input: z.input<typeof backupAction>) {
     return this.request('/backups', backupResult, 'POST', backupAction.parse(input))
+  }
+  snapshots() {
+    return this.request('/snapshots', snapshotList)
+  }
+  takeSnapshot() {
+    return this.request('/snapshots', z.object({ id: z.uuid() }), 'POST')
+  }
+  previewRollback(id: string, input: z.input<typeof rollbackOptions> = {}) {
+    return this.request(
+      `/snapshots/${id}/preview`,
+      rollbackPreview,
+      'POST',
+      rollbackOptions.parse(input),
+    )
+  }
+  rollBack(id: string, input: z.input<typeof rollbackInput>) {
+    return this.request(`/snapshots/${id}/rollback`, rollbackResult, 'POST', rollbackInput.parse(input))
+  }
+  pauseAgent(id: string, paused: boolean) {
+    return this.request(`/snapshots/agents/${id}`, result, 'PATCH', pauseInput.parse({ paused }))
   }
   setup(data: z.input<typeof setup>) {
     return this.request('/account/setup', result, 'POST', data)

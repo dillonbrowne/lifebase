@@ -233,5 +233,6 @@ grant select,insert,delete on oidc_teams to lifebase_runtime;
 grant select,insert,update on change_sets,agents,agent_runs to lifebase_runtime;
 grant delete on agents to lifebase_runtime;
 grant select,insert,update,delete on rule_bindings to lifebase_runtime;
+grant select,delete on snapshots to lifebase_runtime;
 grant usage on sequence revisions_seq_seq,outbox_id_seq,access_log_id_seq to lifebase_runtime;
 `

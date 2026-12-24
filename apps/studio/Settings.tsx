@@ -34,6 +34,7 @@ import {
   History,
   BrainCircuit,
   ShieldCheck,
+  Undo2,
   Users,
   Plug,
   HardDrive,
@@ -49,6 +50,7 @@ import { Appearance } from './Appearance'
 import { moduleSchema, planModule, dependencies, recipeOf } from '@lifebase/module-sdk'
 import { ModuleLibrary } from './ModuleLibrary'
 import { Backups } from './Backups'
+import { Rollback } from './Rollback'
 import { Help, SystemHealth } from './Feedback'
 import { Sync } from './Sync'
 import { OfflineSettings } from './Offline'
@@ -784,6 +786,7 @@ const tabs = {
   Members: [Users, Members],
   Permissions: [ShieldCheck, Permissions],
   'Agents & review': [Zap, Workflows],
+  Rollback: [Undo2, Rollback],
   'Connected apps': [Plug, Connected],
   'Device sync': [Smartphone, Sync],
   Offline: [HardDrive, OfflineSettings],
@@ -819,6 +822,7 @@ export default function Settings() {
                   ![
                     'Permissions',
                     'Agents & review',
+                    'Rollback',
                     'Modules',
                     'Automations',
                     'AI & search',

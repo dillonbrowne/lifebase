@@ -100,6 +100,8 @@ await isolated(async ({ origin }) => {
     const dismiss = async () => {
       await page.keyboard.press('Escape')
       await page.locator('.modal').waitFor({ state: 'detached' })
+      // Studio then steps back in history. Opening a page by address before that would be undone.
+      await page.waitForFunction(() => !history.state?.layer)
     }
     await page.locator('.home').waitFor()
     for (const path of ['home', 'inbox', 'graph', 'recent', 'shared', 'trash'])

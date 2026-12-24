@@ -990,6 +990,8 @@ export async function restore(
       )
         throw new Problem('Replacement requires an unshared workspace.', 403)
       await tx.delete(chunks)
+      // Snapshots point at the history this removes.
+      await tx.execute(sql`delete from snapshots`)
       await tx.delete(revisions)
       await tx.delete(records)
       await tx.delete(types)

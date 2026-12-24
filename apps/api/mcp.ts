@@ -10,6 +10,7 @@ import { globalPermission } from '../../packages/permissions/policy'
 import { catalog } from '../../packages/operations/catalog'
 import { execute } from '../../packages/operations/executor'
 import { Problem } from '@lifebase/core/service'
+import { beforeAgentChange } from '../../packages/core/snapshots'
 
 export async function mcp(request: Request, scope: string, actor: string) {
   const server = new McpServer({ name: 'lifebase-mcp', version: build.version })
@@ -22,6 +23,7 @@ export async function mcp(request: Request, scope: string, actor: string) {
   async function invoke(name: string, raw: unknown) {
     const op = operations.get(name)
     if (!op) throw new Problem('Operation unavailable', 403)
+    if (op.changes) await beforeAgentChange(actor)
     const data = await observe('mcp', async () => op.invoke(raw), { operation: name })
     await db.execute(
       sql`insert into audit_events(credential,operation,decision,request) values(${p.credential ?? null},${name},'allowed',${execution})`,

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { connection, db, outbox } from '../db'
 import { runDaily } from '../core/service'
 import { importFeed } from '../core/integrations'
+import { dailySnapshot, pruneSnapshots } from '../core/snapshots'
 import { indexBatch } from '../ai'
 import { scheduledAgents } from '../ai/agents'
 import { backup } from './backup'
@@ -48,6 +49,10 @@ export async function startJobs() {
   })
   await recurring('agent-schedules', '*/5 * * * *', scheduledAgents)
   if (vapid) await recurring('reminder-push', '* * * * *', () => deliverReminders())
+  await recurring('snapshots', '47 2 * * *', async () => {
+    await pruneSnapshots()
+    await eachTenant(dailySnapshot)
+  })
   await recurring('collect-blobs', '17 3 * * *', async () => {
     await collectBlobs()
   })

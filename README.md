@@ -217,6 +217,7 @@ Give each person and tool only what it needs.
 | **Access inspector** | Check what a member or key can do, down to a record and field. |
 | **Audit log** | Review recent decisions, who made them and with which credential. |
 | **Live revocation** | Reduced or revoked access applies to the next request. |
+| **Agent rollback** | Automatic snapshots before an agent makes changes. Preview and undo only its work, or go back to an earlier point (after RC4). |
 
 ### Import, export and backup
 
@@ -354,6 +355,7 @@ docker compose up -d --build --wait
 | Run a server | |
 | --- | --- |
 | [Configuration](docs/CONFIGURATION.md) | Docker, caching and optional server settings |
+| [Roll back changes](docs/ROLLBACK.md) | Undo what an agent changed, or go back to an earlier point |
 | [Backups and recovery](docs/BACKUPS.md) | Storage, schedules, encrypted S3 copies and restores |
 | [Install and upgrade](docs/UPGRADES.md) | Published images, upgrades and rollback |
 | [Replicas](docs/CLUSTER.md) | Separate API and worker processes |

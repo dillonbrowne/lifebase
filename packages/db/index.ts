@@ -506,6 +506,50 @@ const migrations = [
       return new;
     end $$;
     create trigger refresh_dates after update of value on object_types for each row execute function lb_refresh_dates();`,
+  // A snapshot lists the saved version that was current for every record and
+  // definition, so it stays small and every replica can use it. Only signed-in
+  // administrators can read one. The agent it protects against never can.
+  sql`alter table revisions add column credential uuid default nullif(current_setting('lb.credential',true),'')::uuid;
+    alter table schema_versions add column credential uuid default nullif(current_setting('lb.credential',true),'')::uuid;
+    create table snapshots(
+      id uuid primary key default gen_random_uuid(),tenant uuid not null references tenants on delete cascade,
+      reason text not null check(reason in ('agent','daily','manual','rollback')),label text not null,credential uuid,
+      created timestamptz not null default clock_timestamp(),generation uuid not null,records int not null,
+      ids uuid[] not null,seqs int[] not null,file_records uuid[] not null,file_ids uuid[] not null,
+      definitions jsonb not null,settings jsonb not null,personal jsonb not null);
+    create index snapshots_newest on snapshots(tenant,created desc);
+    create index snapshots_agent on snapshots(tenant,credential,created desc) where credential is not null;
+    alter table snapshots enable row level security;
+    create policy administrators on snapshots using(tenant=lb_tenant() and current_setting('lb.credential',true)='' and exists(
+      select from members m where m.tenant=lb_tenant() and m.principal=lb_user() and m.role in ('owner','admin')));
+    create function lb_take_snapshot(why text,who text) returns uuid language plpgsql security definer set search_path=pg_catalog,public as $$
+    declare made uuid;
+    begin
+      insert into snapshots(tenant,reason,label,credential,generation,records,ids,seqs,file_records,file_ids,definitions,settings,personal)
+      select lb_tenant(),why,left(who,200),nullif(current_setting('lb.credential',true),'')::uuid,w.generation,
+        coalesce(cardinality(r.ids),0),coalesce(r.ids,'{}'),coalesce(r.seqs,'{}'),coalesce(f.records,'{}'),coalesce(f.files,'{}'),
+        coalesce(o.versions,'{}'),w.value,coalesce(p.choices,'{}')
+      from workspace w
+      -- Zero marks a record without history, which a rollback leaves alone.
+      cross join (select array_agg(x.id) ids,array_agg(coalesce(v.seq,0)) seqs from records x
+        left join lateral (select seq from revisions where id=x.id order by seq desc limit 1) v on true where x.tenant=lb_tenant()) r
+      cross join (select array_agg(record) records,array_agg(file) files from file_refs where tenant=lb_tenant()) f
+      cross join (select jsonb_object_agg(uid,version) versions from object_types where tenant=lb_tenant()) o
+      cross join (select jsonb_object_agg(principal,jsonb_build_object('prefs',prefs,'views',views)) choices from personal where tenant=lb_tenant()) p
+      where w.tenant=lb_tenant() returning id into made;
+      return made;
+    end $$;
+    create function lb_agent_snapshot(who text) returns void language plpgsql security definer set search_path=pg_catalog,public as $$
+    declare agent uuid := nullif(current_setting('lb.credential',true),'')::uuid;
+    begin
+      for attempt in 1..2 loop
+        if agent is null or exists(select from snapshots where tenant=lb_tenant() and credential=agent
+          and created>clock_timestamp()-interval '1 hour') then return; end if;
+        -- Another replica may be handling this agent's first change too. Wait, then look again.
+        if attempt=1 then perform pg_advisory_xact_lock(27414870,hashtext(agent::text)); end if;
+      end loop;
+      perform lb_take_snapshot('agent',who);
+    end $$;`,
 ]
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`
@@ -543,6 +587,15 @@ export async function migrate() {
     for (const r of examples) await persist(tx, r, 'Lifebase', 'created')
   })
 }
+/** The attachments a record links to. */
+export const fileIds = (r: Entry) => [
+  ...new Set(
+    Array.from(
+      JSON.stringify(r).matchAll(/\/api\/v1\/files\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})/gi),
+      (m) => m[1] ?? '',
+    ),
+  ),
+]
 export async function persist(tx: Tx, r: Entry, actor: string, event: string) {
   const row = {
     credential: principal().credential ?? null,
@@ -566,14 +619,7 @@ export async function persist(tx: Tx, r: Entry, actor: string, event: string) {
       set: { kind: r.kind, value: row.value, attempts: 0, retryAt: null },
     })
   if (r.favorite) await tx.execute(sql`insert into stars(record) values(${r.id}) on conflict do nothing`)
-  const refs = [
-    ...new Set(
-      Array.from(
-        JSON.stringify(r).matchAll(/\/api\/v1\/files\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})/gi),
-        (m) => m[1],
-      ),
-    ),
-  ]
+  const refs = fileIds(r)
   if (refs.length && principal().policy) {
     await tx.execute(
       sql`select lb_reference_file(${r.id},f) from unnest(${'{' + refs.join(',') + '}'}::uuid[]) f`,
@@ -588,12 +634,30 @@ export async function persist(tx: Tx, r: Entry, actor: string, event: string) {
   )
   await tx.insert(revisions).values({ id: r.id, snapshot: row.value, actor, event })
   rememberWrite(principal().tenant, r)
-  if (
-    process.env['LIFEBASE_WEBHOOK_URL'] &&
-    actor !== 'Lifebase' &&
-    principal().tenant === primaryTenant &&
-    principal().id === 'local' &&
-    !principal().policy
-  )
-    await tx.insert(outbox).values({ body: { record: r, actor, event } })
+  if (notifies(actor)) await tx.insert(outbox).values({ body: { record: r, actor, event } })
+}
+const notifies = (actor: string) =>
+  !!process.env['LIFEBASE_WEBHOOK_URL'] &&
+  actor !== 'Lifebase' &&
+  principal().tenant === primaryTenant &&
+  principal().id === 'local' &&
+  !principal().policy
+/** Save new versions of existing records together. Returns how many were still at the version before. */
+export async function replaceRecords(tx: Tx, entries: Entry[], actor: string, event: string) {
+  let count = 0
+  for (let i = 0; i < entries.length; i += 500) {
+    const batch = entries.slice(i, i + 500)
+    const saved = await tx.execute(sql`
+      with incoming as materialized (select value,(value->>'id')::uuid id,(value->>'version')::int version
+        from jsonb_array_elements(${JSON.stringify(batch)}::jsonb)),
+      saved as (update records r set kind=n.value->>'kind',value=n.value,attempts=0,retry_at=null from incoming n
+        where r.id=any(${`{${batch.map((r) => r.id).join(',')}}`}::uuid[]) and r.id=n.id
+          and (r.value->>'version')::int=n.version-1 returning r.id,r.value)
+      insert into revisions(id,snapshot,actor,event) select id,value,${actor},${event} from saved returning seq`)
+    count += saved.length
+    for (const r of batch) rememberWrite(principal().tenant, r)
+    if (notifies(actor))
+      await tx.insert(outbox).values(batch.map((record) => ({ body: { record, actor, event } })))
+  }
+  return count
 }

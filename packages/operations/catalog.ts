@@ -38,7 +38,7 @@ import {
   globalPermission,
   requireAction,
 } from '../permissions/policy'
-import { toolNames, codeNames } from './registry'
+import { toolNames, codeNames, changesContent } from './registry'
 import { codexQuery, moduleRun } from '../contracts/productivity'
 import { resolveCodex, runModule } from '../core/productivity'
 
@@ -50,6 +50,7 @@ export async function catalog(scope: string, actor: string) {
       tool: string | undefined
       description: string
       input: z.ZodObject
+      changes: boolean
       invoke: (value: unknown) => Promise<unknown>
     }
   >()
@@ -65,6 +66,7 @@ export async function catalog(scope: string, actor: string) {
       tool: toolNames[op],
       description,
       input,
+      changes: changesContent(op),
       invoke: (raw) => run(input.parse(raw)),
     })
   }

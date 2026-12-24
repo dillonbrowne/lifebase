@@ -2,6 +2,26 @@
 
 Versions are `YYYY.M.N`: the year, the month and a count of releases that month. A new number does not say whether an upgrade is breaking, so read the upgrade notes.
 
+## 2026.12.0-rc.4
+
+### Changes
+
+- In **Food log**, enter portions and nutrition from a label, reuse recent ingredients and see calories, protein, carbs and fat by meal or day. Daily totals follow the filters in your view. You can also map Macro tracking to your own collection.
+- Manual logging works without AI. **Estimate ingredients** sends the selected, resized photo to your configured model. Review, correct or discard the estimates. Lifebase does not store the photo.
+- Studio on phones and tablets has larger touch targets, a bottom navigation bar and dialogs that adjust to the keyboard. Back returns to your place in a list. Interrupted drafts and offline page edits are easier to recover.
+- Studio loads less code on first use. Live updates now work behind proxies that return weak version tags.
+
+### Upgrade from RC3
+
+- [Verify the release](docs/UPGRADES.md#install-a-published-release) and [take a recovery point](docs/UPGRADES.md#upgrade-an-installation). Keep the same database, attachments, public URL and secrets. RC4 adds no database migration over RC3. For earlier versions, also read the intervening upgrade notes.
+- For Kubernetes, use `oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.4` with your existing values. Remove old image overrides so the chart selects the signed image by digest.
+- New workspaces enable all 14 modules. Existing workspaces keep their selections. Finish updating every API and worker before installing **Macro tracking** in **Settings → Modules** or adding a nutrition property. Older versions cannot read those definitions. To roll back, restore the pre-upgrade database and matching application together.
+
+### Known limitations
+
+- Photo estimates can miss ingredients or misjudge portions. Check them against the label or a measured weight.
+- Custom sync folders, additional native iPhone folders, IMAP Notes and Android Exchange ActiveSync remain Preview. Helm does not provide Code Mode or direct IMAP.
+
 ## 2026.12.0-rc.3
 
 ### Changes

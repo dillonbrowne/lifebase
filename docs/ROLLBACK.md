@@ -2,7 +2,7 @@
 
 If an agent makes a mess, undo what it changed without touching your own work. An administrator can also take the whole workspace back to an earlier point. Open **Settings → Rollback**.
 
-Rollback requires a release after RC4.
+Rollback requires RC5 or later. It covers changes made after you upgrade.
 
 ## When snapshots are taken
 

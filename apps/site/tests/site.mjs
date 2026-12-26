@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 import { auditPage } from '../../../tests/accessibility.ts'
 import { devices, measure, touch } from '../../../tests/touch.mjs'
 import { objects, library } from '@lifebase/core/catalog'
+import { checkFeatures } from './features.mjs'
 import manifest from '../../../package.json' with { type: 'json' }
 
 const target = new URL(process.env.SITE_URL ?? 'http://localhost:4321/')
@@ -344,9 +345,11 @@ try {
   await page.waitForURL(host + base + 'docs/iphone/')
   await page.getByRole('link', { name: 'Separate service passwords' }).click()
   assert(page.url().endsWith('#separate-service-passwords'))
-  await page.goto(host + base + 'features/')
-  await page.locator('#module-kitchen summary').click()
-  await page.locator('[data-collection="recipes"]').waitFor()
+  await checkFeatures(page, {
+    address: host + base + 'features/',
+    markdown: readFileSync('dist/features/index.md', 'utf8'),
+    audit,
+  })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width: 820, height: 1180 })
   await page.goto(host + base + '#ownership')

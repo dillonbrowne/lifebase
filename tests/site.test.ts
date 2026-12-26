@@ -5,7 +5,7 @@ import { features, comparison, syncMethods } from '../apps/site/src/lib/features
 import { tools } from '../apps/site/src/lib/ai'
 import { kinds } from '../packages/contracts'
 import { toolNames } from '../packages/operations/registry'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { chapters } from '../packages/content/chapters'
 import { excerpt, plainText } from '../packages/content/markdown'
 import { localLink } from '../packages/content/links'
@@ -62,8 +62,13 @@ describe('public feature inventory', () => {
   it('lists the same features, modules and comparison in the README and on the site', () => {
     const readme = readFileSync('README.md', 'utf8')
     for (const { name, items } of features) {
-      expect(readme).toContain(`### ${name}\n`)
-      for (const [label, text] of items) expect(readme).toContain(`| **${label}** | ${text} |`)
+      const section = readme.split(`\n### ${name}\n`)[1]?.split(/\n##+ /)[0] ?? ''
+      // Later tables in a section have more columns.
+      const rows = [...section.matchAll(/^\| \*\*([^|]+)\*\* \| ([^|]+) \|$/gm)]
+      expect(
+        rows.map(([, label, text]) => [label, text]),
+        name,
+      ).toEqual(items)
     }
     for (const [label, , ...cells] of comparison)
       expect(readme).toContain(`| **${label}** | ${cells.join(' | ')} |`)
@@ -81,6 +86,30 @@ describe('public feature inventory', () => {
       .filter((group) => group !== modules)
       .flatMap((group) => group.items.map(([label]) => String(label)))
     expect(new Set(labels).size).toBe(labels.length)
+  })
+  it('keeps addresses that other sites and guides link to', () => {
+    expect(features.map((group) => String(group.id))).toEqual(
+      expect.arrayContaining(
+        'ai agents activesync crm sync writing databases planning modules sharing permissions data developers operations'.split(
+          ' ',
+        ),
+      ),
+    )
+  })
+  it('states numbers that match the product', () => {
+    const text = (label: string) =>
+      features.flatMap((group) => [...group.items]).find(([name]) => name === label)?.[1]
+    const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
+    const dashboards = readdirSync('deploy/observability/dashboards')
+    expect(dashboards.filter((file) => file.endsWith('.json'))).toHaveLength(9)
+    expect(text('OpenTelemetry')).toContain('nine Grafana dashboards')
+    expect(readFileSync('apps/api/app.ts', 'utf8')).toContain("openapi: '3.1.")
+    expect(text('REST API')).toContain('OpenAPI 3.1')
+    const { minReplicas, maxReplicas } = json('deploy/helm/lifebase/values.schema.json').properties.api
+      .properties.autoscaling.properties
+    expect([minReplicas.minimum, maxReplicas.maximum]).toEqual([1, 5])
+    expect(text('Replicas')).toContain('One to five')
+    expect(readFileSync('README.md', 'utf8')).toContain(`all ${library.length} modules`)
   })
   it('describes exactly the MCP tools the server registers', () => {
     expect(tools.map(([name]) => String(name)).sort()).toEqual(Object.values(toolNames).sort())

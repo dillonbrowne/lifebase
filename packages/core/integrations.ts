@@ -8,7 +8,7 @@ import { importData } from './dav'
 import { type Input, name, key } from '../contracts'
 import { selectFeature, findFeature } from '../contracts/features'
 
-export function calendarEntries(text: string): Input[] {
+function calendarEntries(text: string): Input[] {
   const calendar = new ICAL.Component(ICAL.parse(text))
   return calendar.getAllSubcomponents('vevent').map((c) => {
     const e = new ICAL.Event(c)
@@ -24,7 +24,7 @@ export function calendarEntries(text: string): Input[] {
 function source(kind: string, id: string) {
   return `${kind}:${createHash('sha256').update(id).digest('hex').slice(0, 24)}`
 }
-export function contactEntries(text: string): Input[] {
+function contactEntries(text: string): Input[] {
   return text
     .replace(/\r?\n[ \t]/g, '')
     .split(/BEGIN:VCARD/i)
@@ -57,7 +57,7 @@ export const mail = z.object({
   text: z.string().max(1000000),
   messageId: name.optional(),
 })
-export function emailEntry(p: z.infer<typeof mail>): Input {
+function emailEntry(p: z.infer<typeof mail>): Input {
   const kind = p.kind ?? 'notes'
   const identity = p.messageId ?? p.from + p.subject + p.text
   return {
@@ -71,7 +71,7 @@ export function emailEntry(p: z.infer<typeof mail>): Input {
     ],
   }
 }
-export async function sync(rows: Input[]) {
+async function sync(rows: Input[]) {
   if (
     rows.some((r) => r.kind === 'meetings') &&
     !(await definitions()).some((x) => x.slug === 'meetings')

@@ -64,7 +64,7 @@ export function compute(r: Entry, def: Definition, records: Entry[], lookup?: Lo
   }
   return { ...r, data }
 }
-export function prop(r: Entry, k: string): Value {
+function prop(r: Entry, k: string): Value {
   switch (k) {
     case 'title':
       return r.title

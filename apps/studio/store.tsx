@@ -105,7 +105,7 @@ export const icons: Record<string, LucideIcon> = {
   Palette,
   Map: MapIcon,
 }
-export const covers: Record<string, [string, string]> = {
+const covers: Record<string, [string, string]> = {
   mountain: ['Mountain', '#387ac1'],
   studio: ['Palette', '#9767ba'],
   garden: ['Sprout', '#33876a'],

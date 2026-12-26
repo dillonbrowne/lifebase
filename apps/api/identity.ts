@@ -54,7 +54,7 @@ const database = new Pool({
 })
 database.on('error', () => log('error', 'auth.connection_error'))
 export const closeIdentity = () => database.end()
-export const ssoOnly =
+const ssoOnly =
   env['LIFEBASE_SSO_ONLY'] === 'true' ||
   (env['LIFEBASE_PASSWORD_LOGIN'] === 'false' &&
     !!env['LIFEBASE_OIDC_OWNER_EMAIL'] &&

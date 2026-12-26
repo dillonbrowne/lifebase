@@ -13,7 +13,7 @@ const item = z.object({
   editable: z.boolean(),
   draft: z.object({ title: name, body: z.string().max(4000000) }).optional(),
 })
-export const snapshot = z.object({
+const snapshot = z.object({
   principal: z.string(),
   tenant: z.string(),
   kinds: z.array(key),

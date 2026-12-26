@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus } from 'lucide-react'
+import { photoTypes } from '../contracts/inventory'
 import { Action, Button, FilePicker, Input, TextLink } from './index'
 
 export function Progress({ value }: { value: number }) {
@@ -48,7 +49,7 @@ export function Rating({
   )
 }
 export type MediaShape = 'avatar' | 'landscape' | 'product' | 'file'
-const images = 'image/jpeg,image/png,image/webp'
+const images = photoTypes.join(',')
 export function MediaPicker({
   shape,
   label,
@@ -89,7 +90,7 @@ export function MediaPicker({
   )
   async function choose(file?: File) {
     if (!file || inFlight.current) return
-    if (photo && !images.split(',').includes(file.type)) {
+    if (photo && !photoTypes.some((type) => type === file.type)) {
       report('Choose a JPEG, PNG or WebP image.')
       return
     }

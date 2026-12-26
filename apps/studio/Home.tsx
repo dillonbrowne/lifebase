@@ -217,7 +217,7 @@ export function RecordList({
     </>
   )
 }
-export function Recent() {
+function Recent() {
   const can = useCapabilities()
   const w = useWorkspace()
   const recent = recentRecords(active(w), 4)
@@ -257,7 +257,7 @@ export function Recent() {
     </section>
   )
 }
-export function Tasks({ kind }: { kind?: string } = {}) {
+function Tasks({ kind }: { kind?: string } = {}) {
   const can = useCapabilities()
   const w = useWorkspace(),
     today = day()
@@ -342,7 +342,7 @@ export function Tasks({ kind }: { kind?: string } = {}) {
     </section>
   )
 }
-export function Projects({ kind }: { kind?: string } = {}) {
+function Projects({ kind }: { kind?: string } = {}) {
   const can = useCapabilities()
   const w = useWorkspace()
   const d = selectFeature(w.objects, 'projects', kind)

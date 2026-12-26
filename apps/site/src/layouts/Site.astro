@@ -4,8 +4,9 @@ import Footer from '../components/Footer.astro'
 import { url } from '../lib/product'
 import { markdownPath } from '../lib/markdown'
 import { jsonLd } from '../lib/schema'
-import icon from '../../../../public/mark.svg?url'
-import share from '../../../../docs/images/studio.webp'
+import icon from '../../../../public/mark.svg?url&no-inline'
+import appleIcon from '../../../../public/apple-touch-icon.png'
+import { cards } from '../lib/share'
 import '../styles/site.css'
 interface Props {
   title: string
@@ -16,7 +17,10 @@ interface Props {
 const { title, description, home = false, schema = [] } = Astro.props
 const origin = Astro.site ?? Astro.url
 const canonical = new URL(Astro.url.pathname, origin)
-const absolute = origin.hostname !== 'localhost'
+const card = cards.get(canonical.pathname)
+if (!card) throw Error(`Missing share card: ${canonical.pathname}`)
+const image = new URL(card.src, origin).href
+const alt = `Lifebase — ${card.label}. Sunrise over a forested valley.`
 ---
 
 <!doctype html>
@@ -33,6 +37,7 @@ const absolute = origin.hostname !== 'localhost'
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical.href} />
     <meta name="theme-color" content="#fbfbf7" />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
@@ -40,15 +45,19 @@ const absolute = origin.hostname !== 'localhost'
     <meta property="og:description" content={description} />
     <meta property="og:site_name" content="Lifebase" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content={new URL(share.src, origin).href} />
-    <meta
-      property="og:image:alt"
-      content="Lifebase Studio showing recent notes, a trip project and upcoming tasks"
-    />
+    <meta property="og:url" content={canonical.href} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={alt} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={alt} />
     <link rel="icon" href={icon} type="image/svg+xml" />
-    {absolute && <link rel="canonical" href={canonical.href} />}
-    {absolute && <meta property="og:url" content={canonical.href} />}
+    <link rel="apple-touch-icon" sizes="180x180" href={appleIcon.src} />
     <link rel="alternate" type="text/markdown" href={markdownPath(Astro.url.pathname)} />
     <link rel="describedby" type="text/markdown" href={url('llms.txt')} />
     {schema.length > 0 && <script is:inline type="application/ld+json" set:html={jsonLd(schema)} />}

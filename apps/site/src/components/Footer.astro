@@ -23,7 +23,13 @@ const columns = [
     ['Android sync', doc('devices') + '#android'],
   ],
   ['Operate', ['Install', doc('install')], ['Backups', doc('backups')], ['Clusters', doc('cluster')]],
-  ['Project', ['GitHub', repo], ['Contribute', doc('contributing')], ['Security', doc('security')]],
+  [
+    'Project',
+    ['GitHub', repo],
+    ['Contribute', doc('contributing')],
+    ['Security', doc('security')],
+    ['Social images', doc('site') + '#sharing-lifebase'],
+  ],
 ] as const
 ---
 
@@ -42,7 +48,7 @@ const columns = [
       <div class="grid">
         <div class="span-4 stack-4">
           <Brand />
-          <p class="footer__lede">An AI-native second brain you host yourself.</p>
+          <p class="footer__lede">An open source second brain you host yourself.</p>
         </div>
         {columns.map(([label, ...links]) => (
           <div class="span-2 footer__col">

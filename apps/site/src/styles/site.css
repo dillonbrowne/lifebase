@@ -15,7 +15,7 @@ html:root {
   --p-bg: #fbfbf7;
   --p-surface: #eef3ec;
   --p-ink: #152d25;
-  --p-muted: #42584e;
+  --p-muted: #40554b;
   --p-accent: #17684e;
   --p-accent-ink: #fbfbf7;
   --p-action: #17684e;
@@ -723,6 +723,9 @@ body .nav__actions .nav__star {
 }
 .tool-list li + li {
   border-top: 1px solid #ffffff2e;
+}
+.tool-list li:first-child {
+  padding-top: 0;
 }
 .tool-list code {
   color: #acd9c0;

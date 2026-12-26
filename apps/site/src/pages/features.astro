@@ -1,117 +1,149 @@
 ---
 import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
-import { ArrowUpRight, Plus } from 'lucide-react'
-import { features, syncColumns, syncMethods } from '../lib/features'
-import { catalog, library, objects, collectionTools, doc, url } from '../lib/product'
+import {
+  ArrowUpRight,
+  Blocks,
+  Bot,
+  ContactRound,
+  DatabaseBackup,
+  ListChecks,
+  NotebookPen,
+  Plus,
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Table2,
+  Terminal,
+  Users,
+} from 'lucide-react'
+import { features, featureCount, syncColumns, syncMethods } from '../lib/features'
+import { catalog, objects, collectionTools, doc, url } from '../lib/product'
 import '../styles/catalog.css'
+const icons = {
+  ai: Sparkles,
+  agents: Bot,
+  activesync: Smartphone,
+  crm: ContactRound,
+  sync: RefreshCw,
+  writing: NotebookPen,
+  databases: Table2,
+  planning: ListChecks,
+  modules: Blocks,
+  sharing: Users,
+  permissions: ShieldCheck,
+  data: DatabaseBackup,
+  developers: Terminal,
+  operations: Server,
+} satisfies Record<(typeof features)[number]['id'], unknown>
 const title = 'What you can do with Lifebase'
-const total = features.reduce((sum, group) => sum + group.items.length, 0)
-const description = `${total} features for notes, people, plans and phone sync, plus ${library.length} built-in modules. Run it all on your own server.`
+const description = `All ${featureCount} features at a glance: notes, people, plans, phone sync and AI agents on your own server.`
 ---
 
-<Site title="Features and modules · Lifebase" description={description}>
-  <div class="wrap catalog">
+<Site title="All features · Lifebase" description={description}>
+  <div class="wrap">
     <Intro title={title} description={description} href={url('compare/')} label="Compare alternatives" />
-    <nav class="jump" aria-label="Feature sections">
-      {features.map(({ name, id }) => (
-        <a href={`#${id}`}>{name}</a>
-      ))}
-      <a href="#modules">Collections and modules</a>
-    </nav>
-    {features.map(({ name, id, guide, summary, items }) => (
-      <section id={id}>
-        <div class="category">
-          <h2>{name}</h2>
-          <p>{summary}</p>
-          <a href={doc(guide)}>
-            Read the guide <ArrowUpRight size={17} />
-          </a>
-        </div>
-        <div>
-          <dl>
-            {items.map(([label, description]) => (
-              <div>
-                <dt>{label}</dt>
-                <dd>{description}</dd>
-              </div>
-            ))}
-          </dl>
-          {id === 'sync' && (
-            <div
-              class="table-scroll sync"
-              role="region"
-              aria-label="What each connection syncs"
-              tabindex="0"
-            >
-              <table>
-                <caption>What each connection syncs</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Connection</th>
-                    {syncColumns.map((column) => (
-                      <th scope="col">{column}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {syncMethods.map(([method, ...cells]) => (
-                    <tr>
-                      <th scope="row">{method}</th>
-                      {cells.map((cell) => (
-                        <td>{cell || <span aria-label="Not included">–</span>}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p>
-                Use Exchange and CalDAV together for recurring events and alarms. IMAP Notes is a preview
-                and still needs testing on a physical iPhone.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-    ))}
-    <section id="modules">
-      <div class="category">
-        <h2>
-          {objects.size} collections
-          <br /> {library.length} built-in modules
-        </h2>
-        <p>
-          Open a module to see its properties and reusable tools. In Studio, you can copy a whole
-          collection or add just one tool to your own.
-        </p>
-        <a class="link" href={doc('modules')}>
-          Set up modules
-        </a>
-      </div>
-      <div class="module-list">
-        {catalog.map((item) => (
-          <details id={`module-${item.id}`} open={item.id === 'core'}>
-            <summary>
-              <span>
-                <strong>{item.name}</strong>
-                {item.summary}
-              </span>
-              <Plus size={20} />
-            </summary>
-            <dl>
-              {item.manifest.objects.map((object) => (
-                <div data-collection={object.slug}>
-                  <dt>{object.label}</dt>
-                  <dd>{object.fields.map((field) => field.label).join(', ') || 'Title and document'}</dd>
-                  {collectionTools(object.slug).length > 0 && (
-                    <dd>Tools: {collectionTools(object.slug).join(' · ')}</dd>
-                  )}
+    <div class="features">
+      <nav aria-label="Feature areas">
+        {features.map(({ short, id }) => {
+          const Icon = icons[id]
+          return (
+            <a href={`#${id}`}>
+              <Icon size={18} strokeWidth={1.7} />
+              {short}
+            </a>
+          )
+        })}
+      </nav>
+      <div>
+        {features.map(({ name, id, guide, summary, items }) => (
+          <section id={id}>
+            <header>
+              <h2>{name}</h2>
+              <p>{summary}</p>
+              <a href={doc(guide)} aria-label={`Read the guide: ${name}`}>
+                Read the guide <ArrowUpRight size={17} />
+              </a>
+            </header>
+            <dl class="feature-grid">
+              {items.map(([label, text]) => (
+                <div>
+                  <dt>{label}</dt>
+                  <dd>{text}</dd>
                 </div>
               ))}
             </dl>
-          </details>
+            {id === 'sync' && (
+              <details>
+                <summary>
+                  What each connection syncs
+                  <Plus size={20} />
+                </summary>
+                <div
+                  class="table-scroll sync"
+                  role="region"
+                  aria-label="What each connection syncs"
+                  tabindex="0"
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Connection</th>
+                        {syncColumns.map((column) => (
+                          <th scope="col">{column}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {syncMethods.map(([method, ...cells]) => (
+                        <tr>
+                          <th scope="row">{method}</th>
+                          {cells.map((cell) => (
+                            <td>{cell || <span aria-label="Not included">–</span>}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  Use Exchange and CalDAV together for recurring events and alarms. IMAP Notes still
+                  needs testing on a physical iPhone.
+                </p>
+              </details>
+            )}
+            {id === 'modules' && (
+              <details id="collections">
+                <summary>
+                  What all {objects.size} collections store
+                  <Plus size={20} />
+                </summary>
+                {catalog.map((item) => (
+                  <div id={`module-${item.id}`} class="stored">
+                    <h3>{item.name}</h3>
+                    <dl>
+                      {item.manifest.objects.map((object) => (
+                        <div data-collection={object.slug}>
+                          <dt>{object.label}</dt>
+                          <dd>
+                            {object.fields.map((field) => field.label).join(', ') ||
+                              'Title and document'}
+                          </dd>
+                          {collectionTools(object.slug).length > 0 && (
+                            <dd>Tools: {collectionTools(object.slug).join(' · ')}</dd>
+                          )}
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </details>
+            )}
+          </section>
         ))}
       </div>
-    </section>
+    </div>
   </div>
 </Site>

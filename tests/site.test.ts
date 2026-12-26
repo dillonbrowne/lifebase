@@ -65,10 +65,22 @@ describe('public feature inventory', () => {
       expect(readme).toContain(`### ${name}\n`)
       for (const [label, text] of items) expect(readme).toContain(`| **${label}** | ${text} |`)
     }
-    for (const kit of library) expect(readme).toContain(`| **${kit.name}** |`)
     for (const [label, , ...cells] of comparison)
       expect(readme).toContain(`| **${label}** | ${cells.join(' | ')} |`)
     for (const [method] of syncMethods) expect(readme).toContain(`| **${method}** |`)
+  })
+  it('gives every feature its own name and one short line', () => {
+    const items = features.flatMap((group) => group.items.map(([label, text]) => ({ label, text })))
+    expect(items.filter(({ text }) => text.length > 70)).toEqual([])
+    const modules = features.find((group) => group.id === 'modules')
+    expect(modules?.items.map(([label]) => String(label)).sort()).toEqual(
+      library.map((kit) => kit.name).sort(),
+    )
+    // A module may share its name with a feature. Two features may not.
+    const labels = features
+      .filter((group) => group !== modules)
+      .flatMap((group) => group.items.map(([label]) => String(label)))
+    expect(new Set(labels).size).toBe(labels.length)
   })
   it('describes exactly the MCP tools the server registers', () => {
     expect(tools.map(([name]) => String(name)).sort()).toEqual(Object.values(toolNames).sort())

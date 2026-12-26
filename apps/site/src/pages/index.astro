@@ -20,12 +20,12 @@ import {
   UserRound,
   Handshake,
 } from 'lucide-react'
-import { features } from '../lib/features'
+import { features, featureCount } from '../lib/features'
 import { questions } from '../lib/questions'
 import { about, answers } from '../lib/schema'
 import { summary } from '../lib/markdown'
 import { audiences, retrieval, tools } from '../lib/ai'
-import { url, doc, version, objects, layouts, library } from '../lib/product'
+import { url, doc, version, objects, layouts } from '../lib/product'
 ---
 
 <Site
@@ -211,9 +211,9 @@ import { url, doc, version, objects, layouts, library } from '../lib/product'
           </li>
         ))}
         <li>
-          <a href={url('features/#modules')}>
-            <h3>{library.length} modules</h3>
-            <p>{library.map((module) => module.name).join(', ')}.</p>
+          <a href={url('features/')}>
+            <h3>All {featureCount} features</h3>
+            <p>One short line for each.</p>
           </a>
         </li>
       </ul>

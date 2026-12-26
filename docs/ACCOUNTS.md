@@ -36,7 +36,7 @@ For a fresh OIDC-only install, set `LIFEBASE_SSO_ONLY=true` and `LIFEBASE_OIDC_O
 
 ## Behind a reverse proxy
 
-Better Auth rate limits by socket peer. Behind a reverse proxy, set `LIFEBASE_TRUSTED_PROXIES` to a comma-separated list of trusted proxy IPs or CIDRs and configure the proxy to append the actual client address to `X-Forwarded-For`. Without this setting, forwarded addresses are ignored.
+Limits on sign-in and on CalDAV, CardDAV and Exchange passwords apply to each client address. Behind a reverse proxy, set `LIFEBASE_TRUSTED_PROXIES` to a comma-separated list of trusted proxy IPs or CIDRs and configure the proxy to append the actual client address to `X-Forwarded-For`. Without this setting, forwarded addresses are ignored.
 
 To publish Lifebase through a Cloudflare Tunnel and require a login first, see [Cloudflare Access](CLOUDFLARE-ACCESS.md).
 

@@ -3,7 +3,6 @@ import { log } from '../../packages/observability'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { accountSecret } from '../../packages/db/secrets'
 import { betterAuth } from 'better-auth'
-import { getConnInfo } from '@hono/node-server/conninfo'
 import { getMigrations } from 'better-auth/db/migration'
 import { genericOAuth, jwt, twoFactor } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
@@ -34,6 +33,7 @@ import { authorize, freeze } from '../../packages/permissions/policy'
 import { credentialOptions } from '../../packages/contracts/permissions'
 import { unseal } from '../../packages/ai/credentials'
 import { Problem } from '../../packages/core/service'
+import { clientAddress, ipAddress } from './client'
 import { app, fail } from './http'
 import { runtime } from '../../packages/db/runtime'
 import { trustedEmail } from '../../packages/cloudflare-access'
@@ -62,11 +62,6 @@ export const ssoOnly =
 export const pwd = !ssoOnly && env['LIFEBASE_PASSWORD_LOGIN'] !== 'false'
 export const passkeys = !ssoOnly && env['LIFEBASE_PASSKEY_LOGIN'] !== 'false'
 const ownerEmail = env['LIFEBASE_OIDC_OWNER_EMAIL']?.trim().toLowerCase()
-const trustedProxies = (env['LIFEBASE_TRUSTED_PROXIES'] ?? '')
-  .split(',')
-  .map((x) => x.trim())
-  .filter(Boolean)
-const ipHeader = 'x-lifebase-client-ip'
 const smtp = env['LIFEBASE_SMTP_URL']
 export const magic = !!smtp && !ssoOnly && env['LIFEBASE_MAGIC_LINK'] !== 'false'
 const context = new AsyncLocalStorage<{
@@ -394,7 +389,7 @@ async function initialize() {
     },
     advanced: {
       useSecureCookies: origin.startsWith('https:'),
-      ipAddress: { ipAddressHeaders: [ipHeader], trustedProxies },
+      ipAddress,
     },
     rateLimit: {
       enabled: true,
@@ -693,11 +688,7 @@ export function identityEndpoints() {
     oauthProviderOpenIdConfigMetadata(await identity())(c.req.raw),
   )
   app.all('/api/auth/*', async (c) => {
-    // Only trust a forwarded chain when the socket peer is a configured proxy.
-    const peer = c.env ? getConnInfo(c).remote.address : undefined
-    const chain = trustedProxies.length ? c.req.header('x-forwarded-for') : undefined
-    c.req.raw.headers.delete(ipHeader)
-    if (peer) c.req.raw.headers.set(ipHeader, chain ? `${chain}, ${peer}` : peer)
+    clientAddress(c)
     c.header('Cache-Control', 'no-store')
     const path = c.req.path.slice('/api/auth'.length).replace(/\/+$/, '')
     const auth = await identity()

@@ -47,6 +47,7 @@ const unprotected = [
 ]
 let inside = ''
 let refusal = 401
+let ended = false
 const edgeServer = await listen(async (req, res) => {
   const url = new URL(req.url, edge)
   if (url.pathname === '/cdn-cgi/access/authorized')
@@ -59,8 +60,14 @@ const edgeServer = await listen(async (req, res) => {
   const headers = { ...req.headers }
   // Cloudflare does not let a visitor choose this header.
   delete headers['cf-access-jwt-assertion']
+  // It adds the visitor's address after anything the visitor sent.
+  headers['x-forwarded-for'] = [headers['x-forwarded-for'], headers['x-test-visitor'] ?? '203.0.113.9']
+    .filter(Boolean)
+    .join(', ')
   if (!unprotected.some((path) => path.test(url.pathname))) {
-    const token = /CF_Authorization=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
+    const token =
+      !(ended && url.pathname.startsWith('/api/')) &&
+      /CF_Authorization=([^;]+)/.exec(req.headers.cookie ?? '')?.[1]
     if (!token) {
       if (refusal === 401 && req.headers['x-requested-with'] === 'XMLHttpRequest')
         return res.writeHead(401, { 'content-type': 'text/html' }).end('<h1>Unauthorized</h1>')
@@ -297,13 +304,24 @@ try {
           label: 'Phone',
           protocol: 'reminders',
         })
-        const sync = await fetch(edge + '/dav/', {
-          method: 'PROPFIND',
-          headers: {
-            authorization: 'Basic ' + Buffer.from(device.id + ':' + device.password).toString('base64'),
-          },
-        })
-        assert.equal(sync.status, 207)
+        const sync = async (password, headers = {}) => {
+          const reply = await fetch(edge + '/dav/', {
+            method: 'PROPFIND',
+            headers: {
+              ...headers,
+              authorization: 'Basic ' + Buffer.from(device.id + ':' + password).toString('base64'),
+            },
+          })
+          await reply.arrayBuffer()
+          return reply.status
+        }
+        assert.equal(await sync(device.password), 207)
+        // Someone guessing passwords is stopped, even if they claim to be the phone. The phone isn't.
+        const stranger = { 'x-test-visitor': '198.51.100.7', 'x-forwarded-for': '203.0.113.9' }
+        for (let i = 0; i < 6; i++)
+          await Promise.all(Array.from({ length: 10 }, () => sync('wrong', stranger)))
+        assert.equal(await sync(device.password, stranger), 429)
+        assert.equal(await sync(device.password), 207)
         const { secret } = await post('/api/v1/keys', { label: 'Script', scope: 'read' })
         const key = { authorization: 'Bearer ' + secret }
         await direct('/api/v1/workspace', 200, key)
@@ -312,26 +330,59 @@ try {
         await direct('/api/auth/get-session', 403, key)
         console.log('Phone sync and local API keys passed without an Access session')
 
-        // The outer login ends while Studio is open and its files are stored on the device.
+        // The outer login ends in the middle of a form. Nothing typed is lost.
         await page.goto('/')
         await home()
-        await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
+        const expired = page.getByText('Your login has expired.', { exact: false })
+        const signInAgain = async (control) => {
+          const before = logins
+          const [tab] = await Promise.all([context.waitForEvent('page'), control.click()])
+          await tab.locator('.landscape').waitFor()
+          await tab.close()
+          assert.equal(logins, before + 1)
+          await expired.waitFor({ state: 'detached' })
+        }
+        await button('New').click()
+        await page.getByRole('menuitem', { name: 'Note', exact: true }).click()
+        await label('Title').fill('Packing list')
+        await context.clearCookies({ name: 'CF_Authorization' })
+        await button('Create note').click()
+        await page.getByText('Sign in again to continue').waitFor()
+        await expired.waitFor()
+        await inspect('expired-form')
+        await signInAgain(button('Sign in'))
+        assert.equal(await label('Title').inputValue(), 'Packing list')
+        await button('Create note').click()
+
+        // It ends while a page is being edited. The edit is sent after signing in.
+        refusal = 302
+        const editor = page.locator('.tiptap[contenteditable=true]').first()
+        await editor.waitFor()
+        await context.clearCookies({ name: 'CF_Authorization' })
+        await editor.click()
+        await page.keyboard.type('Passport and charger')
+        await page.getByText('Saved on this device', { exact: true }).waitFor()
+        await expired.waitFor()
+        await inspect('expired-page')
+        await signInAgain(page.getByRole('link', { name: 'Sign in again' }))
+        await button('Saved').waitFor()
+        const id = /page\/([\w-]+)/.exec(page.url())[1]
+        const saved = await (await page.request.get('/api/v1/records/' + id)).json()
+        assert.equal(saved.title, 'Packing list')
+        assert.match(saved.body, /Passport and charger/)
+
+        // It ends before Studio has loaded anything.
         for (const mode of [401, 302]) {
           refusal = mode
-          await context.clearCookies({ name: 'CF_Authorization' })
+          ended = true
+          await page.reload()
           await page.getByRole('heading', { name: 'Sign in again' }).waitFor()
           if (mode === 401) await inspect('expired')
-          else {
-            await page.setViewportSize({ width: 390, height: 844 })
-            await inspect('expired-phone')
-            await page.setViewportSize({ width: 1280, height: 720 })
-          }
-          const before = logins
+          ended = false
           await button('Continue').click()
-          await home()
-          assert.equal(logins, before + 1)
+          await editor.waitFor()
         }
-        console.log('Expired Access login: Studio asked to sign in again and came back')
+        console.log('Expired Access login: typed text survived, and Studio came back after signing in')
       } catch (err) {
         await page.screenshot({ path: 'test-results/cloudflare-access-failure.png' }).catch(() => {})
         throw err
@@ -343,6 +394,7 @@ try {
       LIFEBASE_URL: edge,
       LIFEBASE_CLOUDFLARE_ACCESS_TEAM: team,
       LIFEBASE_CLOUDFLARE_ACCESS_AUD: aud,
+      LIFEBASE_TRUSTED_PROXIES: '127.0.0.1',
     },
   )
 } finally {

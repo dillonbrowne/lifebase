@@ -9,6 +9,7 @@ import {
   trackVisibleArea,
   useCompact,
   usePanelWidth,
+  TextLink,
 } from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
 import {
@@ -45,7 +46,7 @@ import {
   Inbox,
   Search,
 } from 'lucide-react'
-import { Toaster } from 'sonner'
+import { Toaster, toast } from 'sonner'
 import { inventoryObject, placeType } from '../../packages/contracts/inventory'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
@@ -111,14 +112,18 @@ function Session() {
     refetchInterval: (q) => (q.state.data ? 5000 : false),
     refetchOnWindowFocus: true,
   })
-  if (gatewayLogin(error))
+  const expired = gatewayLogin(error)
+  useEffect(() => {
+    if (!expired) toast.dismiss('gateway')
+  }, [expired])
+  if (!data && expired)
     return (
       <AccountScreen title="Sign in again">
         <p>The login in front of Lifebase has expired.</p>
         <Button onClick={() => location.reload()}>Continue</Button>
       </AccountScreen>
     )
-  if (error instanceof ApiError && error.status === 401) return <SignIn />
+  if (!expired && error instanceof ApiError && error.status === 401) return <SignIn />
   if (error instanceof ApiError && [403, 409].includes(error.status))
     return (
       <AccountScreen>
@@ -152,7 +157,7 @@ function Session() {
     )
   if (invitation) return <Join />
   if (location.pathname === '/consent') return <Consent />
-  return <Studio offline={unreachable(error)} />
+  return <Studio offline={unreachable(error)} expired={expired} />
 }
 import { Captures } from './Captures'
 function StudioTheme() {
@@ -194,7 +199,7 @@ function subscribe(change: () => void) {
     window.removeEventListener('offline', change)
   }
 }
-function Studio({ offline }: { offline: boolean }) {
+function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine)
   const { data: release } = useQuery({
     queryKey: ['release'],
@@ -449,7 +454,16 @@ function Studio({ offline }: { offline: boolean }) {
           {(offline || !online) && (
             <div className="row offlineNote" role="status">
               <CloudOff size={16} />
-              You’re offline. Page edits are kept on this device.
+              {expired ? (
+                <span>
+                  Your login has expired. Page edits are kept on this device.{' '}
+                  <TextLink href="/" target="_blank" rel="noopener">
+                    Sign in again
+                  </TextLink>
+                </span>
+              ) : (
+                'You’re offline. Page edits are kept on this device.'
+              )}
             </div>
           )}
           <div className="panes">

@@ -9,7 +9,7 @@ import { origin } from './identity'
 import { db, rootDB } from '../../packages/db'
 import { Problem, save } from '../../packages/core/service'
 import { dismissPersonal } from '../../packages/core/tasks-dav'
-import { getConnInfo } from '@hono/node-server/conninfo'
+import { clientAddress } from './client'
 import {
   resources,
   etag,
@@ -324,7 +324,7 @@ app.all('/dav/*', async (c) => {
   if (method === 'OPTIONS') return c.body(null, 204)
   if (c.req.header('origin') && c.req.header('origin') !== origin) return c.body(null, 403)
   let parsed: ReturnType<typeof davRequest>
-  const peer = c.env ? (getConnInfo(c).remote.address ?? 'local') : 'local'
+  const peer = clientAddress(c)
   if (await throttle.blocked(peer)) return c.body(null, 429, { 'Retry-After': '60' })
   try {
     const { user, token } = basic(c.req.header('authorization'))

@@ -340,6 +340,10 @@ kbd {
   font-size: 17px;
   font-weight: 600;
 }
+/* An open dialog turns off the rest of the page, but messages can still be used. */
+[data-sonner-toast] {
+  pointer-events: auto;
+}
 .overlay,
 .scrim {
   position: fixed;

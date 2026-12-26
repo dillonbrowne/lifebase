@@ -14,6 +14,8 @@ import { changesContent, operation } from '../../packages/operations/registry'
 import { action, workspaceAction } from '../../packages/contracts/permissions'
 import { anyPermission, globalPermission } from '../../packages/permissions/policy'
 import { log, observeRequest } from '../../packages/observability'
+import { runtime } from '../../packages/db/runtime'
+import { requireAccess } from './access'
 
 type Env = {
   Variables: { actor: string; scope: string; requestId: string; operation?: string; verifiedAt?: number }
@@ -75,6 +77,7 @@ app.use('*', (c, next) =>
     operation: c.var.operation,
   })),
 )
+if (runtime.access) app.use('*', requireAccess(runtime.access))
 app.onError((err, c) => {
   if (err instanceof Problem) return fail(c, err.status, err.message)
   if (err instanceof z.ZodError) return invalid(c, err)

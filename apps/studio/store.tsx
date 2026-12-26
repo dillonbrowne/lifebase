@@ -53,7 +53,7 @@ import {
 import { navigate } from './navigation'
 import type { Workspace, Definition, Entry, Patch, Settings, Input } from '../../packages/contracts'
 import { day } from '../../packages/contracts'
-import { Lifebase, ApiError } from '../../packages/sdk'
+import { Lifebase, ApiError, gatewayLogin } from '../../packages/sdk'
 export const api = new Lifebase()
 export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -250,10 +250,20 @@ export function activeById(w: Workspace, id: string, kind?: string) {
   const row = visibleRows(w).byId.get(id)
   return !kind || row?.kind === kind ? row : undefined
 }
-/** The request never got an answer: no signal, or the server is down. */
+/** The request never got to Lifebase: no signal, the server is down, or a login in front expired. */
 export const unreachable = (err: unknown) =>
-  err instanceof TypeError && /fetch|load failed|network/i.test(err.message)
+  gatewayLogin(err) || (err instanceof TypeError && /fetch|load failed|network/i.test(err.message))
 export function problem(err: unknown) {
+  if (gatewayLogin(err)) {
+    // An open form covers the notice in the page, so this stays until the login works again.
+    toast.error('Sign in again to continue', {
+      id: 'gateway',
+      duration: Infinity,
+      description: 'Your changes are still here. Save them after signing in.',
+      action: { label: 'Sign in', onClick: () => window.open('/', '_blank', 'noopener') },
+    })
+    return
+  }
   if (unreachable(err)) {
     toast.error('Can’t reach Lifebase', {
       id: 'unreachable',

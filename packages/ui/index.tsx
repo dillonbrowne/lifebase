@@ -96,6 +96,11 @@ export function Dialog({
           ref={sheet}
           className={cn('modal', wide && 'wide')}
           aria-describedby={undefined}
+          onInteractOutside={(e) => {
+            const { target } = e.detail.originalEvent
+            // Messages sit above the dialog. Using one must not close it.
+            if (target instanceof Element && target.closest('[data-sonner-toaster]')) e.preventDefault()
+          }}
           onInput={() => {
             edited.current = true
           }}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { accessSettings } from '../cloudflare-access'
 
 const role = z.enum(['all', 'api', 'worker', 'migrate', 'maintenance'])
 const pool = (fallback: number, minimum = 1) =>
@@ -42,6 +43,7 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
     jobs: pool(3, 2).parse(env['LIFEBASE_JOB_POOL']),
     api: mode === 'all' || mode === 'api',
     background: mode === 'all' || mode === 'worker',
+    access: accessSettings(env),
     snapshotDays: z.coerce
       .number()
       .int()

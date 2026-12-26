@@ -1,4 +1,4 @@
-import { getConnInfo } from '@hono/node-server/conninfo'
+import { clientAddress } from './client'
 import { bodyLimit } from 'hono/body-limit'
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { z } from 'zod'
@@ -83,7 +83,7 @@ for (const path of [
     const options = c.req.method === 'OPTIONS'
     if (options && !c.req.header('authorization')) return c.body(null, 200)
     if (!options && c.req.method !== 'POST') return c.body(null, 405)
-    const peer = c.env ? (getConnInfo(c).remote.address ?? 'local') : 'local'
+    const peer = clientAddress(c)
     if (await throttle.blocked(peer)) return c.body(null, 429, { 'Retry-After': '60' })
     try {
       const { user, token } = basic(c.req.header('authorization'))

@@ -95,6 +95,8 @@ type Event =
   | 'backup.state_error'
   | 'auth.connection_error'
   | 'auth.delivery_error'
+  | 'access.denied'
+  | 'access.keys_unavailable'
   | 'db.maintenance'
   | 'monitor.failed'
   | 'studio.error'

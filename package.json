@@ -41,7 +41,7 @@
     "test:phone": "node --import tsx tests/phone.mjs",
     "test:permissions": "node tests/permissions-ui.mjs",
     "test:modules": "node --import tsx tests/modules-isolated.mjs && node --import tsx tests/inventory.mjs",
-    "test:passwordless": "node --import tsx tests/passwordless.mjs && node --import tsx tests/email-only.mjs",
+    "test:passwordless": "node --import tsx tests/passwordless.mjs && node --import tsx tests/email-only.mjs && node --import tsx tests/cloudflare-access.mjs",
     "test:backups": "node tests/backups.mjs",
     "test:feedback": "node tests/feedback.mjs",
     "test:browsers": "node tests/feedback.mjs --cross",

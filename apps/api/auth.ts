@@ -23,6 +23,7 @@ import {
   mcpAccess,
   origin,
 } from './identity'
+import { signedOut } from './access'
 import { member } from '../../packages/permissions'
 import { authorize, freeze, restrictions } from '../../packages/permissions/policy'
 import { keyInfo, keyInput, editCredential } from '../../packages/contracts/permissions'
@@ -76,12 +77,7 @@ app.use('/api/*', async (c, next) => {
     return fail(c, 403, 'Invalid origin')
   if (!password && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '') && !process.env['LIFEBASE_URL'])
     return fail(c, 403, 'Configure LIFEBASE_PASSWORD')
-  if (
-    ['/api/login', '/api/v1/account/options', '/api/v1/account/setup', '/api/v1/shared'].includes(
-      c.req.path,
-    )
-  )
-    return next()
+  if (signedOut.includes(c.req.path)) return next()
   let user: Principal
   let authenticated = false
   if (authorization !== undefined) {

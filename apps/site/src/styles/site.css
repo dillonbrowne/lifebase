@@ -533,12 +533,6 @@ body .nav__actions .nav__star {
   color: var(--muted);
   line-height: 1.5;
 }
-@media (min-width: 801px) {
-  /* Give the module list the remaining space when only two items finish a row. */
-  .highlights li:last-child:nth-child(3n + 2) {
-    grid-column: span 2;
-  }
-}
 @media (max-width: 800px) {
   .highlights {
     grid-template-columns: 1fr;

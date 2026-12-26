@@ -1,7 +1,7 @@
 ---
 import Brand from './Brand.astro'
 import Action from './Action.astro'
-import { Menu, Star } from 'lucide-react'
+import { Menu, Star, X } from 'lucide-react'
 import { url, doc, repo, stars, version } from '../lib/product'
 const links = [
   ['AI', url('ai/')],
@@ -17,7 +17,7 @@ const links = [
       Skip to content
     </a>
     <Brand />
-    <nav class="nav__links" aria-label="Main">
+    <nav id="main-links" class="nav__links" aria-label="Main">
       {links.map(([label, href]) => (
         <div class="nav__item">
           <a
@@ -51,8 +51,49 @@ const links = [
       </a>
       <Action />
     </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+    <button
+      class="nav__toggle"
+      type="button"
+      aria-controls="main-links"
+      aria-expanded="false"
+      aria-label="Menu"
+    >
       <Menu size={21} />
+      <X size={21} />
     </button>
   </div>
 </header>
+
+<style>
+  .nav__toggle[aria-expanded='false'] :global(svg:last-child),
+  .nav__toggle[aria-expanded='true'] :global(svg:first-child) {
+    display: none;
+  }
+</style>
+
+<script>
+  const header = document.querySelector<HTMLElement>('header.nav')
+  const toggle = header?.querySelector<HTMLButtonElement>('.nav__toggle')
+  if (!header || !toggle) throw Error('Missing site navigation')
+  const setOpen = (open: boolean) => {
+    header.classList.toggle('is-open', open)
+    document.body.classList.toggle('nav-locked', open)
+    toggle.setAttribute('aria-expanded', String(open))
+    for (const el of document.querySelectorAll<HTMLElement>('body > main, body > footer'))
+      el.inert = open
+    if (open) header.querySelector<HTMLAnchorElement>('.nav__links a')?.focus()
+  }
+  toggle.addEventListener('click', () => setOpen(!header.classList.contains('is-open')))
+  header.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a[href]')) setOpen(false)
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && header.classList.contains('is-open')) {
+      setOpen(false)
+      toggle.focus()
+    }
+  })
+  matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
+    if (event.matches) setOpen(false)
+  })
+</script>

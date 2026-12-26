@@ -17,7 +17,7 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 - Register a new guide once in `apps/site/src/lib/guides.ts`. The navigation, typed links, sitemap and search index follow that list. Use synthetic screenshots under `docs/images/`. Unlisted guides, duplicate routes and broken links fail the build or browser checks.
 - Edit features in `apps/site/src/lib/features.ts` and copy each row to the README. Give a feature one description of up to 70 characters and leave the detail to its guide. Tests compare both lists, and a new module has to be added to them.
 - Edit module metadata in `packages/module-sdk/library.ts`, core collections in `packages/core/seed.ts` and layouts in `packages/contracts`. The catalog reads those definitions directly. Check each linked vendor source before changing a comparison in `apps/site/src/lib/features.ts`.
-- Reuse Astro components under `src/components` and the shared `@lifebase/ui` controls. Site styles live under `src/styles`. The vendored presentation assets in `public/` are the Taste system, layout, UI, motion, fluted-glass effect and two moments. The build needs no locally installed design skills.
+- Reuse Astro components under `src/components` and the shared `@lifebase/ui` controls. Site styles live under `src/styles` and `public/`. Navigation and tour behavior live with their components. Only the homepage loads `home.css`, `home.js`, the fluted-glass effect and the two animated sections.
 
 ## Star button
 

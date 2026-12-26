@@ -216,6 +216,8 @@ try {
         continue
       await page.goto(host + route)
       await page.evaluate(() => document.fonts.ready)
+      if (await page.locator('main [data-placeholder]').count())
+        errors.add(`Visible placeholder on ${route}`)
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))
         errors.add(`${width}px overflow: ${route}`)
       for (const id of await page.evaluate(() =>
@@ -245,6 +247,11 @@ try {
       )
         await page.screenshot({ path: `${out}/${width}-${slug.replaceAll('/', '-') || 'home'}.png` })
       if (!slug) {
+        assert(await page.locator('.hero__window .loop-pause').isHidden(), 'Reduced motion')
+        assert(
+          await page.locator('#inventory img[loading="lazy"]').count(),
+          'Inventory images stay lazy',
+        )
         assert(
           await page.evaluate(
             () =>
@@ -259,11 +266,19 @@ try {
         await page.getByText('Sunday pancakes').waitFor()
         await tab.press('ArrowRight')
         await page.locator('#preview-2').waitFor()
+        await page.keyboard.press('Home')
+        assert.equal(await page.locator('#tour [role=tab]:focus').getAttribute('id'), 'tab-0')
         if (width === 390) {
           const menu = page.getByRole('button', { name: 'Menu', exact: true })
           await menu.click()
           assert(await page.locator('.nav__star').isVisible(), 'Star button in the phone menu')
+          assert(await page.locator('.nav__links a:focus').count(), 'Focus enters the menu')
+          assert(await page.locator('main').evaluate((el) => el.inert))
           await audit('Phone menu')
+          await page.keyboard.press('Escape')
+          assert(await menu.evaluate((el) => document.activeElement === el))
+          assert(!(await page.locator('main').evaluate((el) => el.inert)))
+          await menu.click()
           await page.locator('.nav__links').getByText('Compare').click()
           await page.waitForURL(host + base + 'compare/')
         }
@@ -311,6 +326,15 @@ try {
   await page.goto(host + base + '#ownership')
   await page.locator('.mo-cr.is-on').first().waitFor()
   await audit('Animated product tour')
+  await page.goto('about:blank')
+  await page.goto(host + base)
+  await page.locator('.hero.is-entered').waitFor()
+  await audit('Homepage after entrance')
+  await page.locator('.hero__window[data-fx-mounted]').waitFor()
+  if (!(await page.locator('.hero__window[data-fx-fallback]').count())) {
+    await page.getByRole('button', { name: 'Pause animation', exact: true }).click()
+    await page.getByRole('button', { name: 'Play animation', exact: true }).click()
+  }
   const staticPage = await browser.newPage({
     javaScriptEnabled: false,
     viewport: { width: 390, height: 844 },

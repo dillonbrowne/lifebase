@@ -55,8 +55,14 @@ import { url, doc, version, objects, layouts } from '../lib/product'
             <Action secondary href={url('ai/')}>How the AI works</Action>
           </div>
         </div>
-        <div class="hero__window" data-fx="fluted-glass" data-fx-seed="7" data-fx-still>
+        <div class="hero__window" data-fx="fluted-glass" data-fx-seed="7">
           <StudioImage hero />
+          <button type="button" class="loop-pause" aria-label="Pause animation" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 2h3v12H4zm5 0h3v12H9z"></path>
+              <path d="M3 1l11 7-11 7z"></path>
+            </svg>
+          </button>
         </div>
       </div>
     </div>

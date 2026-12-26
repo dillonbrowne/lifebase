@@ -1,9 +1,4 @@
-/*
-  taste-skill system.css - the one system for the page. Link it first, then assets/ui/cards.css (the
-  feature card, its panel and the fragment placements), then set the palette (--p-*), the fonts and
-  the radius set on :root in the page (node scripts/start.mjs prints that block).
-  Do not add a second grid, spacing scale, type scale, radius scale, button or card style.
-*/
+/* Shared site layout and controls. The Lifebase palette and fonts live in src/styles/site.css. */
 
 /* ---------------------------------------------------------------- tokens */
 :root {
@@ -24,9 +19,7 @@
   --p-inv-accent-ink: #111111;
   --p-inv-action: #ffffff;
   --p-inv-action-ink: #111111;
-  /* the lit ground behind UI and in the closing band (references/cards.md), one per page, tech pages only
-     (none on kind other, which is flat): <html data-ground="sand|sky|sage|painting">. system.js gives it to every ground
-     that holds UI, on light and dark pages alike; --hue on one panel changes only its accent */
+  /* Background palette for panels and the closing band. */
   --ground-bg: #d9ccb7; --ground-surface: #e9e0d2; --ground-ink: #2a2622; --ground-muted: #5a534a; --ground-accent: #a8794a;
 
   /* fonts */
@@ -59,7 +52,7 @@
   --section: 40px;      /* only a .section outside main (the kit's demo pages); every main > section and
                            footer.closing take --padt and --padb */
   --section-band: 56px; /* the same for an older footer outside footer.closing */
-  --head-gap: 48px;     /* the one heading-to-content gap, 32 on a phone (layout.css reads it as --ly-head-gap) */
+  --head-gap: 48px;
   --card-pad: 16px;     /* card padding (cards.css sets its own for cards with a panel) */
   --card-gap: 16px;     /* gap between cards */
 
@@ -86,7 +79,7 @@
   --nav-h: var(--nav);  /* the older name, kept for the kit's files */
   --icon: 16px;         /* small icons: socials, menu chevrons, mono brand marks */
 
-  /* motion: the one UI ease-out (motion.css --m-ease and ui/base.css --u-ease read it; references/motion.md) */
+  /* motion */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --dur: 180ms;
 }
@@ -510,11 +503,7 @@ html[data-buttons="arrow"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='
 /* cards.css (linked after this file) sets .card { gap: 0 } for feature cards; a plan keeps its 16px rows */
 .card.card--plan { gap: var(--s-4); }
 
-/* ---------------------------------------------------------------- visuals: panels and frames
-   A card's .panel (the inset visual), .stage and the placements (.at-corner, .at-rise, .at-over,
-   .at-right, .at-center, .stage--fade-*) come from assets/ui/cards.css (references/cards.md).
-   This file adds the frames (hero, split, square, closing band) and lets a .stage work inside them.
-   The grounds' colours: system.js lights every ground that holds UI (see there). */
+/* ---------------------------------------------------------------- visuals: panels and frames */
 :not(.card) > .panel { border-radius: var(--p-r, var(--r-md)); }   /* a panel on its own: four round corners */
 .menu-card .panel { --p-h: 160px; }
 .frame {
@@ -602,8 +591,6 @@ html:not([data-tone="dark"]) :is(.frame--cta, .frame--lit, .footer--statement) {
 @media (max-width: 639px) {
   .frame--hero:has(> .stage) { aspect-ratio: 1; }
   .frame > .stage > :is(.at-over, .at-over-l) { display: none; }
-  /* phone: cards.css sets a fragment 16px in on both sides, and system.js holds every loop on its
-     finished picture, so no pause button lands on the UI */
 }
 /* a small object on a focal tile (.at-center): its true width (--w, 288px for the slider), narrowed
    on a small panel so 24px of ground always shows on both sides (a span-4 panel is 304px at 1280) */
@@ -618,10 +605,8 @@ html:not([data-tone="dark"]) :is(.frame--cta, .frame--lit, .footer--statement) {
 .hero-stage__row > * { flex: none; max-width: 100%; }
 @container hero-stage (max-width: 1060px) { .hero-stage__row > :nth-child(n + 3) { display: none; } }
 @container hero-stage (max-width: 740px)  { .hero-stage__row > :nth-child(n + 2) { display: none; } }
-/* the pause button on every visual that moves by itself for more than 5 s (WCAG 2.2.2): ui.js adds it
-   to a loop when it starts to move, system.js to the hero's ground. Write a button.loop-pause into
-   the frame only for a loop of your own (hero-cycle). The same solid 32px disc in the page colours as
-   assets/ui/base.css's, 12px in from the bottom-right corner, with a 44px hit area. */
+/* Animated hero: 32px control with a 44px hit area. */
+.loop-pause[hidden], .loop-pause.is-paused path:first-child, .loop-pause:not(.is-paused) path:last-child { display: none; }
 .loop-pause {
   position: absolute; right: 12px; bottom: 12px; z-index: 6; display: grid; place-items: center;
   width: 32px; height: 32px; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
@@ -855,7 +840,7 @@ html:not([data-tone="dark"]) :is(.frame--cta, .frame--lit, .footer--statement) {
 }
 .tab:hover { color: var(--ink); border-color: var(--line-strong); }
 .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-/* the panel shown at load is there on the first frame (MO-62); system.js fades a chosen one in */
+/* Tour.astro fades in the panels after a selection. */
 [role="tabpanel"][hidden] { display: none; }
 
 /* ---------------------------------------------------------------- pricing */
@@ -1295,10 +1280,6 @@ main > .photo-band--hero:first-child > .photo-band__text { padding-top: calc(var
   --muted: color-mix(in oklab, var(--p-accent-ink) 82%, var(--p-accent)); --card: var(--surface);
   --action: var(--p-accent-ink); --action-ink: var(--p-accent); background: var(--bg); color: var(--ink); }
 .ground-brand { --line: color-mix(in oklab, var(--ink) 16%, transparent); --line-strong: color-mix(in oklab, var(--ink) 30%, transparent); }
-
-/* a [bracketed placeholder] or a "(sample)" tag left in visible text: system.js marks it so it shows
-   in every screenshot; nothing like it ships (copy.md) */
-[data-placeholder] { outline: 2px dashed #d92d20; outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- highlight + entrance + motion */
 /* data-hl (older markup) is plain ink from the first frame: nothing on the page changes colour on load

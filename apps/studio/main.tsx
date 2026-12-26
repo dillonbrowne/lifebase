@@ -12,6 +12,7 @@ import {
   TextLink,
 } from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
+import { deviceStorage, tabStorage } from '../../packages/ui/storage'
 import { workspaceRecovery } from './workspace-recovery'
 import {
   useEffect,
@@ -87,10 +88,9 @@ import './style.css'
 import './touch.css'
 const Page = lazy(() => import('./Page'))
 const code = /^#\/pair\/([\w-]{43})$/.exec(location.hash)?.[1]
-if (code) {
-  sessionStorage.setItem('devicePair', code)
-  window.history.replaceState(null, '', '/')
-}
+if (code) window.history.replaceState(null, '', '/')
+const pairingFailed = !!code && !tabStorage.set('devicePair', code)
+if (pairingFailed) tabStorage.set('devicePair', null)
 const titles: Record<string, string> = {
   home: 'Home',
   trash: 'Trash',
@@ -187,7 +187,7 @@ function StudioTheme() {
     root.dataset['accent'] =
       appearance.accent === 'Mono' ? 'Mono' : color === accents.Forest ? 'Forest' : 'Custom'
     // Read by public/theme.js, so the next visit starts in the right colors.
-    localStorage.setItem('theme', appearance.theme)
+    deviceStorage.set('theme', appearance.theme)
     const paint = () => {
       const color = getComputedStyle(root).backgroundColor
       for (const meta of document.querySelectorAll('meta[name=theme-color]'))
@@ -248,7 +248,7 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   const view = w.views.find((v) => v.id === id && screen === 'view')
   const def = w.objects.find((x) => x.slug === (view?.kind ?? r?.kind ?? id))
   const split = s.split !== id ? activeById(w, s.split) : undefined
-  const inbox = all.filter((x) => x.tags.includes('inbox'))
+  const inbox = useMemo(() => all.filter((x) => x.tags.includes('inbox')), [all])
   const list =
     screen === 'inbox'
       ? inbox
@@ -256,7 +256,9 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
         ? w.records.filter((x) => x.trashed)
         : screen === 'recent'
           ? recentRecords(all)
-          : all.filter((x) => subset.has(x.id))
+          : subset.size
+            ? all.filter((x) => subset.has(x.id))
+            : []
   const title =
     r?.title ?? view?.label ?? space?.name ?? def?.label ?? titles[screen] ?? 'Page unavailable'
   // Only the scan shortcut depends on module availability. Toggling inventory in
@@ -311,7 +313,7 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   const captureRoute = screen === 'capture' ? capture : ''
   useEffect(() => {
     close()
-    if (sessionStorage.getItem('devicePair')) show('settings', 'Device sync')
+    if (tabStorage.get('devicePair')) show('settings', 'Device sync')
     if (screen === 'capture' || screen === 'search') {
       history.replace('/home')
       window.requestAnimationFrame(() => show(screen, captureRoute))
@@ -469,13 +471,13 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
               <CloudOff size={16} />
               {expired ? (
                 <span>
-                  Your login has expired. Page edits are kept on this device.{' '}
+                  Your login has expired.{' '}
                   <TextLink href="/" target="_blank" rel="noopener">
                     Sign in again
                   </TextLink>
                 </span>
               ) : (
-                'You’re offline. Page edits are kept on this device.'
+                'You’re offline. Check the save status before closing this tab.'
               )}
             </div>
           )}
@@ -611,6 +613,10 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   )
 }
 function Messages() {
+  useEffect(() => {
+    if (pairingFailed)
+      toast.error('Allow session storage in this browser, then scan the pairing code again.')
+  }, [])
   // The bottom of a phone holds the navigation, form buttons and the keyboard.
   const phone = useCompact()
   return (
@@ -645,10 +651,9 @@ trackVisibleArea()
 document.addEventListener('touchstart', () => {}, { passive: true })
 // An update can remove a file this copy of the app still points to. Start again on the new one.
 window.addEventListener('vite:preloadError', () => {
-  const last = Number(sessionStorage.getItem('reloaded'))
+  const last = Number(tabStorage.get('reloaded'))
   if (Date.now() - last < 60_000) return
-  sessionStorage.setItem('reloaded', String(Date.now()))
-  location.reload()
+  if (tabStorage.set('reloaded', String(Date.now()))) location.reload()
 })
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('/sw.js').catch(() => {})

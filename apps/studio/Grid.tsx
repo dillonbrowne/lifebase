@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { deviceStorage } from '../../packages/ui/storage'
+import { z } from 'zod'
 import { findFeature } from '../../packages/contracts/features'
 import type { Entry } from '../../packages/contracts'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -10,6 +12,7 @@ import { RecordSummary } from './records/RecordSummary'
 import { TaskCheck, Actions } from './Home'
 import { useCapabilities } from './Capabilities'
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table'
+const columnSizes = z.record(z.string(), z.number().positive())
 export function Grid({
   d,
   rows,
@@ -33,8 +36,8 @@ export function Grid({
   const boxes = !compact || choosing
   const selected = selectable.filter((r) => selection.includes(r.id))
   const key = `${api.namespace}grid:${d.slug}:${location.hash.includes('/view/') ? v.id : 'default'}`
-  const [sizes, resize] = useState<Record<string, number>>(() =>
-    JSON.parse(localStorage.getItem(key) ?? '{}'),
+  const [sizes, resize] = useState<Record<string, number>>(
+    () => deviceStorage.access((s) => columnSizes.parse(JSON.parse(s.getItem(key) ?? '{}'))) ?? {},
   )
   function apply(patch: { trashed?: boolean; favorite?: boolean }) {
     run(
@@ -160,7 +163,7 @@ export function Grid({
     onColumnSizingChange: (updater) => {
       const next = typeof updater === 'function' ? updater(sizes) : updater
       resize(next)
-      localStorage.setItem(key, JSON.stringify(next))
+      deviceStorage.set(key, JSON.stringify(next))
     },
   })
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual measures the rows in this scroll region.

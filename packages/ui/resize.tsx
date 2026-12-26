@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react'
+import { deviceStorage } from './storage'
 export function usePanelWidth(key: string, min: number, max: number, initial: number) {
-  const [width, set] = useState(() => Number(localStorage.getItem(key)) || initial)
+  const [width, set] = useState(() => {
+    const stored = Number(deviceStorage.get(key))
+    return stored >= min && stored <= max ? stored : initial
+  })
   const start = useRef({ x: 0, width })
   function change(next: number) {
     const value = Math.round(Math.max(min, Math.min(max, next)))
     set(value)
-    localStorage.setItem(key, String(value))
+    deviceStorage.set(key, String(value))
   }
   return {
     width,

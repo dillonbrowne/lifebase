@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tabStorage } from '../../packages/ui/storage'
 import { isFinancial, findFeature } from '../../packages/contracts/features'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Smartphone } from 'lucide-react'
@@ -226,9 +227,9 @@ export function Sync() {
   const [issued, reveal] = useState<Awaited<ReturnType<typeof api.issueConnection>>>()
   const [busy, wait] = useState(false)
   const [qr, setQr] = useState('')
-  const [pairing, setPairing] = useState(() => sessionStorage.getItem('devicePair'))
+  const [pairing, setPairing] = useState(() => tabStorage.get('devicePair'))
   function clearPairing() {
-    sessionStorage.removeItem('devicePair')
+    tabStorage.set('devicePair', null)
     setPairing(null)
   }
   const options =

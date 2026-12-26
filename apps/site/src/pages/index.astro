@@ -24,6 +24,7 @@ import { features, featureCount } from '../lib/features'
 import { questions } from '../lib/questions'
 import { about, answers } from '../lib/schema'
 import { summary } from '../lib/markdown'
+import { description } from '../lib/share'
 import { audiences, retrieval, tools } from '../lib/ai'
 import { url, doc, version, objects, layouts } from '../lib/product'
 ---
@@ -31,8 +32,8 @@ import { url, doc, version, objects, layouts } from '../lib/product'
 <Site
   home
   schema={[about(summary), answers(questions)]}
-  title="Lifebase · AI-native second brain, self-hosted"
-  description="An open source second brain for your life and your AI agents. Search by meaning with pgvector, connect agents over MCP and sync your phone, all on your own server."
+  title="Lifebase — An open source second brain"
+  description={description}
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
     <div class="wrap">
@@ -42,17 +43,17 @@ import { url, doc, version, objects, layouts } from '../lib/product'
             <span>v{version}</span> Release notes <ChevronRight size={14} />
           </a>
           <h1 id="hero-h">
-            An AI-native second brain
+            A second brain
             <br />
-            <span>for your life.</span>
+            <span>on your own server.</span>
           </h1>
           <p class="hero__lead">
-            Keep your notes, people, plans and money in one place, and find anything by what it means.
-            Use it yourself, give it to your AI agents, or share it. It runs on your own server.
+            Keep notes, tasks and contacts together. Sync with the apps built into iOS, search by meaning
+            and choose what AI agents can see. Free and open source.
           </p>
           <div class="btn-row">
-            <Action />
-            <Action secondary href={url('ai/')}>How the AI works</Action>
+            <Action>Install Lifebase</Action>
+            <Action secondary href="#tour">Take the tour</Action>
           </div>
         </div>
         <div class="hero__window" data-fx="fluted-glass" data-fx-seed="7">
@@ -70,8 +71,8 @@ import { url, doc, version, objects, layouts } from '../lib/product'
   <section id="who" class="section" aria-labelledby="who-h">
     <div class="wrap">
       <div class="section-head">
-        <h2 id="who-h">For you, your agents, or both</h2>
-        <p>One set of notes, people and plans. You decide who works in it.</p>
+        <h2 id="who-h">Your workspace, with or without AI</h2>
+        <p>You can give an agent access to a project and keep your personal notes private.</p>
       </div>
       <div class="grid who">
         {audiences.map(([title, body], i) => {
@@ -91,12 +92,12 @@ import { url, doc, version, objects, layouts } from '../lib/product'
     <div class="wrap">
       <div class="grid phone-sync">
         <div class="section-head span-5">
-          <h2 id="search-h">Ask for it the way you remember it</h2>
+          <h2 id="search-h">Find a book without remembering the title</h2>
           <p>
-            Lifebase searches by meaning with pgvector, inside the same PostgreSQL database as your
-            records. The model is included and runs on your server.
+            Remember who recommended it or what you talked about? Search in your own words. Lifebase
+            finds related notes and records even when the words don’t match.
           </p>
-          <p>There is no API key, no per-search charge and no separate vector database.</p>
+          <p>The included model runs on your server with PostgreSQL and pgvector. No API key needed.</p>
           <a class="link" href={url('ai/')}>
             See how search works <ArrowRight size={17} />
           </a>

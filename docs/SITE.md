@@ -19,6 +19,21 @@ Open the local address Astro prints, normally `http://localhost:4321/`. For a pr
 - Edit module metadata in `packages/module-sdk/library.ts`, core collections in `packages/core/seed.ts` and layouts in `packages/contracts`. The catalog reads those definitions directly. Check each linked vendor source before changing a comparison in `apps/site/src/lib/features.ts`.
 - Reuse Astro components under `src/components` and the shared `@lifebase/ui` controls. Site styles live under `src/styles` and `public/`. Navigation and tour behavior live with their components. Only the homepage loads `home.css`, `home.js`, the fluted-glass effect and the two animated sections.
 
+## Sharing Lifebase
+
+Paste `https://lifebase.dev/` into a message or a link post. For a specific topic, share the page itself. Each guide, comparison and use case has its own preview. For example, [iPhone sync](https://www.lifebase.dev/use-cases/iphone-sync/) opens directly to the setup options.
+
+For a post or profile that takes an image upload, save the JPEG that fits:
+
+- [Link preview, 1200 × 630](https://www.lifebase.dev/share/lifebase.jpg)
+- [Square post, 1080 × 1080](https://www.lifebase.dev/share/square.jpg)
+- [Profile header, 1500 × 500](https://www.lifebase.dev/share/header.jpg)
+- [Reddit community banner, 1920 × 256](https://www.lifebase.dev/share/reddit.jpg)
+
+Suggested alt text: “Lifebase — Your self-hosted second brain. Sunrise over a forested valley.”
+
+Astro builds the images from Studio’s valley artwork, the logo and the local site fonts. Edit short labels in `apps/site/src/lib/share.ts`. The site tests check the metadata and actual image files without running any page scripts. Messaging apps may cache earlier previews.
+
 ## Star button
 
 The header links to the GitHub repository and shows its star count. CI reads the count before each production build and passes it as `SITE_STARS`, so it updates when the site deploys and pages request nothing from GitHub. The number is hidden when the count is zero or missing. Preview it with `SITE_STARS=1234 pnpm site:dev`.

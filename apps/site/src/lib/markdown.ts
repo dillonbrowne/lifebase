@@ -11,7 +11,7 @@ import {
   tools,
 } from './ai'
 import { alternatives, checked } from './alternatives'
-import { catalog, collectionTools, doc, library, repo, url } from './product'
+import { catalog, collectionTools, doc, repo, url } from './product'
 import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
 import { groups, linked, pages } from './docs'
 import { questions } from './questions'
@@ -80,8 +80,8 @@ const product: Page[] = [
   },
   {
     path: url('features/'),
-    title: 'Lifebase features and modules',
-    note: 'Every feature, what each phone connection syncs, and the built-in modules.',
+    title: 'All Lifebase features',
+    note: 'Every feature in one line, what each phone connection syncs and what each module stores.',
     body: [
       ...features.flatMap(({ name, summary, items }) => [
         `## ${name}`,
@@ -93,7 +93,7 @@ const product: Page[] = [
         ['Connection', ...syncColumns],
         syncMethods.map((cells) => cells.map((text) => text || 'Not included')),
       ),
-      `## Collections and ${library.length} built-in modules`,
+      '## What each module stores',
       ...catalog.map(
         (item) =>
           `### ${item.name}\n\n${item.summary}\n\n${list(

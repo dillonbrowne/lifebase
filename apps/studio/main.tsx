@@ -50,7 +50,7 @@ import { inventoryObject, placeType } from '../../packages/contracts/inventory'
 import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { closeDrawer, Sidebar, setCollapsed, useDesktop } from './Sidebar'
-import { Brand } from './Brand'
+import { AccountScreen } from './AccountScreen'
 import { OfflineReader } from './Offline'
 import { repository } from './issues'
 import { startMeasurements } from './telemetry'
@@ -113,22 +113,18 @@ function Session() {
   })
   if (gatewayLogin(error))
     return (
-      <main className="accountScreen">
-        <div className="login stack">
-          <Brand />
-          <h1>Sign in again</h1>
-          <p>The login in front of Lifebase has expired.</p>
-          <Button onClick={() => location.reload()}>Continue</Button>
-        </div>
-      </main>
+      <AccountScreen title="Sign in again">
+        <p>The login in front of Lifebase has expired.</p>
+        <Button onClick={() => location.reload()}>Continue</Button>
+      </AccountScreen>
     )
   if (error instanceof ApiError && error.status === 401) return <SignIn />
   if (error instanceof ApiError && [403, 409].includes(error.status))
     return (
-      <main className="login stack">
+      <AccountScreen>
         <p>{error.message}</p>
         <Button onClick={() => location.assign('/')}>Reload workspace</Button>
-      </main>
+      </AccountScreen>
     )
   if (!data && !navigator.onLine)
     return (
@@ -138,13 +134,14 @@ function Session() {
     )
   if (!data && error)
     return (
-      <div className="login stack">
-        <Brand compact />
-        {unreachable(error)
-          ? 'Can’t reach Lifebase. Check your connection, then try again.'
-          : error.message}
+      <AccountScreen>
+        <p>
+          {unreachable(error)
+            ? 'Can’t reach Lifebase. Check your connection, then try again.'
+            : error.message}
+        </p>
         <Button onClick={() => void refetch()}>Retry</Button>
-      </div>
+      </AccountScreen>
     )
   // The same mark index.html shows, so opening the app is one steady picture.
   if (!data)
@@ -600,9 +597,7 @@ function Messages() {
 }
 function Recovery() {
   return (
-    <main className="login stack">
-      <Brand compact />
-      <h2>Studio couldn’t display this page.</h2>
+    <AccountScreen title="Studio couldn’t display this page.">
       <Button onClick={() => location.assign('/')}>Return home</Button>
       <Button
         variant="outline"
@@ -612,7 +607,7 @@ function Recovery() {
       >
         Report a bug
       </Button>
-    </main>
+    </AccountScreen>
   )
 }
 const rootRoute = createRootRoute({ component: Root, notFoundComponent: Root, errorComponent: Recovery })

@@ -1,59 +1,14 @@
-import { createServer } from 'node:http'
-import { once } from 'node:events'
-import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { identityProvider } from './identity-provider.ts'
 
 export async function oidcFixture(alice, origin) {
-  const { publicKey, privateKey } = await generateKeyPair('RS256')
-  const jwk = { ...(await exportJWK(publicKey)), kid: 'fixture', alg: 'RS256', use: 'sig' }
-  let authorization
-  let challengeVerified = false
   let groups = ['writers']
   let email = 'verified@example.net'
-  const server = createServer(async (req, res) => {
-    res.setHeader('Content-Type', 'application/json')
-    const send = (data) => res.end(JSON.stringify(data))
-    if (req.url === '/.well-known/openid-configuration')
-      return send({
-        issuer,
-        authorization_endpoint: issuer + '/authorize',
-        token_endpoint: issuer + '/token',
-        jwks_uri: issuer + '/keys',
-        id_token_signing_alg_values_supported: ['RS256'],
-        response_types_supported: ['code'],
-        subject_types_supported: ['public'],
-      })
-    if (req.url === '/keys') return send({ keys: [jwk] })
-    if (req.url === '/token') {
-      const data = new URLSearchParams(await new Response(req).text())
-      challengeVerified =
-        data.get('code') === 'fixture-code' &&
-        createHash('sha256')
-          .update(data.get('code_verifier') ?? '')
-          .digest('base64url') === authorization.get('code_challenge')
-      const claims = {
-        name: 'Fixture editor',
-        email,
-        email_verified: true,
-        groups,
-      }
-      if (authorization.has('nonce')) claims.nonce = authorization.get('nonce')
-      const id_token = await new SignJWT(claims)
-        .setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
-        .setIssuer(issuer)
-        .setSubject(email)
-        .setAudience('test-app')
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(privateKey)
-      return send({ access_token: 'fixture', token_type: 'Bearer', expires_in: 300, id_token })
-    }
-    res.writeHead(404).end()
+  const provider = await identityProvider({
+    client: 'test-app',
+    claims: () => ({ sub: email, name: 'Fixture editor', email, email_verified: true, groups }),
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const issuer = 'http://127.0.0.1:' + server.address().port
+  const { issuer } = provider
   try {
     if (!alice)
       Object.assign(process.env, {
@@ -97,11 +52,7 @@ export async function oidcFixture(alice, origin) {
       )
       const start = await signIn.json()
       assert.equal(signIn.status, 200, JSON.stringify(start))
-      authorization = new URL(start.url).searchParams
-      assert.equal(authorization.get('code_challenge_method'), 'S256')
-      const callback = new URL(authorization.get('redirect_uri'))
-      callback.searchParams.set('state', authorization.get('state'))
-      callback.searchParams.set('code', 'fixture-code')
+      const callback = (await fetch(start.url, { redirect: 'manual' })).headers.get('location')
       const cookies = (res) =>
         res.headers
           .getSetCookie()
@@ -113,7 +64,6 @@ export async function oidcFixture(alice, origin) {
       })
       assert.equal(response.status, 302)
       assert.equal(response.headers.get('location'), origin + '/')
-      assert(challengeVerified)
       if (link) return
       if (!alice) {
         const setup = await fetch(origin + '/api/v1/sync', {
@@ -184,6 +134,6 @@ export async function oidcFixture(alice, origin) {
       'Local OIDC discovery, signed ID token, PKCE, domain, group removal and rejoin, explicit owner linking and private workspace passed',
     )
   } finally {
-    server.close()
+    provider.close()
   }
 }

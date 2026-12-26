@@ -1,94 +1,41 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
-import { createServer, request as forward } from 'node:http'
+import { request as forward } from 'node:http'
 import { chromium } from 'playwright'
-import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { auditPage } from './accessibility.ts'
+import { identityProvider, listen, seconds, signer } from './identity-provider.ts'
 import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 
 // A stand-in for Cloudflare: the team's login and signing keys, and the edge in front of
 // the public address. It follows Cloudflare's documentation, not a recorded session.
 const aud = '32eafc7626e974616deaf0dc3ce63d7bcbed58a2731e84d06bc3cdf1b53c4228'
-const client = 'c0ffee'
 const email = 'owner@example.org'
-const { publicKey, privateKey } = await generateKeyPair('RS256')
-const jwk = { ...(await exportJWK(publicKey)), kid: 'team', alg: 'RS256', use: 'sig' }
-const listen = async (handler) => {
-  const server = createServer(handler)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  return server
-}
-const sign = (claims, audience = aud, issuer = team, expires = '10m', key = privateKey) =>
-  new SignJWT(claims)
-    .setProtectedHeader({ alg: 'RS256', kid: 'team' })
-    .setIssuer(issuer)
-    .setAudience(audience)
-    .setIssuedAt()
-    .setExpirationTime(expires)
-    .sign(key)
 let verified
 let logins = 0
-let grant
-const oidc = '/cdn-cgi/access/sso/oidc/' + client
-const teamServer = await listen(async (req, res) => {
-  const url = new URL(req.url, team)
-  const json = (data) => {
-    res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify(data))
-  }
-  const go = (location) => res.writeHead(302, { location: String(location) }).end()
-  if (url.pathname === '/cdn-cgi/access/certs') return json({ keys: [jwk] })
-  if (url.pathname === '/cdn-cgi/access/login') {
-    logins++
-    const back = new URL('/cdn-cgi/access/authorized', edge)
-    back.searchParams.set('to', url.searchParams.get('to'))
-    return go(back)
-  }
-  if (url.pathname === oidc + '/.well-known/openid-configuration')
-    return json({
-      issuer: team + oidc,
-      authorization_endpoint: team + oidc + '/authorization',
-      token_endpoint: team + oidc + '/token',
-      jwks_uri: team + oidc + '/jwks',
-      userinfo_endpoint: team + oidc + '/userinfo',
-      id_token_signing_alg_values_supported: ['RS256'],
-      response_types_supported: ['code'],
-      subject_types_supported: ['public'],
-    })
-  if (url.pathname === oidc + '/jwks') return json({ keys: [jwk] })
-  if (url.pathname === oidc + '/authorization') {
-    grant = url.searchParams
-    const back = new URL(grant.get('redirect_uri'))
-    back.searchParams.set('state', grant.get('state'))
-    back.searchParams.set('code', 'one-time')
-    return go(back)
-  }
-  if (url.pathname === oidc + '/token') {
-    const data = new URLSearchParams(await new Response(req).text())
-    const challenge = createHash('sha256')
-      .update(data.get('code_verifier') ?? '')
-      .digest('base64url')
-    assert.equal(challenge, grant.get('code_challenge'))
-    const id_token = await sign(
-      {
-        sub: 'person',
-        email,
-        name: 'Alice',
-        ...(verified === undefined ? {} : { email_verified: verified }),
-        ...(grant.has('nonce') ? { nonce: grant.get('nonce') } : {}),
-      },
-      client,
-      team + oidc,
-    )
-    return json({ access_token: 'opaque', token_type: 'Bearer', expires_in: 300, id_token })
-  }
-  res.writeHead(404).end()
+const teamServer = await identityProvider({
+  client: 'c0ffee',
+  path: '/cdn-cgi/access/sso/oidc/c0ffee',
+  claims: () => ({
+    sub: 'person',
+    email,
+    name: 'Alice',
+    ...(verified === undefined ? {} : { email_verified: verified }),
+  }),
+  handle(url, { json, go }) {
+    if (url.pathname === '/cdn-cgi/access/certs') json({ keys: [teamServer.jwk] })
+    else if (url.pathname === '/cdn-cgi/access/login') {
+      logins++
+      const back = new URL('/cdn-cgi/access/authorized', edge)
+      back.searchParams.set('to', url.searchParams.get('to'))
+      go(back)
+    } else return false
+    return true
+  },
 })
-const team = `http://127.0.0.1:${teamServer.address().port}`
+const team = teamServer.origin
+const person = { iss: team, aud, email, type: 'app' }
 
 // The paths docs/CLOUDFLARE-ACCESS.md says to make public.
 const unprotected = [
@@ -106,7 +53,7 @@ const edgeServer = await listen(async (req, res) => {
     return res
       .writeHead(302, {
         location: url.searchParams.get('to'),
-        'set-cookie': `CF_Authorization=${await sign({ email, type: 'app' })}; HttpOnly; Path=/`,
+        'set-cookie': `CF_Authorization=${await teamServer.sign(person)}; HttpOnly; Path=/`,
       })
       .end()
   const headers = { ...req.headers }
@@ -131,7 +78,7 @@ const edgeServer = await listen(async (req, res) => {
   next.on('error', () => res.destroy())
   req.pipe(next)
 })
-const edge = `http://localhost:${edgeServer.address().port}`
+const edge = `http://localhost:${edgeServer.port}`
 
 await mkdir('test-results', { recursive: true })
 try {
@@ -149,31 +96,32 @@ try {
         assert.equal(response.status, status, `${path}: ${response.status} ${text.slice(0, 200)}`)
         return { response, text }
       }
-      const pass = async (...args) => ({ 'cf-access-jwt-assertion': await sign(...args) })
-      const person = { email, type: 'app' }
+      const pass = async (claims = {}, keys = teamServer) => ({
+        'cf-access-jwt-assertion': await keys.sign({ ...person, ...claims }),
+      })
 
       // Reaching the server without going through Cloudflare.
       for (const path of ['/', '/sign-in', '/api/v1/workspace', '/api/v1/account/options'])
-        await direct(path, 403)
+        assert.equal((await direct(path, 403)).response.headers.get('cache-control'), 'no-store')
       await direct('/api/login', 403, {}, { password: 'initial-secret' })
       await direct('/api/auth/get-session', 403)
       for (const bad of [
-        await pass(person, 'another-application'),
-        await pass(person, aud, 'https://other.cloudflareaccess.com'),
-        await pass(person, aud, team, '-5m'),
-        await pass(person, aud, team, '5m', (await generateKeyPair('RS256')).privateKey),
+        await pass({ aud: 'another-application' }),
+        await pass({ iss: 'https://other.cloudflareaccess.com' }),
+        await pass({ exp: seconds() - 300 }),
+        await pass({}, await signer()),
         { 'cf-access-authenticated-user-email': email },
-        { cookie: `CF_Authorization=${await sign(person)}` },
+        { cookie: `CF_Authorization=${await teamServer.sign(person)}` },
       ])
         await direct('/api/v1/account/options', 403, bad)
-      await direct('/', 200, await pass(person))
-      await direct('/api/v1/account/options', 200, await pass(person))
+      await direct('/', 200, await pass())
+      await direct('/api/v1/account/options', 200, await pass())
       await direct(
         '/api/v1/account/options',
         200,
-        await pass({ type: 'app', common_name: 'job.access' }),
+        await pass({ email: undefined, sub: '', common_name: 'job.access' }),
       )
-      await direct('/api/v1/workspace', 401, await pass(person))
+      await direct('/api/v1/workspace', 401, await pass())
       await direct('/health', 200)
       await direct('/ready', 200)
       console.log('Origin checks: missing, forged, expired, wrong team and wrong application refused')
@@ -220,8 +168,8 @@ try {
         await label('Provider preset').click()
         await page.getByRole('option', { name: 'Cloudflare Access' }).click()
         assert.equal(await label('Provider ID').inputValue(), 'cloudflare_access')
-        await label('Issuer URL').fill(team + oidc)
-        await label('Client ID').fill(client)
+        await label('Issuer URL').fill(teamServer.issuer)
+        await label('Client ID').fill('c0ffee')
         await label('Client secret').fill('fixture')
         await inspect('provider')
         await button('Save provider').click()
@@ -258,7 +206,7 @@ try {
         const session = (await context.cookies()).find((x) => x.name.endsWith('session_token'))
         const signedIn = { cookie: `${session.name}=${session.value}` }
         await direct('/api/v1/workspace', 403, signedIn)
-        await direct('/api/v1/workspace', 200, { ...signedIn, ...(await pass(person)) })
+        await direct('/api/v1/workspace', 200, { ...signedIn, ...(await pass()) })
         const tools = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
         await direct('/api/v1/mcp', 401, signedIn, tools)
         const app = async (path, body, status = 200, headers = {}) => {
@@ -398,8 +346,6 @@ try {
     },
   )
 } finally {
-  edgeServer.closeAllConnections()
   edgeServer.close()
-  teamServer.closeAllConnections()
   teamServer.close()
 }

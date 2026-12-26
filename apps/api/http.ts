@@ -15,7 +15,7 @@ import { action, workspaceAction } from '../../packages/contracts/permissions'
 import { anyPermission, globalPermission } from '../../packages/permissions/policy'
 import { log, observeRequest } from '../../packages/observability'
 import { runtime } from '../../packages/db/runtime'
-import { accessVerifier, carriesOwnCredential } from './access'
+import { requireAccess } from './access'
 
 type Env = {
   Variables: { actor: string; scope: string; requestId: string; operation?: string; verifiedAt?: number }
@@ -77,25 +77,7 @@ app.use('*', (c, next) =>
     operation: c.var.operation,
   })),
 )
-if (runtime.access) {
-  const verify = accessVerifier(runtime.access)
-  app.use('*', async (c, next) => {
-    if (carriesOwnCredential(c.req.path, c.req.header('Authorization'))) {
-      // A browser session has to come through Access, so it does not count here.
-      c.req.raw.headers.delete('cookie')
-      return next()
-    }
-    const result = await verify(c.req.header('Cf-Access-Jwt-Assertion'))
-    if (result === 'valid') return next()
-    c.header('Cache-Control', 'no-store')
-    if (result === 'denied') {
-      log('info', 'access.denied', { request_id: c.var.requestId })
-      return fail(c, 403, 'Open Lifebase through its Cloudflare Access address.')
-    }
-    log('warn', 'access.keys_unavailable', { request_id: c.var.requestId })
-    return fail(c, 503, 'Cloudflare Access could not be checked. Try again in a moment.')
-  })
-}
+if (runtime.access) app.use('*', requireAccess(runtime.access))
 app.onError((err, c) => {
   if (err instanceof Problem) return fail(c, err.status, err.message)
   if (err instanceof z.ZodError) return invalid(c, err)

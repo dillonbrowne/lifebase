@@ -1,4 +1,7 @@
-import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
+import type { MiddlewareHandler } from 'hono'
+import { accessVerifier, type AccessSettings } from '../../packages/cloudflare-access'
+import { Problem } from '../../packages/core/service'
+import { log } from '../../packages/observability'
 
 /** Reachable without signing in. An Authorization header is not checked on these. */
 export const signedOut = [
@@ -34,45 +37,25 @@ export function carriesOwnCredential(path: string, authorization?: string) {
     (!!authorization && path.startsWith('/api/v1/') && !signedOut.includes(path))
   )
 }
-class KeysUnavailable extends Error {}
-/** Checks the token Cloudflare Access adds to each request it lets through. */
-export function accessVerifier({ issuer, audience }: { issuer: string; audience: string[] }) {
-  const keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer), { cacheMaxAge: 3600000 })
-  const find = (...args: Parameters<typeof keys>) =>
-    keys(...args).catch((err: unknown) => {
-      // A key Cloudflare does not list is a refusal. Failing to read the list is temporary.
-      throw err instanceof errors.JWKSNoMatchingKey || err instanceof errors.JWKSMultipleMatchingKeys
-        ? err
-        : new KeysUnavailable()
-    })
-  return async (token?: string): Promise<'valid' | 'denied' | 'unavailable'> => {
-    if (!token) return 'denied'
-    try {
-      await jwtVerify(token, find, {
-        issuer,
-        audience,
-        algorithms: ['RS256'],
-        requiredClaims: ['exp'],
-        clockTolerance: 30,
-      })
-      return 'valid'
-    } catch (err) {
-      return err instanceof KeysUnavailable ? 'unavailable' : 'denied'
+/** Requires a Cloudflare Access login for everything a person opens in a browser. */
+export function requireAccess(
+  settings: AccessSettings,
+): MiddlewareHandler<{ Variables: { requestId: string } }> {
+  const verify = accessVerifier(settings)
+  return async (c, next) => {
+    if (carriesOwnCredential(c.req.path, c.req.header('Authorization'))) {
+      // A browser session has to come through Access, so it does not count here.
+      c.req.raw.headers.delete('cookie')
+      return next()
     }
+    const result = await verify(c.req.header('Cf-Access-Jwt-Assertion'))
+    if (result === 'valid') return next()
+    c.header('Cache-Control', 'no-store')
+    if (result === 'denied') {
+      log('info', 'access.denied', { request_id: c.var.requestId })
+      throw new Problem('Open Lifebase through its Cloudflare Access address.', 403)
+    }
+    log('warn', 'access.keys_unavailable', { request_id: c.var.requestId })
+    throw new Problem('Cloudflare Access could not be checked. Try again in a moment.', 503)
   }
-}
-/**
- * Cloudflare Access signs in an address its identity provider confirmed, but leaves
- * email_verified out. Every other provider has to include the claim.
- */
-export function trustedEmail(issuer: string, profile: Record<string, unknown>) {
-  if (profile['email_verified'] === true) return true
-  if (profile['email_verified'] !== undefined || !URL.canParse(issuer)) return false
-  const url = new URL(issuer)
-  return (
-    (url.protocol === 'https:'
-      ? url.hostname.endsWith('.cloudflareaccess.com')
-      : url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) &&
-    /^\/cdn-cgi\/access\/sso\/oidc\/[^/]+\/?$/.test(url.pathname)
-  )
 }

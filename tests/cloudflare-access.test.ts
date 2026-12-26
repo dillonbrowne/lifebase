@@ -1,10 +1,10 @@
-import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from 'jose'
+import { SignJWT, UnsecuredJWT } from 'jose'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { accessVerifier, carriesOwnCredential, trustedEmail } from '../apps/api/access'
+import { carriesOwnCredential } from '../apps/api/access'
+import { accessVerifier, trustedEmail } from '../packages/cloudflare-access'
 import { runtimeConfig } from '../packages/db/runtime'
 import { Lifebase, gatewayLogin } from '../packages/sdk'
+import { listen, seconds, signer } from './identity-provider'
 
 const tag = '32eafc7626e974616deaf0dc3ce63d7bcbed58a2731e84d06bc3cdf1b53c4228'
 
@@ -43,40 +43,24 @@ describe('Cloudflare Access settings', () => {
 })
 
 describe('Access tokens', () => {
-  let server: Server
+  let team: Awaited<ReturnType<typeof listen>>
+  let keys: Awaited<ReturnType<typeof signer>>
   let issuer = ''
   let online = true
   let fetched = 0
-  let keys: Awaited<ReturnType<typeof generateKeyPair>>
-  let stranger: typeof keys
   beforeAll(async () => {
-    keys = await generateKeyPair('RS256')
-    stranger = await generateKeyPair('RS256')
-    const jwk = { ...(await exportJWK(keys.publicKey)), kid: 'current', alg: 'RS256', use: 'sig' }
-    server = createServer((req, res) => {
+    keys = await signer()
+    team = await listen((req, res) => {
       fetched++
       res.statusCode = online && req.url === '/cdn-cgi/access/certs' ? 200 : 500
       res.setHeader('Content-Type', 'application/json')
-      res.end(JSON.stringify({ keys: [jwk] }))
+      res.end(JSON.stringify({ keys: [keys.jwk] }))
     })
-    await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
-    issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    issuer = team.origin
   })
-  afterAll(() => void server.close())
-  const now = () => Math.floor(Date.now() / 1000)
-  const sign = (claims: Record<string, unknown> = {}, key = keys.privateKey, kid = 'current') =>
-    new SignJWT({
-      iss: issuer,
-      aud: [tag],
-      email: 'owner@example.org',
-      type: 'app',
-      iat: now(),
-      nbf: now(),
-      exp: now() + 300,
-      ...claims,
-    })
-      .setProtectedHeader({ alg: 'RS256', kid })
-      .sign(key)
+  afterAll(() => team.close())
+  const sign = (claims: Record<string, unknown> = {}, by = keys) =>
+    by.sign({ iss: issuer, aud: [tag], email: 'owner@example.org', type: 'app', ...claims })
   it('accepts people and service tokens for this application', async () => {
     const verify = accessVerifier({ issuer, audience: ['older', tag] })
     expect(await verify(await sign())).toBe('valid')
@@ -92,14 +76,14 @@ describe('Access tokens', () => {
     expect(await verify('oauth:opaque')).toBe('denied')
     expect(await verify(await sign({ aud: ['another-application'] }))).toBe('denied')
     expect(await verify(await sign({ iss: 'https://other.cloudflareaccess.com' }))).toBe('denied')
-    expect(await verify(await sign({ exp: now() - 300 }))).toBe('denied')
+    expect(await verify(await sign({ exp: seconds() - 300 }))).toBe('denied')
     expect(await verify(await sign({ exp: undefined }))).toBe('denied')
-    expect(await verify(await sign({ nbf: now() + 300 }))).toBe('denied')
-    expect(await verify(await sign({}, stranger.privateKey))).toBe('denied')
-    expect(await verify(await sign({}, stranger.privateKey, 'unknown'))).toBe('denied')
+    expect(await verify(await sign({ nbf: seconds() + 300 }))).toBe('denied')
+    expect(await verify(await sign({}, await signer()))).toBe('denied')
+    expect(await verify(await sign({}, await signer('unknown')))).toBe('denied')
     expect(await verify(new UnsecuredJWT({ aud: tag, iss: issuer }).encode())).toBe('denied')
-    const shared = await new SignJWT({ aud: tag, iss: issuer, exp: now() + 300 })
-      .setProtectedHeader({ alg: 'HS256', kid: 'current' })
+    const shared = await new SignJWT({ aud: tag, iss: issuer, exp: seconds() + 300 })
+      .setProtectedHeader({ alg: 'HS256', kid: 'fixture' })
       .sign(new TextEncoder().encode('a shared secret that is long enough'))
     expect(await verify(shared)).toBe('denied')
   })

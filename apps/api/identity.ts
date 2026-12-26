@@ -35,8 +35,8 @@ import { credentialOptions } from '../../packages/contracts/permissions'
 import { unseal } from '../../packages/ai/credentials'
 import { Problem } from '../../packages/core/service'
 import { app, fail } from './http'
-import { trustedEmail } from './access'
 import { runtime } from '../../packages/db/runtime'
+import { trustedEmail } from '../../packages/cloudflare-access'
 
 const env = process.env
 export const origin = runtime.origin

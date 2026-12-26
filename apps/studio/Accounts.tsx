@@ -19,7 +19,7 @@ import {
 import { api, run } from './store'
 import { useDirectory } from './Sharing'
 import { useCapabilities } from './Capabilities'
-import { Brand } from './Brand'
+import { AccountScreen } from './AccountScreen'
 import { GrantEditor, emptyGrant } from './Access'
 
 const params = new URLSearchParams(location.search)
@@ -248,211 +248,205 @@ export function SignIn() {
     }
   }
   return (
-    <main className="accountScreen">
-      <Form
-        className="login stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const button = (e.nativeEvent as SubmitEvent).submitter
-          void submit(button?.getAttribute('value') ?? '')
-        }}
-      >
-        <Brand />
-        <h1>{mode === 'legacy' ? 'Welcome back' : title}</h1>
-        {!data ? (
-          <p>{options.error?.message ?? 'Loading login methods…'}</p>
-        ) : (
-          <>
-            {mode === 'setup' && (
-              <p>
-                Make this account the owner of the existing workspace. Your pages and files stay in
-                place.
-              </p>
-            )}
-            {mode === 'login' && data.passkeys && (
-              <Button type="button" onClick={() => run(unwrap(auth.signIn.passkey()).then(done))}>
-                <Fingerprint />
-                Sign in with a passkey
-              </Button>
-            )}
-            {mode === 'login' && data.magic && (
-              <Button variant="outline" type="button" onClick={() => go('email')}>
-                Sign in by email
-              </Button>
-            )}
-            {mode === 'login' &&
-              data.providers.map((p) => (
-                <Button
-                  key={p.id}
-                  variant="outline"
-                  type="button"
-                  onClick={() =>
-                    run(
-                      unwrap(
-                        auth.signIn.social({
-                          provider: p.id,
-                          callbackURL: invitation ? location.href : '/',
-                        }),
-                      ),
-                    )
-                  }
-                >
-                  <ShieldCheck />
-                  Continue with {p.name}
-                </Button>
-              ))}
-            {mode === 'sent' ? (
-              <p>If this address is eligible, a link will arrive shortly. It expires in ten minutes.</p>
-            ) : mode === 'confirm' ? (
-              <p>Continue to Lifebase in this browser. This link works once.</p>
-            ) : mode === 'totp' || mode === 'backup' || mode === 'recover' ? (
-              <>
-                <label>
-                  {mode === 'totp' ? 'Authenticator code' : 'Recovery code'}
-                  <Input
-                    required
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                  />
-                </label>
-                {mode !== 'recover' && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => go(mode === 'totp' ? 'backup' : 'totp')}
-                  >
-                    {mode === 'totp' ? 'Use recovery code' : 'Use authenticator'}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                {(mode === 'setup' || mode === 'signup') && (
-                  <label>
-                    Full name
-                    <Input
-                      required
-                      autoComplete="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </label>
-                )}
-                {mode === 'setup' && data.bootstrap && (
-                  <label>
-                    Current workspace password
-                    <Input
-                      required
-                      type="password"
-                      autoComplete="current-password"
-                      value={bootstrap}
-                      onChange={(e) => setBootstrap(e.target.value)}
-                    />
-                  </label>
-                )}
-                {!['reset', 'legacy'].includes(mode) && (data.password || mode !== 'login') && (
-                  <label>
-                    Email
-                    <Input
-                      required
-                      type="email"
-                      autoComplete="username"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </label>
-                )}
-                {enrollKey && (
-                  <Button value="enroll" disabled={busy}>
-                    <Fingerprint />
-                    Create a passkey
-                  </Button>
-                )}
-                {enrollMail && (
-                  <Button value="email" variant="outline" disabled={busy}>
-                    Email me a sign-in link
-                  </Button>
-                )}
-                {mode !== 'forgot' && mode !== 'email' && (data.password || mode === 'legacy') && (
-                  <label>
-                    {mode === 'legacy'
-                      ? 'Workspace password'
-                      : mode === 'login'
-                        ? 'Password'
-                        : 'Password · 12 characters minimum'}
-                    <Input
-                      required={!enrollKey && !enrollMail}
-                      type="password"
-                      autoComplete={
-                        ['legacy', 'login'].includes(mode) ? 'current-password' : 'new-password'
-                      }
-                      minLength={['legacy', 'login'].includes(mode) ? 1 : 12}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  </label>
-                )}
-              </>
-            )}
-            {error && (
-              <p role="alert" className="formError">
-                {error}
-              </p>
-            )}
-            {mode !== 'sent' && ((!registering && mode !== 'login') || data.password) && (
+    <AccountScreen
+      title={mode === 'legacy' ? 'Welcome back' : title}
+      onSubmit={(e) => {
+        e.preventDefault()
+        const button = (e.nativeEvent as SubmitEvent).submitter
+        void submit(button?.getAttribute('value') ?? '')
+      }}
+    >
+      {!data ? (
+        <p>{options.error?.message ?? 'Loading login methods…'}</p>
+      ) : (
+        <>
+          {mode === 'setup' && (
+            <p>
+              Make this account the owner of the existing workspace. Your pages and files stay in place.
+            </p>
+          )}
+          {mode === 'login' && data.passkeys && (
+            <Button type="button" onClick={() => run(unwrap(auth.signIn.passkey()).then(done))}>
+              <Fingerprint />
+              Sign in with a passkey
+            </Button>
+          )}
+          {mode === 'login' && data.magic && (
+            <Button variant="outline" type="button" onClick={() => go('email')}>
+              Sign in by email
+            </Button>
+          )}
+          {mode === 'login' &&
+            data.providers.map((p) => (
               <Button
-                variant={mode === 'login' && data.passkeys ? 'outline' : 'default'}
-                disabled={busy || (registering && password.length < 12)}
+                key={p.id}
+                variant="outline"
+                type="button"
+                onClick={() =>
+                  run(
+                    unwrap(
+                      auth.signIn.social({
+                        provider: p.id,
+                        callbackURL: invitation ? location.href : '/',
+                      }),
+                    ),
+                  )
+                }
               >
-                {busy ? 'Please wait…' : title}
+                <ShieldCheck />
+                Continue with {p.name}
               </Button>
-            )}
-            {mode === 'login' && (
-              <>
-                {data.passkeys && (
-                  <Button variant="ghost" type="button" onClick={() => go('recover')}>
-                    Use an account recovery code
-                  </Button>
-                )}
-                {data.recovery && (
-                  <Button type="button" variant="ghost" onClick={() => go('forgot')}>
-                    Forgot password?
-                  </Button>
-                )}
-                {data.password &&
-                  (data.registration === 'open' || (invitation && data.registration === 'invite')) && (
-                    <Button variant="ghost" type="button" onClick={() => go('signup')}>
-                      Create account
-                    </Button>
-                  )}
-              </>
-            )}
-            {mode !== 'login' && (
-              <Button type="button" variant="ghost" onClick={() => go('login')}>
-                Sign in with an account
-              </Button>
-            )}
-            {data.setup &&
-              (data.password || data.passkeys || data.magic) &&
-              mode !== 'setup' &&
-              !invitation && (
-                <Button variant="ghost" type="button" onClick={() => go('setup')}>
-                  Set up owner account
+            ))}
+          {mode === 'sent' ? (
+            <p>If this address is eligible, a link will arrive shortly. It expires in ten minutes.</p>
+          ) : mode === 'confirm' ? (
+            <p>Continue to Lifebase in this browser. This link works once.</p>
+          ) : mode === 'totp' || mode === 'backup' || mode === 'recover' ? (
+            <>
+              <label>
+                {mode === 'totp' ? 'Authenticator code' : 'Recovery code'}
+                <Input
+                  required
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </label>
+              {mode !== 'recover' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => go(mode === 'totp' ? 'backup' : 'totp')}
+                >
+                  {mode === 'totp' ? 'Use recovery code' : 'Use authenticator'}
                 </Button>
               )}
-          </>
-        )}
-      </Form>
-    </main>
+            </>
+          ) : (
+            <>
+              {(mode === 'setup' || mode === 'signup') && (
+                <label>
+                  Full name
+                  <Input
+                    required
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+              )}
+              {mode === 'setup' && data.bootstrap && (
+                <label>
+                  Current workspace password
+                  <Input
+                    required
+                    type="password"
+                    autoComplete="current-password"
+                    value={bootstrap}
+                    onChange={(e) => setBootstrap(e.target.value)}
+                  />
+                </label>
+              )}
+              {!['reset', 'legacy'].includes(mode) && (data.password || mode !== 'login') && (
+                <label>
+                  Email
+                  <Input
+                    required
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+              )}
+              {enrollKey && (
+                <Button value="enroll" disabled={busy}>
+                  <Fingerprint />
+                  Create a passkey
+                </Button>
+              )}
+              {enrollMail && (
+                <Button value="email" variant="outline" disabled={busy}>
+                  Email me a sign-in link
+                </Button>
+              )}
+              {mode !== 'forgot' && mode !== 'email' && (data.password || mode === 'legacy') && (
+                <label>
+                  {mode === 'legacy'
+                    ? 'Workspace password'
+                    : mode === 'login'
+                      ? 'Password'
+                      : 'Password · 12 characters minimum'}
+                  <Input
+                    required={!enrollKey && !enrollMail}
+                    type="password"
+                    autoComplete={
+                      ['legacy', 'login'].includes(mode) ? 'current-password' : 'new-password'
+                    }
+                    minLength={['legacy', 'login'].includes(mode) ? 1 : 12}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          )}
+          {error && (
+            <p role="alert" className="formError">
+              {error}
+            </p>
+          )}
+          {mode !== 'sent' && ((!registering && mode !== 'login') || data.password) && (
+            <Button
+              variant={mode === 'login' && data.passkeys ? 'outline' : 'default'}
+              disabled={busy || (registering && password.length < 12)}
+            >
+              {busy ? 'Please wait…' : title}
+            </Button>
+          )}
+          {mode === 'login' && (
+            <>
+              {data.passkeys && (
+                <Button variant="ghost" type="button" onClick={() => go('recover')}>
+                  Use an account recovery code
+                </Button>
+              )}
+              {data.recovery && (
+                <Button type="button" variant="ghost" onClick={() => go('forgot')}>
+                  Forgot password?
+                </Button>
+              )}
+              {data.password &&
+                (data.registration === 'open' || (invitation && data.registration === 'invite')) && (
+                  <Button variant="ghost" type="button" onClick={() => go('signup')}>
+                    Create account
+                  </Button>
+                )}
+            </>
+          )}
+          {mode !== 'login' && (
+            <Button type="button" variant="ghost" onClick={() => go('login')}>
+              Sign in with an account
+            </Button>
+          )}
+          {data.setup &&
+            (data.password || data.passkeys || data.magic) &&
+            mode !== 'setup' &&
+            !invitation && (
+              <Button variant="ghost" type="button" onClick={() => go('setup')}>
+                Set up owner account
+              </Button>
+            )}
+        </>
+      )}
+    </AccountScreen>
   )
 }
 
 export function Join() {
   const d = useDirectory()
   return (
-    <main className="login stack">
-      <h1>Workspace invitation</h1>
+    <AccountScreen title="Workspace invitation">
       <p>Accept this invitation as {d.data?.email}?</p>
       <Button
         onClick={() =>
@@ -466,7 +460,7 @@ export function Join() {
         Join workspace
       </Button>
       <TextLink href="/">Cancel</TextLink>
-    </main>
+    </AccountScreen>
   )
 }
 export function Consent() {
@@ -746,16 +740,22 @@ export function AccountSecurity() {
     </div>
   )
 }
-const presets: Record<string, string> = {
-  Authentik: 'https://auth.example.com/application/o/lifebase/',
-  Keycloak: 'https://auth.example.com/realms/main',
-  Authelia: 'https://auth.example.com',
-  'Pocket ID': 'https://id.example.com',
-  Zitadel: 'https://example.zitadel.cloud',
-  'Microsoft Entra': 'https://login.microsoftonline.com/TENANT-ID/v2.0',
-  Google: 'https://accounts.google.com',
-  'Cloudflare Access': 'https://TEAM.cloudflareaccess.com/cdn-cgi/access/sso/oidc/CLIENT-ID',
-  Custom: '',
+const presets: Record<string, { issuer: string; help?: string }> = {
+  Authentik: { issuer: 'https://auth.example.com/application/o/lifebase/' },
+  Keycloak: { issuer: 'https://auth.example.com/realms/main' },
+  Authelia: { issuer: 'https://auth.example.com' },
+  'Pocket ID': {
+    issuer: 'https://id.example.com',
+    help: 'In Pocket ID, create an OIDC client for Lifebase. Add the callback URL below, copy the client ID and secret, and enter your Pocket ID base URL as the issuer. Assign the groups that should have access to this client.',
+  },
+  Zitadel: { issuer: 'https://example.zitadel.cloud' },
+  'Microsoft Entra': { issuer: 'https://login.microsoftonline.com/TENANT-ID/v2.0' },
+  Google: { issuer: 'https://accounts.google.com' },
+  'Cloudflare Access': {
+    issuer: 'https://TEAM.cloudflareaccess.com/cdn-cgi/access/sso/oidc/CLIENT-ID',
+    help: 'In Cloudflare, create a SaaS application that uses OIDC. Turn on PKCE and add the callback URL below. Then copy the issuer, client ID and secret here.',
+  },
+  Custom: { issuer: '' },
 }
 function IdentityProviders() {
   const options = useQuery({ queryKey: ['login'], queryFn: () => api.loginOptions() })
@@ -834,7 +834,7 @@ function IdentityProviders() {
             value={preset}
             onValueChange={(name) => {
               select(name)
-              set(presets[name] ?? '')
+              set(presets[name]?.issuer ?? '')
               key(name === 'Custom' ? '' : name.toLowerCase().replaceAll(' ', '_'))
             }}
           >
@@ -844,19 +844,7 @@ function IdentityProviders() {
               </Option>
             ))}
           </Select>
-          {preset === 'Pocket ID' && (
-            <p>
-              In Pocket ID, create an OIDC client for Lifebase. Add the callback URL below, copy the
-              client ID and secret, and enter your Pocket ID base URL as the issuer. Assign the groups
-              that should have access to this client.
-            </p>
-          )}
-          {preset === 'Cloudflare Access' && (
-            <p>
-              In Cloudflare, create a SaaS application that uses OIDC. Turn on PKCE and add the callback
-              URL below. Then copy the issuer, client ID and secret here.
-            </p>
-          )}
+          {presets[preset]?.help && <p>{presets[preset].help}</p>}
           <label>
             Display name
             <Input key={preset} required name="name" defaultValue={preset === 'Custom' ? '' : preset} />

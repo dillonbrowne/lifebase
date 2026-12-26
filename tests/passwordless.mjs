@@ -66,8 +66,15 @@ await isolated(
       await page.goto('/sign-in')
       await button('Sign in with a passkey').waitFor()
       await inspect('login')
+      // A returning browser can have the new sign-in page but an obsolete root
+      // document. The authenticated navigation must bypass that cache entry.
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+      const stale = (route) => route.fulfill({ contentType: 'text/html', body: 'Outdated Studio' })
+      await context.route(origin + '/', stale)
       await button('Sign in with a passkey').click()
       await home()
+      await context.unroute(origin + '/', stale)
+      assert.equal(new URL(page.url()).search, '')
       const [only] = await sql`select id from passkey`
       assert.equal(
         (
@@ -79,6 +86,29 @@ await isolated(
         409,
       )
       console.log('Passkey-only owner enrollment, fresh WebAuthn sign-in and accessibility passed')
+
+      // Even a persistent mismatch must stop after one refresh.
+      const returning = await context.newPage()
+      returning.setDefaultTimeout(10000)
+      let reads = 0
+      await returning.route('**/api/v1/workspace', async (route) => {
+        reads++
+        const response = await route.fetch()
+        const workspace = await response.json()
+        workspace.objects.find((d) => d.fields.length).fields[0].type = 'future-property'
+        await route.fulfill({ response, json: workspace })
+      })
+      await returning.goto('/#/inbox')
+      await returning.getByText(/Studio couldn’t read this workspace/).waitFor()
+      assert.equal(reads, 2)
+      assert.equal(new URL(returning.url()).hash, '#/inbox')
+      assert.equal(new URL(returning.url()).search, '')
+      await returning.unroute('**/api/v1/workspace')
+      await returning.getByRole('button', { name: 'Retry', exact: true }).click()
+      await returning.locator('aside').getByRole('button', { name: 'Settings', exact: true }).waitFor()
+      assert.equal(new URL(returning.url()).hash, '#/inbox')
+      await returning.close()
+      console.log('Returning browser refreshed once for a new property and stopped on persistent errors')
       const appPassword = async () => {
         const reply = await page.request.post('/api/v1/sync', {
           headers: { origin },

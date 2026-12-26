@@ -138,7 +138,22 @@ await isolated(async ({ origin }) => {
     await page.getByText('Queued', { exact: true }).waitFor()
     await context.setOffline(false)
     await page.setViewportSize({ width: 1280, height: 900 })
+    // A rollout while this device was offline must not discard the queued edit.
+    await page.route(
+      '**/api/v1/workspace',
+      async (route) => {
+        const response = await route.fetch()
+        const workspace = await response.json()
+        workspace.objects.find((d) => d.fields.length).fields[0].type = 'future-property'
+        await route.fulfill({ response, json: workspace })
+      },
+      { times: 1 },
+    )
+    const refreshed = page.waitForRequest(
+      (req) => req.isNavigationRequest() && new URL(req.url()).searchParams.has('studio'),
+    )
     await page.reload()
+    await refreshed
     await panel()
     await unlock()
     await button('Sync edit').click()

@@ -72,6 +72,7 @@ const examples = [
               role="tab"
               id={`tab-${i}`}
               aria-selected={i === 0 ? 'true' : 'false'}
+              tabindex={i === 0 ? 0 : -1}
               aria-controls={`example-${i} preview-${i}`}
             >
               {item.label}
@@ -124,3 +125,76 @@ const examples = [
     </figure>
   </div>
 </section>
+
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('#tour [role="tab"]')]
+  const list = document.querySelector<HTMLElement>('#tour [role="tablist"]')
+  const indicator = document.createElement('span')
+  indicator.className = 'm-tab-ind'
+  indicator.setAttribute('aria-hidden', 'true')
+  function position(animate = false) {
+    const tab = tabs.find((t) => t.getAttribute('aria-selected') === 'true')
+    if (!tab) return
+    const { offsetWidth: width, offsetHeight: height } = tab
+    if (!width || !height) return
+    // Resize under the previous selection, then let CSS slide to the new tab.
+    const sx = indicator.offsetWidth / width
+    const sy = indicator.offsetHeight / height
+    indicator.classList.add('is-jump')
+    const style = indicator.style
+    style.setProperty('--w', `${width}px`)
+    style.setProperty('--h', `${height}px`)
+    if (animate) {
+      style.setProperty('--sx', String(sx))
+      style.setProperty('--sy', String(sy))
+      indicator.getBoundingClientRect()
+      indicator.classList.remove('is-jump')
+      style.removeProperty('--sx')
+      style.removeProperty('--sy')
+    }
+    style.setProperty('--x', `${tab.offsetLeft}px`)
+    style.setProperty('--y', `${tab.offsetTop}px`)
+  }
+  if (list) {
+    list.prepend(indicator)
+    list.classList.add('m-has-ind')
+    new ResizeObserver(() => position()).observe(list)
+    void document.fonts.ready.then(() => position())
+    position()
+  }
+  function select(next: HTMLButtonElement) {
+    for (const tab of tabs) {
+      const active = tab === next
+      tab.setAttribute('aria-selected', String(active))
+      tab.tabIndex = active ? 0 : -1
+      for (const id of tab.getAttribute('aria-controls')?.split(' ') ?? []) {
+        const panel = document.getElementById(id)
+        if (!panel) continue
+        const reveal = active && panel.hidden
+        panel.hidden = !active
+        if (reveal && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          panel.animate({ opacity: [0, 1] }, { duration: 280, easing: 'ease-out' })
+      }
+    }
+    position(true)
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab))
+    tab.addEventListener('keydown', (event) => {
+      const targets: Record<string, number> = {
+        Home: 0,
+        End: tabs.length - 1,
+        ArrowLeft: (i + tabs.length - 1) % tabs.length,
+        ArrowUp: (i + tabs.length - 1) % tabs.length,
+        ArrowRight: (i + 1) % tabs.length,
+        ArrowDown: (i + 1) % tabs.length,
+      }
+      const index = targets[event.key]
+      const next = index === undefined ? undefined : tabs[index]
+      if (!next) return
+      event.preventDefault()
+      select(next)
+      next.focus()
+    })
+  })
+</script>

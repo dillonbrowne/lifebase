@@ -63,7 +63,7 @@ body .nav__actions .nav__link,
   max-width: 22ch;
   font-weight: 500;
 }
-.home .hero__c h1 span {
+.home .hero__c h1 > span:not(.m-w) {
   color: var(--p-accent);
 }
 .home .hero__c .pill {

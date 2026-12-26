@@ -1,5 +1,6 @@
 import { definition, type Definition, type Field, type Layout } from '../contracts'
 import { preset, selectFeature } from '../contracts/features'
+import { inventoryRevision } from '../contracts/inventory'
 import { catalog, defineModule, object, property as f, type Module } from './index'
 
 function collection(
@@ -400,7 +401,7 @@ export const library = [
         ['Calendar'],
       ),
     ],
-    2,
+    inventoryRevision,
   ),
   kit('habits', 'Health', 'Habits', 'Log recurring routines and measurements over time.', [
     collection('Habits', 'Habit', 'Sprout', green, [f('Weekly target', 'number'), f('Unit')]),

@@ -35,8 +35,8 @@ export async function writeControl(key: Key, value: string) {
     on conflict(key) do update set value=excluded.value`
 }
 export const target = z.string().regex(/^lifebase_recovery_[0-9a-f]{32}$/)
-export const original = () => decodeURIComponent(new URL(runtime.url).pathname.slice(1))
-export const pointer = () =>
+const original = () => decodeURIComponent(new URL(runtime.url).pathname.slice(1))
+const pointer = () =>
   z.strictObject({
     active: z.union([z.literal(original()), target]),
     previous: z.union([z.literal(original()), target]).optional(),

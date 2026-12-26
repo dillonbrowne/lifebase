@@ -143,7 +143,7 @@ app.openAPIRegistry.registerComponent('securitySchemes', 'legacyAuth', {
   in: 'cookie',
   description: 'Owner session created by signing in to Studio',
 })
-export const content = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } })
+const content = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } })
 export const body = <T extends z.ZodType>(schema: T) => ({
   body: { content: content(schema), required: true as const },
 })

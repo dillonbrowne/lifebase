@@ -12,6 +12,7 @@ import {
   TextLink,
 } from '../../packages/ui'
 import { createRoot } from 'react-dom/client'
+import { workspaceRecovery } from './workspace-recovery'
 import {
   useEffect,
   useLayoutEffect,
@@ -76,7 +77,7 @@ import {
   recentRecords,
   close,
 } from './store'
-import { goBack, history, rememberScroll, restoreScroll } from './navigation'
+import { freshShell, goBack, history, openStudio, rememberScroll, restoreScroll } from './navigation'
 import { Home, RecordList, Actions } from './Home'
 import { Collection, NetworkView } from './Views'
 import { Overlays } from './Overlays'
@@ -113,6 +114,16 @@ function Session() {
     refetchOnWindowFocus: true,
   })
   const expired = gatewayLogin(error)
+  const recovery = workspaceRecovery(error, {
+    loaded: !!data,
+    online: navigator.onLine,
+    fresh: freshShell,
+    pathname: location.pathname,
+    search: location.search,
+  })
+  useEffect(() => {
+    if (recovery === 'refresh') openStudio(location.hash)
+  }, [recovery])
   useEffect(() => {
     if (!expired) toast.dismiss('gateway')
   }, [expired])
@@ -143,7 +154,9 @@ function Session() {
         <p>
           {unreachable(error)
             ? 'Can’t reach Lifebase. Check your connection, then try again.'
-            : error.message}
+            : recovery
+              ? 'Studio couldn’t read this workspace. Check that the server upgrade is complete, then try again.'
+              : error.message}
         </p>
         <Button onClick={() => void refetch()}>Retry</Button>
       </AccountScreen>

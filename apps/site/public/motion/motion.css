@@ -1,13 +1,5 @@
 /*
-  taste-skill motion.css - the micro-interactions a company site has (figma.com, x.ai): one small
-  opt-in layer over system.css and ui/cards.css. Link it after them (data-motion on <html> is optional);
-  load motion.js once (it adds the tab indicator, the number tick and the card loops).
-  The layer is ON as soon as this file is linked: no attribute is needed (a hover shot of a linked card or photo
-  shows the 2px lift and the 1.03 zoom). <html data-motion="off"> switches the whole layer off; data-motion="live"
-  is the number tick in a headless shot (motion.js).
-  references/motion.md says what moves and how fast. Everything here answers the pointer, the
-  keyboard or a number coming into view once, plus the hero's one entrance on load (the end of this
-  file); nothing moves because the page scrolled (that is a dealt moment's job, assets/moments).
+  Shared interaction states, the product tour indicator and the homepage entrance.
 
   Hover moves sit under (hover: hover) and (pointer: fine): a phone never keeps a stuck hover.
   Hover out runs 120ms against 150ms in (motion.md, tokens).
@@ -126,7 +118,7 @@ html:not([data-motion="off"]) .footer ul a:hover { color: var(--ink); }
   html:not([data-motion="off"]) .menu-col a:hover { transition-duration: var(--m-in); }
   html:not([data-motion="off"]) .menu-card .panel { transition: border-color var(--m-out) var(--m-ease); }
 }
-/* the phone sheet slides in 8px and fades (system.js opens it) */
+/* The phone sheet slides in 8px and fades. */
 @media (max-width: 1023px) {
   html:not([data-motion="off"]) .nav.is-open .nav__links { transition: opacity var(--m-panel) var(--m-ease), transform var(--m-panel) var(--m-ease); }
   @starting-style { html:not([data-motion="off"]) .nav.is-open .nav__links { opacity: 0; transform: translateY(-8px); } }
@@ -136,7 +128,7 @@ html:not([data-motion="off"]) .footer ul a:hover { color: var(--ink); }
 html:not([data-motion="off"]) .tabs.m-has-ind { position: relative; isolation: isolate; }
 html:not([data-motion="off"]) .tabs.m-has-ind .tab { position: relative; z-index: 1; }
 html:not([data-motion="off"]) .tabs.m-has-ind .tab[aria-selected="true"] { background: transparent; border-color: transparent; }
-/* the pill takes its new size at once and travels by transform alone (motion.js: it starts scaled to
+/* the pill takes its new size at once and travels by transform alone (Tour.astro: it starts scaled to
    the old tab's size at the old place and settles to scale 1 at the new one), so nothing is laid out
    again while it moves and its corners are true at rest */
 .m-tab-ind {
@@ -259,7 +251,7 @@ html:not([data-motion="off"]) .field :is(input, select, textarea):focus, .m-inpu
    then its lead, each button and its facts 60ms apart, the picture settling; about 1.1 s.
    Markup: data-enter on the hero <section> and the one head line that sets html.m-enter before the
    first paint (with its 700ms safety mark, m-enter-done). Only the words wait, and only in that window
-   until motion.js takes over (.is-entering): no script, reduced motion, print and data-motion="off"
+   until home.js takes over (.is-entering): no script, reduced motion, print and data-motion="off"
    show the hero as written; a script later than the mark finds the words fading in here.
    The pictures (a photograph, a window, the collage) are never hidden, so nothing blinks or flashes
    the hero's ground: a photograph waits at 1.05 and a window or collage at .98, by the scale property
@@ -269,7 +261,7 @@ html:not([data-motion="off"]) .field :is(input, select, textarea):focus, .m-inpu
   html.m-enter:not(.m-enter-done, [data-motion="off"]) .hero[data-enter]:not([data-enter="off"], .is-entering, .is-entered)
     :is(h1, h1 ~ *, :has(> h1) ~ *, :has(~ h1)):not([data-enter-media], .hero__bg, .hero__media, .hero__stage, .hero__art, .hero__window, .hero-visual, .ly-collage,
          :has([data-enter-media], .hero__bg, .hero__media, .hero__stage, .hero__art, .hero__window, .hero-visual, .ly-collage)) { opacity: 0; }
-  /* the mark passed before motion.js arrived: the words fade in instead of appearing at once */
+  /* Late script: the words fade in instead of appearing at once. */
   html.m-enter.m-enter-done:not([data-motion="off"]) .hero[data-enter]:not([data-enter="off"], .is-entering, .is-entered)
     :is(h1, h1 ~ *, :has(> h1) ~ *, :has(~ h1)) { transition: opacity 400ms var(--m-ease); }
   /* the settle: a photograph from 1.05 inside its frame (the hero clips one of its own), anything else from .98 */

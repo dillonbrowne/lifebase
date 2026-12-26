@@ -8,6 +8,15 @@ declare module '@tanstack/react-router' {
   }
 }
 
+// Earlier workers can serve a cached "/" after sign-in. A one-use query bypasses
+// both that route and the browser's document cache. Restore the offline URL before
+// the router starts, remembering the attempt only for the life of this document.
+export const freshShell = location.pathname === '/' && /^\?studio=\d+$/.test(location.search)
+if (freshShell) window.history.replaceState(window.history.state, '', '/' + location.hash)
+export function openStudio(hash = '') {
+  location.replace(`/?studio=${Date.now()}${hash}`)
+}
+
 export const history = createHashHistory()
 
 /*

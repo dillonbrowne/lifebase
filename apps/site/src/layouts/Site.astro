@@ -65,28 +65,29 @@ const alt = `Lifebase — ${card.label}. Sunrise over a forested valley.`
     <link rel="license" href={url('fonts.txt')} title="Font licenses" />
     <link rel="license" href={url('third-party.txt')} title="Icon and frontend licenses" />
     <link rel="stylesheet" href={url('system.css')} />
-    <link rel="stylesheet" href={url('ui/cards.css')} />
     <link rel="stylesheet" href={url('motion/motion.css')} />
-    {home && <link rel="stylesheet" href={url('layout/layout.css')} />}
+    {home && <link rel="stylesheet" href={url('home.css')} />}
     {home &&
       ['moments', 'lib', 'counter-rolls/moment', 'marquee-row/moment'].map((x) => (
         <link rel="modulepreload" href={url(`moments/${x}.js`)} />
       ))}
-    <script is:inline>
-      document.documentElement.classList.add('m-enter', 'mo-js')
-      setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700)
-      setTimeout(() => document.documentElement.classList.add('mo-safe'), 2500)
-    </script>
+    {home && (
+      <script is:inline>
+        if (!location.hash && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+          document.documentElement.classList.add('m-enter')
+          setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700)
+        }
+        document.documentElement.classList.add('mo-js')
+        setTimeout(() => document.documentElement.classList.add('mo-safe'), 2500)
+      </script>
+    )}
   </head>
   <body class:list={{ home, inside: !home }}>
-    <!-- Software · Lifebase Forest · Funnel · centred · nav-centre · pill · sky · fluted-glass · marquee-row · counter-rolls · dark-band · close-type · footer-columns -->
     <Nav />
     <main id="top" tabindex="-1">
       <slot />
     </main>
     <Footer home={home} />
-    <script is:inline type="module" src={url('system.js')}></script>
-    {home && <script is:inline type="module" src={url('layout/layout.js')}></script>}
-    <script is:inline type="module" src={url('motion/motion.js')}></script>
+    {home && <script is:inline type="module" src={url('home.js')}></script>}
   </body>
 </html>

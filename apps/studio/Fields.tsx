@@ -409,7 +409,7 @@ export function Properties({
     </div>
   )
 }
-export function starting(d: Definition): Data {
+function starting(d: Definition): Data {
   const data: Data = {}
   for (const { type, fields } of recipeOf(d).features) {
     if (type === 'completion' || type === 'recurrence') {

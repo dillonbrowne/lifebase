@@ -225,13 +225,13 @@ app.openapi(
     return c.json(success, 200)
   },
 )
-export function protocol(d: Definition) {
+function protocol(d: Definition) {
   if (isFinancial(d)) return
   if (findFeature(d, 'contacts')) return 'carddav'
   if (findFeature(d, 'calendar')) return 'caldav'
   return undefined
 }
-export async function exchangeCollections(services: ExchangeService[]) {
+async function exchangeCollections(services: ExchangeService[]) {
   const objects = await definitions()
   return services.map((grant) => {
     const d = objects.find((x) => x.slug === grant.kind)

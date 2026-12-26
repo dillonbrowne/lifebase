@@ -7,7 +7,7 @@ import { cache } from '../cache'
 import { replicas } from '../db/cluster'
 
 const nodes = meter.createGauge('lifebase.replicas')
-export async function reportFleet() {
+async function reportFleet() {
   const fleet = await replicas()
   if (fleet) {
     nodes.record(fleet.apis, { role: 'api' })

@@ -137,9 +137,6 @@ export async function bind(value: Policy, tenant = principal().tenant): Promise<
   }
   return { value, identities: entries }
 }
-export async function currentPolicy(raw: unknown, tenant = principal().tenant) {
-  return resolve(bound.parse(raw), await identities(tenant))
-}
 function resolve({ value, identities }: Bound, now: Identity[]): Policy {
   return {
     ...value,
@@ -212,7 +209,7 @@ export function combine(values: Policy[], mode: 'union' | 'intersection'): Polic
     records: values.find((v) => v.records !== 'accessible')?.records ?? 'accessible',
   }
 }
-export async function latest(tenant: string, id: string) {
+async function latest(tenant: string, id: string) {
   const [row] = await rootDB.execute(
     sql`select v.policy from permission_profiles p join profile_versions v on (p.tenant,p.id,p.version)=(v.tenant,v.profile,v.version) where p.tenant=${tenant} and p.id=${id}`,
   )

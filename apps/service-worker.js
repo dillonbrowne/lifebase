@@ -1,8 +1,10 @@
 // Vite injects the build-specific cache name and two exact lists of public files:
 // shell is stored on install, later is stored the first time each file is used.
-self.addEventListener('install', (event) =>
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell))),
-)
+self.addEventListener('install', (event) => {
+  // Never pair the new offline assets with a previous build's cached document.
+  const files = shell.map((path) => (path === '/' ? new Request(path, { cache: 'reload' }) : path))
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(files)))
+})
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
@@ -37,7 +39,9 @@ self.addEventListener('fetch', (event) => {
     return response
   }
   event.respondWith(
-    url.pathname === '/' ? fetch(request).catch(cached) : cached().then((hit) => hit || load()),
+    url.pathname === '/'
+      ? fetch(request, { cache: 'reload' }).catch(cached)
+      : cached().then((hit) => hit || load()),
   )
 })
 self.addEventListener('push', (event) => {

@@ -282,7 +282,7 @@ function validate(r: Entry, w: Workspace) {
     parent = w.records.find((x) => x.id === parent)?.parent ?? null
   }
 }
-export async function locked<T>(fn: (tx: Tx, w: Workspace) => Promise<T>, preview = false) {
+async function locked<T>(fn: (tx: Tx, w: Workspace) => Promise<T>, preview = false) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(27414811)`)
     await tx.select({ id: config.id }).from(config).for('update')

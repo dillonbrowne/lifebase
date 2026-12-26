@@ -20,6 +20,7 @@ import { api, run } from './store'
 import { useDirectory } from './Sharing'
 import { useCapabilities } from './Capabilities'
 import { AccountScreen } from './AccountScreen'
+import { openStudio } from './navigation'
 import { GrantEditor, emptyGrant } from './Access'
 
 const params = new URLSearchParams(location.search)
@@ -175,7 +176,8 @@ export function SignIn() {
     backup: 'Use recovery code',
   }[mode]
   function done() {
-    location.assign(invitation ? '/?invite=' + encodeURIComponent(invitation) : '/')
+    if (invitation) location.assign('/?invite=' + encodeURIComponent(invitation))
+    else openStudio()
   }
   const registering = mode === 'setup' || mode === 'signup'
   const enrollKey = registering && (mode === 'setup' || !!invitation) && data?.passkeys

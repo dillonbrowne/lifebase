@@ -49,7 +49,9 @@ To disable, remove the bundled container with `docker compose -f compose.yaml -f
 
 **Macro tracking (RC4):** upgrading from RC3 keeps the existing PostgreSQL schema and module selections. Finish rolling out every API and worker before installing **Macro tracking** from **Settings → Modules** or adding a nutrition property to a custom collection. Earlier versions cannot read these definitions, even if you disable the module. To roll back, restore the matching pre-upgrade database and application together.
 
-Reload Studio on each device after the rollout. A browser that previously used RC3 can still open the old interface after a successful passkey sign-in. If you see an `invalid_value` error listing property types after enabling Macro tracking, reload the page once to fetch RC4. Keep your site data and passkeys. [Track automatic refresh](https://github.com/dillonbrowne/lifebase/issues/73).
+Save open edits and reload Studio on each device after the rollout. When upgrading from RC3 to RC4, an older browser tab can still show an `invalid_value` error listing property types after a successful passkey sign-in. Reload once to fetch the new Studio. Keep your site data and passkeys.
+
+Studio builds with [automatic refresh](https://github.com/dillonbrowne/lifebase/issues/73) fetch a fresh interface after sign-in. If the workspace format is incompatible on startup, Studio tries one refresh on a normal online launch. If the message persists, check that all replicas have finished upgrading, then choose **Retry**. A background update won’t reload an open editor. Queued offline edits stay on the device.
 
 **Collection recipes (RC3):** the migration adds a daily-date projection and replaces the journal-only uniqueness index. PostgreSQL checks the owner, workspace, collection and mapped date, including writes outside Studio. Existing definition JSON, field IDs and module selections stay in place. The runtime reads older bindings until you save a recipe. Complete the application and worker rollout before creating recipes. To roll back, restore the matching pre-upgrade database and application together.
 

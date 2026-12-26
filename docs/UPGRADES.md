@@ -47,7 +47,7 @@ To disable, remove the bundled container with `docker compose -f compose.yaml -f
 
 ## Upgrade an installation
 
-**Rollback (RC5):** the migration adds a snapshots table and records which credential made each change. Existing pages are not rewritten. Finish rolling out every API and worker before letting agents make changes, because earlier versions do not take [rollback snapshots](ROLLBACK.md). Changes made before the upgrade cannot be undone with Rollback. RC4 and earlier cannot start on the migrated database. To go back, restore the matching pre-upgrade database and application together.
+**Rollback (RC5):** the migration adds a snapshots table and records which credential made each change. Existing pages are not rewritten. Finish rolling out every API and worker before letting agents make changes, because earlier versions do not take [rollback snapshots](https://www.lifebase.dev/docs/rollback/). Changes made before the upgrade cannot be undone with Rollback. RC4 and earlier cannot start on the migrated database. To go back, restore the matching pre-upgrade database and application together.
 
 **Macro tracking (RC4):** upgrading from RC3 keeps the existing PostgreSQL schema and module selections. Finish rolling out every API and worker before installing **Macro tracking** from **Settings → Modules** or adding a nutrition property to a custom collection. Earlier versions cannot read these definitions, even if you disable the module. To roll back, restore the matching pre-upgrade database and application together.
 

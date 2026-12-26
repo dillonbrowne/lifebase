@@ -6,8 +6,8 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 
 ### Changes
 
-- **Undo what an agent changed.** Lifebase takes a snapshot before an API key, connected app or agent makes changes, then hourly while it keeps working. In **Settings → Rollback**, an owner or administrator can review and undo only that agent's work, or everything since the snapshot. [How rollback works](docs/ROLLBACK.md).
-- **Optional Cloudflare Access login.** Require an Access login before Studio opens, and use Access to sign in to Lifebase. MCP apps, phone sync and API keys keep their own credentials, but API keys used through the public address also need a Cloudflare service token. It is off unless you set it up. [Setup guide](docs/CLOUDFLARE-ACCESS.md).
+- **Undo what an agent changed.** Lifebase takes a snapshot before an API key, connected app or agent makes changes, then hourly while it keeps working. In **Settings → Rollback**, an owner or administrator can review and undo only that agent's work, or everything since the snapshot. [How rollback works](https://www.lifebase.dev/docs/rollback/).
+- **Optional Cloudflare Access login.** Require an Access login before Studio opens, and use Access to sign in to Lifebase. MCP apps, phone sync and API keys keep their own credentials, but API keys used through the public address also need a Cloudflare service token. It is off unless you set it up. [Setup guide](https://www.lifebase.dev/docs/cloudflare-access/).
 - After an upgrade, signing in opens the current Studio. If the servers are still updating, Studio offers **Retry**. It never reloads a page you are editing.
 - Failed CalDAV, CardDAV and Exchange passwords now count per client address behind a trusted proxy, as account sign-in already did.
 - Buttons in messages, such as **Report bug**, work while a dialog is open.
@@ -19,7 +19,7 @@ Versions are `YYYY.M.N`: the year, the month and a count of releases that month.
 - For Kubernetes, use `oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.5` with your existing values. Remove old image overrides so the chart selects the signed image by digest.
 - Finish updating every API and worker before letting agents make changes. RC4 replicas do not take snapshots. Changes made before the upgrade cannot be undone with Rollback.
 - Snapshots are kept for 7 days. Set `LIFEBASE_SNAPSHOT_DAYS` to keep them for 1 to 90 days.
-- Behind a reverse proxy, set [`LIFEBASE_TRUSTED_PROXIES`](docs/ACCOUNTS.md#behind-a-reverse-proxy). Otherwise everyone shares one sign-in limit, and someone guessing passwords can block sync for your own devices.
+- Behind a reverse proxy, set [`LIFEBASE_TRUSTED_PROXIES`](https://www.lifebase.dev/docs/accounts/#behind-a-reverse-proxy). Otherwise everyone shares one sign-in limit, and someone guessing passwords can block sync for your own devices.
 
 ### Known limitations
 

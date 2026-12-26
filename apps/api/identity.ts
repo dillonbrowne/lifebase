@@ -35,6 +35,7 @@ import { credentialOptions } from '../../packages/contracts/permissions'
 import { unseal } from '../../packages/ai/credentials'
 import { Problem } from '../../packages/core/service'
 import { app, fail } from './http'
+import { trustedEmail } from './access'
 import { runtime } from '../../packages/db/runtime'
 
 const env = process.env
@@ -438,7 +439,7 @@ async function initialize() {
           async mapProfileToUser(profile: Record<string, unknown>) {
             const email = z.email().parse(profile['email']).toLowerCase()
             if (
-              profile['email_verified'] !== true ||
+              !trustedEmail(p.issuer, profile) ||
               (p.domains.length && !p.domains.includes(email.split('@')[1] ?? ''))
             )
               throw new Problem('Verified email on an allowed domain required', 403)

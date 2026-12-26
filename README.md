@@ -203,6 +203,7 @@ Private until you decide otherwise.
 | **Cross-workspace sharing** | Share a page into another workspace, read-only by default. |
 | **Passkeys and email links** | Sign in without a password. Passwords are optional. |
 | **Single sign-on** | OpenID Connect with Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Entra, Google and others. |
+| **Cloudflare Access** | Optionally require an Access login before Studio opens. MCP apps, phone sync and API keys keep their own sign-in (after RC4). |
 | **Recovery codes** | Eight single-use codes for when you lose a passkey. |
 
 ### Permissions and audit
@@ -355,6 +356,7 @@ docker compose up -d --build --wait
 | Run a server | |
 | --- | --- |
 | [Configuration](docs/CONFIGURATION.md) | Docker, caching and optional server settings |
+| [Cloudflare Access](docs/CLOUDFLARE-ACCESS.md) | Publish through a tunnel and require a login first |
 | [Roll back changes](docs/ROLLBACK.md) | Undo what an agent changed, or go back to an earlier point |
 | [Backups and recovery](docs/BACKUPS.md) | Storage, schedules, encrypted S3 copies and restores |
 | [Install and upgrade](docs/UPGRADES.md) | Published images, upgrades and rollback |

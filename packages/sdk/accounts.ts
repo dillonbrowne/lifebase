@@ -3,9 +3,11 @@ import { twoFactorClient } from 'better-auth/client/plugins'
 import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import { passkeyClient } from '@better-auth/passkey/client'
 import { passwordlessRequest, passwordlessResponse, recoveryCodes } from '../contracts/passwordless'
+import { send } from './index'
 import type { z } from 'zod'
 
 export const auth = createAuthClient({
+  fetchOptions: { customFetchImpl: send },
   plugins: [twoFactorClient(), passkeyClient(), oauthProviderClient()],
 })
 export async function passwordless(input: z.input<typeof passwordlessRequest>) {

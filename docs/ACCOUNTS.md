@@ -24,7 +24,7 @@ Use HTTPS or `localhost` and the same hostname in `LIFEBASE_URL` for WebAuthn. `
 
 ## Single sign-on (OIDC)
 
-The original owner can add providers under **Security → Single sign-on**, including Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Microsoft Entra, Google and custom issuers. Register the callback `<LIFEBASE_URL>/api/auth/callback/<provider_id>` at the issuer. Supply the issuer URL, client ID and secret. Discovery must expose a JWKS URI and the provider must return a verified email. Restrict sign-in domains and optionally map `groups` claims to roles in the original workspace. Membership managed by a mapping is reconciled on sign-in. For an environment-managed provider use `LIFEBASE_OIDC_ISSUER`, `LIFEBASE_OIDC_CLIENT_ID`, `LIFEBASE_OIDC_CLIENT_SECRET`, optional `LIFEBASE_OIDC_NAME` and comma-separated `LIFEBASE_OIDC_DOMAINS`; its provider ID is `oidc`. Link an existing account explicitly while signed in. Test the linked owner in a separate browser before setting `LIFEBASE_PASSWORD_LOGIN=false`. Restore password login in the deployment configuration to recover from an issuer outage.
+The original owner can add providers under **Security → Single sign-on**, including Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Microsoft Entra, Google, [Cloudflare Access](CLOUDFLARE-ACCESS.md#sign-in-to-lifebase-with-access) and custom issuers. Register the callback `<LIFEBASE_URL>/api/auth/callback/<provider_id>` at the issuer. Supply the issuer URL, client ID and secret. Discovery must expose a JWKS URI and the provider must return a verified email. Restrict sign-in domains and optionally map `groups` claims to roles in the original workspace. Membership managed by a mapping is reconciled on sign-in. For an environment-managed provider use `LIFEBASE_OIDC_ISSUER`, `LIFEBASE_OIDC_CLIENT_ID`, `LIFEBASE_OIDC_CLIENT_SECRET`, optional `LIFEBASE_OIDC_NAME` and comma-separated `LIFEBASE_OIDC_DOMAINS`; its provider ID is `oidc`. Link an existing account explicitly while signed in. Test the linked owner in a separate browser before setting `LIFEBASE_PASSWORD_LOGIN=false`. Restore password login in the deployment configuration to recover from an issuer outage.
 
 ### Change or remove a provider
 
@@ -37,6 +37,8 @@ For a fresh OIDC-only install, set `LIFEBASE_SSO_ONLY=true` and `LIFEBASE_OIDC_O
 ## Behind a reverse proxy
 
 Better Auth rate limits by socket peer. Behind a reverse proxy, set `LIFEBASE_TRUSTED_PROXIES` to a comma-separated list of trusted proxy IPs or CIDRs and configure the proxy to append the actual client address to `X-Forwarded-For`. Without this setting, forwarded addresses are ignored.
+
+To publish Lifebase through a Cloudflare Tunnel and require a login first, see [Cloudflare Access](CLOUDFLARE-ACCESS.md).
 
 ## Upgrade from a single-user installation
 

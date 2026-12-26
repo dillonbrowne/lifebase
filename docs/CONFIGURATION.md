@@ -50,4 +50,5 @@ The original instance owner can open **Settings → System health** for backup f
 | `LIFEBASE_NOTION_TOKEN` | Read pages shared with a Notion integration by ID from Import & export. |
 | `LIFEBASE_CALENDAR_URL`, `LIFEBASE_CONTACTS_URL` | Inbound ICS and vCard feeds checked at startup and every 30 minutes. Matching source IDs update existing entries; missing upstream items are not deleted. Recurring ICS events import as their base event. |
 | `LIFEBASE_WEBHOOK_URL`, `LIFEBASE_WEBHOOK_SECRET` | POST revision events with stable delivery IDs, retried via a transactional outbox. Optional `X-Lifebase-Signature` is the hex HMAC-SHA256 of the raw body. Deduplicate delivery IDs. |
+| `LIFEBASE_CLOUDFLARE_ACCESS_TEAM`, `LIFEBASE_CLOUDFLARE_ACCESS_AUD` | Require a [Cloudflare Access](CLOUDFLARE-ACCESS.md) login before Studio opens. Set both or neither. |
 | `LIFEBASE_ORIGIN` | Browser origin if a reverse proxy changes the `Host` header. |

@@ -3,6 +3,31 @@ import { z } from 'zod'
 const role = z.enum(['all', 'api', 'worker', 'migrate', 'maintenance'])
 const pool = (fallback: number, minimum = 1) =>
   z.coerce.number().int().min(minimum).max(200).default(fallback)
+/** Cloudflare Access in front of Lifebase. Both settings are needed, so a typo cannot leave it open. */
+function cloudflareAccess(env: NodeJS.ProcessEnv) {
+  const team = env['LIFEBASE_CLOUDFLARE_ACCESS_TEAM']?.trim()
+  const audience = (env['LIFEBASE_CLOUDFLARE_ACCESS_AUD'] ?? '')
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+  if (!team && !audience.length) return
+  if (!team || !audience.length)
+    throw Error('Set both LIFEBASE_CLOUDFLARE_ACCESS_TEAM and LIFEBASE_CLOUDFLARE_ACCESS_AUD')
+  if (!env['LIFEBASE_URL'] && !env['LIFEBASE_ORIGIN'])
+    throw Error('Set LIFEBASE_URL to the address protected by Cloudflare Access')
+  const url = new URL(
+    /^https?:/.test(team)
+      ? team
+      : `https://${team.includes('.') ? team : team + '.cloudflareaccess.com'}`,
+  )
+  const known =
+    url.protocol === 'https:'
+      ? url.hostname.endsWith('.cloudflareaccess.com')
+      : ['localhost', '127.0.0.1'].includes(url.hostname)
+  if (!known || url.href !== url.origin + '/')
+    throw Error('LIFEBASE_CLOUDFLARE_ACCESS_TEAM must be a Cloudflare Access team name')
+  return { issuer: url.origin, audience }
+}
 export function runtimeConfig(env: NodeJS.ProcessEnv) {
   const mode = role.parse(env['LIFEBASE_ROLE'] || 'all')
   if (env['LIFEBASE_TRIAL_DATABASE'] || env['LIFEBASE_RECOVERY_FALLBACK'] === 'true')
@@ -42,6 +67,7 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
     jobs: pool(3, 2).parse(env['LIFEBASE_JOB_POOL']),
     api: mode === 'all' || mode === 'api',
     background: mode === 'all' || mode === 'worker',
+    access: cloudflareAccess(env),
     snapshotDays: z.coerce
       .number()
       .int()

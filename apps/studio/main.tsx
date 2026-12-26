@@ -54,7 +54,7 @@ import { Brand } from './Brand'
 import { OfflineReader } from './Offline'
 import { repository } from './issues'
 import { startMeasurements } from './telemetry'
-import { ApiError } from '../../packages/sdk'
+import { ApiError, gatewayLogin } from '../../packages/sdk'
 import {
   queryKey,
   api,
@@ -111,6 +111,17 @@ function Session() {
     refetchInterval: (q) => (q.state.data ? 5000 : false),
     refetchOnWindowFocus: true,
   })
+  if (gatewayLogin(error))
+    return (
+      <main className="accountScreen">
+        <div className="login stack">
+          <Brand />
+          <h1>Sign in again</h1>
+          <p>The login in front of Lifebase has expired.</p>
+          <Button onClick={() => location.reload()}>Continue</Button>
+        </div>
+      </main>
+    )
   if (error instanceof ApiError && error.status === 401) return <SignIn />
   if (error instanceof ApiError && [403, 409].includes(error.status))
     return (

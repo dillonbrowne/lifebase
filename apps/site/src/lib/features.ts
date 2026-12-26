@@ -273,6 +273,10 @@ export const features = [
         'Single sign-on',
         'OpenID Connect with Authentik, Keycloak, Authelia, Pocket ID, Zitadel, Entra, Google and others.',
       ],
+      [
+        'Cloudflare Access',
+        'Optionally require an Access login before Studio opens. MCP apps, phone sync and API keys keep their own sign-in (after RC4).',
+      ],
       ['Recovery codes', 'Eight single-use codes for when you lose a passkey.'],
     ],
   },

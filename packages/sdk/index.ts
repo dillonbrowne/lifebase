@@ -89,7 +89,11 @@ import {
 } from '../contracts'
 export type { paths, operations }
 export function createLifebaseClient({ baseUrl = '', token = '' } = {}) {
-  return createClient<paths>({ baseUrl, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  return createClient<paths>({
+    baseUrl,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    fetch: (request) => send(request),
+  })
 }
 export class ApiError extends Error {
   static from(
@@ -106,6 +110,30 @@ export class ApiError extends Error {
   ) {
     super(message)
   }
+}
+const gateway = 'GATEWAY_LOGIN'
+const expired = () =>
+  new ApiError('The login in front of Lifebase has expired. Sign in again to continue.', 401, gateway)
+/** Something in front of Lifebase, such as Cloudflare Access, wants its own sign-in renewed. */
+export const gatewayLogin = (err: unknown) => err instanceof ApiError && err.code === gateway
+/**
+ * A login page in front of Lifebase answers in its place when that login expires.
+ * It replies with a redirect, or with 401 when a request says it comes from a script.
+ */
+export async function send(input: string | URL | Request, init: RequestInit = {}) {
+  const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined))
+  headers.set('X-Requested-With', 'XMLHttpRequest')
+  const response = await fetch(input, {
+    ...init,
+    headers,
+    ...(typeof document === 'undefined' ? {} : { redirect: 'manual' }),
+  })
+  if (
+    response.type === 'opaqueredirect' ||
+    (response.status === 401 && !response.headers.get('Content-Type')?.includes('json'))
+  )
+    throw expired()
+  return response
 }
 export class Lifebase {
   readonly client
@@ -252,7 +280,7 @@ export class Lifebase {
     kinds?: string[]
     permissions?: CredentialOptions
   }) {
-    const response = await fetch(this.url.replace(/\/v1$/, '') + '/auth/oauth2/consent', {
+    const response = await send(this.url.replace(/\/v1$/, '') + '/auth/oauth2/consent', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -312,7 +340,7 @@ export class Lifebase {
     if (data && !(data instanceof FormData)) headers.set('Content-Type', 'application/json')
     const start = performance.now()
     const measure = path !== '/studio-metrics' ? this.onMeasurement : undefined
-    const res = await fetch(this.url + path, {
+    const res = await send(this.url + path, {
       method,
       headers,
       body: data instanceof FormData ? data : data ? JSON.stringify(data) : null,
@@ -346,6 +374,7 @@ export class Lifebase {
           ]),
         })
         .safeParse(value)
+      if (res.status === 401 && !err.success) throw expired()
       const why = err.data?.error
       throw new ApiError(
         typeof why === 'string' ? why : (why?.message ?? 'Request failed'),

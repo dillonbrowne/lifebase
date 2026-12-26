@@ -754,6 +754,7 @@ const presets: Record<string, string> = {
   Zitadel: 'https://example.zitadel.cloud',
   'Microsoft Entra': 'https://login.microsoftonline.com/TENANT-ID/v2.0',
   Google: 'https://accounts.google.com',
+  'Cloudflare Access': 'https://TEAM.cloudflareaccess.com/cdn-cgi/access/sso/oidc/CLIENT-ID',
   Custom: '',
 }
 function IdentityProviders() {
@@ -848,6 +849,12 @@ function IdentityProviders() {
               In Pocket ID, create an OIDC client for Lifebase. Add the callback URL below, copy the
               client ID and secret, and enter your Pocket ID base URL as the issuer. Assign the groups
               that should have access to this client.
+            </p>
+          )}
+          {preset === 'Cloudflare Access' && (
+            <p>
+              In Cloudflare, create a SaaS application that uses OIDC. Turn on PKCE and add the callback
+              URL below. Then copy the issuer, client ID and secret here.
             </p>
           )}
           <label>

@@ -45,18 +45,19 @@ const unprotected = [
   /^\/dav\//,
   /^\/calendar\//,
 ]
-let inside = ''
+let inside
+const waiting = new Set()
 let refusal = 401
 let ended = false
 const edgeServer = await listen(async (req, res) => {
   const url = new URL(req.url, edge)
-  if (url.pathname === '/cdn-cgi/access/authorized')
-    return res
-      .writeHead(302, {
-        location: url.searchParams.get('to'),
-        'set-cookie': `CF_Authorization=${await teamServer.sign(person)}; HttpOnly; Path=/`,
-      })
-      .end()
+  if (url.pathname === '/cdn-cgi/access/authorized') {
+    // Only return to a page this edge sent to the login.
+    const location = url.searchParams.get('to')
+    if (!waiting.has(location)) return res.writeHead(400).end()
+    const cookie = `CF_Authorization=${await teamServer.sign(person)}; HttpOnly; Path=/`
+    return res.writeHead(302, { location, 'set-cookie': cookie }).end()
+  }
   const headers = { ...req.headers }
   // Cloudflare does not let a visitor choose this header.
   delete headers['cf-access-jwt-assertion']
@@ -73,12 +74,13 @@ const edgeServer = await listen(async (req, res) => {
         return res.writeHead(401, { 'content-type': 'text/html' }).end('<h1>Unauthorized</h1>')
       const login = new URL('/cdn-cgi/access/login', team)
       login.searchParams.set('to', url.href)
+      waiting.add(url.href)
       return res.writeHead(302, { location: login.href }).end()
     }
     headers['cf-access-jwt-assertion'] = token
   }
-  const target = new URL(req.url, inside)
-  const next = forward(target, { method: req.method, headers }, (reply) => {
+  const target = { ...inside, path: url.pathname + url.search, method: req.method, headers }
+  const next = forward(target, (reply) => {
     res.writeHead(reply.statusCode, reply.headers)
     reply.pipe(res)
   })
@@ -91,7 +93,8 @@ await mkdir('test-results', { recursive: true })
 try {
   await isolated(
     async ({ origin }) => {
-      inside = origin
+      const { hostname, port } = new URL(origin)
+      inside = { hostname, port }
       const direct = async (path, status, headers = {}, body) => {
         const response = await fetch(origin + path, {
           method: body ? 'POST' : 'GET',

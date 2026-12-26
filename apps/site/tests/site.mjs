@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { readdirSync, readFileSync, mkdirSync } from 'node:fs'
 import { extname } from 'node:path'
 import { Parser } from 'htmlparser2'
+import sharp from 'sharp'
 import { chromium } from 'playwright'
 import { auditPage } from '../../../tests/accessibility.ts'
 import { devices, measure, touch } from '../../../tests/touch.mjs'
@@ -14,6 +15,7 @@ const base = target.pathname
 const assets = new Map()
 const links = []
 const routes = new Map()
+const previews = new Set()
 const filenames = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((file) =>
   file.isFile(),
 )
@@ -24,9 +26,18 @@ for (const file of filenames) {
   assets.set(route, { bytes, ext: extname(path) })
   if (!path.endsWith('.html')) continue
   const ids = new Set()
+  const meta = new Map()
   let headings = 0
   new Parser({
     onopentag(name, attrs) {
+      const key = attrs.property ?? attrs.name
+      if (name === 'meta' && /^(og:|twitter:|description$)/.test(key)) {
+        assert(!meta.has(key), `${route} duplicate ${key}`)
+        assert(attrs.content?.trim(), `${route} empty ${key}`)
+        meta.set(key, attrs.content)
+      }
+      if (name === 'link' && ['canonical', 'apple-touch-icon'].includes(attrs.rel))
+        meta.set(attrs.rel, attrs.href)
       if (name === 'h1') headings++
       if (attrs.id) {
         assert(!ids.has(attrs.id), `Duplicate ID ${attrs.id} on ${route}`)
@@ -45,9 +56,40 @@ for (const file of filenames) {
       }
     },
   }).end(bytes.toString())
+  // Inspect the static response, as a crawler with no JavaScript or cookies would.
+  const canonical = new URL(route, target).href
+  assert.equal(meta.get('canonical'), canonical)
+  assert.equal(meta.get('og:url'), canonical)
+  assert.equal(meta.get('og:site_name'), 'Lifebase')
+  assert.equal(meta.get('og:type'), 'website')
+  assert.equal(meta.get('twitter:card'), 'summary_large_image')
+  assert.equal(meta.get('og:description'), meta.get('description'))
+  for (const field of ['title', 'description', 'image', 'image:alt']) {
+    assert(meta.has('og:' + field), `${route} missing ${field}`)
+    assert.equal(meta.get('twitter:' + field), meta.get('og:' + field), route)
+  }
+  assert.equal(meta.get('og:image:type'), 'image/jpeg')
+  assert.equal(meta.get('og:image:width'), '1200')
+  assert.equal(meta.get('og:image:height'), '630')
+  assert.match(meta.get('apple-touch-icon'), /\.png$/)
+  const image = new URL(meta.get('og:image'))
+  assert(image.href.startsWith(new URL('share/', target).href), `${route} → ${image}`)
+  assert(!previews.has(image.pathname), `Duplicate preview: ${image}`)
+  previews.add(image.pathname)
   assert.equal(headings, 1, route)
   routes.set(route, ids)
 }
+async function checkImage(path, width, height) {
+  const asset = assets.get(path)
+  assert(asset, `Missing artwork: ${path}`)
+  assert(asset.bytes.length < 500_000, `Oversized artwork: ${path}`)
+  const info = await sharp(asset.bytes).metadata()
+  assert.deepEqual([info.format, info.width, info.height], ['jpeg', width, height], path)
+}
+for (const path of previews) await checkImage(path, 1200, 630)
+await checkImage(base + 'share/square.jpg', 1080, 1080)
+await checkImage(base + 'share/header.jpg', 1500, 500)
+await checkImage(base + 'share/reddit.jpg', 1920, 256)
 for (const { route, url } of links) {
   assert(assets.has(url.pathname), `${route} → ${url.pathname} missing`)
   if (url.hash)
@@ -140,6 +182,8 @@ const types = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
@@ -325,7 +369,7 @@ try {
   await staticPage.close()
   assert.deepEqual([...errors], [])
   console.log(
-    `${routes.size} pages, ${links.length} internal links, responsive layouts, axe, tour, navigation and search passed at ${base}`,
+    `${routes.size} pages, ${previews.size} link previews, ${links.length} internal links, responsive layouts, axe, tour, navigation and search passed at ${base}`,
   )
 } finally {
   await browser.close()

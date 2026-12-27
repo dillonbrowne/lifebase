@@ -2,13 +2,18 @@ import { z } from 'zod'
 import { type Scoped } from './features'
 import { id, name, type Entry, type Definition } from './index'
 import { rowSchemas, structuredSchema } from './structured'
+import { timezone } from './structured'
 
 export const moduleRun = z.strictObject({
   feature: z.string().min(1).max(63).optional(),
   source: id,
   version: z.int().positive(),
   title: name,
-  action: z.enum(['checklist', 'shopping']),
+  action: z.enum(['checklist', 'shopping', 'workout', 'training_date', 'program']),
+  date: z.iso.date().optional(),
+  start: z.iso.time({ precision: -1 }).optional(),
+  zone: timezone.optional(),
+  request: z.uuid().optional(),
   servings: z.int().positive().max(10000).optional(),
   conditions: z.array(name).max(1000).optional(),
   includeOptional: z.boolean().default(true),

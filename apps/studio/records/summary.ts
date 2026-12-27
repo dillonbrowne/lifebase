@@ -17,6 +17,11 @@ export function rowText(type: RowType, row: Row) {
       .filter((v) => v !== undefined && v !== '')
       .join(sep)
   switch (type) {
+    case 'prescription':
+    case 'performance':
+      return join(['exercise', 'load', 'unit', 'reps', 'seconds', 'meters', 'result'])
+    case 'cycle':
+      return `Week ${row['week']} · Day ${row['day']} · ${row['name']}`
     case 'nutrition':
       return `${row['ingredient']} · ${row['grams']} g${row['estimated'] ? ' · Photo estimate' : ''} · ${macroText(macroTotals(portions({ rows: [row] })))}`
     case 'ingredients':

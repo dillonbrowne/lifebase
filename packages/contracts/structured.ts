@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { drill, cycle } from './training-values'
 
 const text = z.string().trim().min(1).max(4000)
 const fraction = z.string().regex(/^(?:(?:\d{1,7} )?\d{1,7}\/[1-9]\d{0,6}|\d{1,7}(?:\.\d{1,6})?)$/)
@@ -51,6 +52,9 @@ const massError = {
 // supply a calorie override or change the meaning of the reference weight.
 export const photoIngredient = ingredient.refine(plausible, massError)
 export const rowSchemas = {
+  prescription: drill.refine((r) => !r.result, 'Targets cannot contain results'),
+  performance: drill,
+  cycle,
   nutrition: ingredient
     .extend({
       serving: weight.optional(),
@@ -98,12 +102,20 @@ export const rowSchemas = {
 }
 export type RowType = keyof typeof rowSchemas
 export function structuredSchema<T extends RowType>(type: T) {
-  return z.strictObject({
-    rows: z
-      .array(rowSchemas[type])
-      .min(1)
-      .max(type === 'coordinates' ? 1 : 1000),
-  })
+  return z
+    .strictObject({
+      rows: z
+        .array(rowSchemas[type])
+        .min(1)
+        .max(type === 'coordinates' ? 1 : 1000),
+    })
+    .refine(({ rows }) => {
+      if (type !== 'prescription' && type !== 'performance' && type !== 'cycle') return true
+      return (
+        rows.length <= (type === 'cycle' ? 99 : 300) &&
+        new Set(rows.map((r) => 'id' in r && r.id)).size === rows.length
+      )
+    }, 'Use unique set or day IDs, at most 300 sets or 99 training days')
 }
 export const groupValue = z.strictObject({
   rows: z

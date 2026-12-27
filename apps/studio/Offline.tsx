@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, lazy, Suspense } from 'react'
 import { isFinancial } from '../../packages/contracts/features'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Form, Input, Textarea, confirmAction } from '../../packages/ui'
@@ -13,6 +13,7 @@ import {
   type OfflineItem,
 } from './offline-vault'
 import { toast } from 'sonner'
+const WorkoutRecovery = lazy(() => import('./training/Player').then((m) => ({ default: m.Recovery })))
 
 export function OfflineSettings() {
   const w = useWorkspace()
@@ -151,6 +152,9 @@ export function OfflineReader({
           </Button>
         </>
       )}
+      <Suspense>
+        <WorkoutRecovery online={online} />
+      </Suspense>
       {!copy ? (
         exists === false && !online ? (
           <p>No offline collection saved.</p>

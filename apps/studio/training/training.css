@@ -1,0 +1,127 @@
+.training {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.training :is(.btn, .selectTrigger, input) {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+.training .btn {
+  height: auto;
+  white-space: normal;
+  line-height: 1.4;
+  text-align: start;
+}
+.trainGrid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+}
+.trainGrid label {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.trainGrid :is(input, .selectTrigger) {
+  width: 100%;
+  font-size: 16px;
+}
+.trainLine {
+  border-top: 1px solid var(--border);
+  padding-block: 8px;
+  min-width: 0;
+}
+.training .trainTitle {
+  justify-content: flex-start;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: inherit;
+  padding-inline-start: 0;
+}
+.trainControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  max-width: 440px;
+  gap: 12px;
+  align-items: end;
+}
+.trainControls .stack {
+  min-width: 0;
+  gap: 4px;
+}
+.trainChoices {
+  max-height: min(360px, 42dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.training .trainName,
+.trainChoices .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-block: 8px;
+}
+.trainPlayer progress,
+.trainPlayer video {
+  width: 100%;
+  accent-color: var(--accent);
+  max-height: 30dvh;
+}
+.trainPlayer progress {
+  height: 6px;
+  border: none;
+  border-radius: 3px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border);
+}
+.trainPlayer progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.trainPlayer progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.trainPlayer progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.trainPlayer .trainLine h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+}
+.trainTimer {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.trainTimer strong {
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+}
+.training .trainComplete {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  min-height: 52px;
+}
+.trainWeek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  overflow-x: auto;
+  gap: 4px;
+}
+.trainWeek .btn {
+  flex-direction: column;
+  padding: 8px 2px;
+}
+.trainBar {
+  display: block;
+  border-inline-start: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 3px 6px;
+  max-width: 100%;
+}

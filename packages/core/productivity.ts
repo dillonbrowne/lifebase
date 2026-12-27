@@ -15,6 +15,7 @@ import {
 import type { Entry } from '../contracts'
 import { groupValue } from '../contracts/structured'
 import { get, save, Problem } from './service'
+import { startTraining } from './training'
 
 export async function resolveCodex(query: CodexQuery) {
   const d = selectFeature(await definitions(), 'standards', query.kind)
@@ -31,6 +32,8 @@ export async function resolveCodex(query: CodexQuery) {
   )
 }
 export async function runModule(input: z.infer<typeof moduleRun>, actor: string) {
+  if (input.action !== 'shopping' && input.action !== 'checklist')
+    return startTraining(input, actor, input.action)
   const recipe = input.action === 'shopping'
   const objects = await definitions()
   const source = await get(input.source)

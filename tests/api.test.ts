@@ -2,6 +2,8 @@ import { beforeAll, afterAll, expect, it, describe, vi } from 'vitest'
 import { z } from 'zod'
 import { definition, record, workspace, hit, day } from '../packages/contracts'
 import { property, object, copyModule } from '../packages/module-sdk'
+import { routine } from '../packages/module-sdk/training'
+import { rowsOf } from '../packages/contracts/training'
 
 // Use an isolated database; never clear the operator's live workspace.
 const url = process.env['TEST_DATABASE_URL']
@@ -89,6 +91,106 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
             .status,
         ).toBe(200)
       }
+      const plan = rowsOf(routine('Bench press|Plank'))
+      const workout = await make('workouts', { custom_plan: plan })
+      const program = await make('training_programs', {
+        custom_days: {
+          rows: [{ id: crypto.randomUUID(), name: workout.title, workout: workout.id, week: 2, day: 2 }],
+        },
+      })
+      const runProgram = {
+        action: 'program',
+        source: program.id,
+        date: '2027-03-07',
+        version: 1,
+        title: 'Strength',
+        request: crypto.randomUUID(),
+      }
+      const enroll = async () => record.parse(await (await call('modules/run', runProgram)).json())
+      const enrollment = await enroll()
+      expect(enrollment.kind).toBe(name('program_enrollments'))
+      expect((await enroll()).id).toBe(enrollment.id)
+      const sessions = workspace
+        .parse(await (await call('workspace')).json())
+        .records.filter((r) => r.parent === enrollment.id)
+      expect(sessions).toHaveLength(1)
+      const scheduled = sessions[0]
+      if (!scheduled) throw Error('Missing schedule')
+      expect(scheduled.data).toMatchObject({ custom_date: '2027-03-15', custom_plan: plan })
+      const start = () =>
+        call('modules/run', {
+          action: 'training_date',
+          source: scheduled.id,
+          version: 1,
+          date: '2027-03-15',
+          title: 'Day two',
+          request: crypto.randomUUID(),
+        })
+      const begin = async () => record.parse(await (await start()).json())
+      const enrollmentStatus = (version: number, custom_status: string) =>
+        call(
+          `records/${enrollment.id}`,
+          { version, data: { ...enrollment.data, custom_status } },
+          'PATCH',
+        )
+      expect((await enrollmentStatus(1, 'Paused')).status).toBe(200)
+      expect((await start()).status).toBe(409)
+      expect((await enrollmentStatus(2, 'Active')).status).toBe(200)
+      const limited = await issue({
+        interfaces: ['rest'],
+        policy: {
+          objects: [
+            { kind: workout.kind, allow: ['schema.read', 'records.read'], readFields: ['$title'] },
+            { kind: name('workout_log'), allow: ['schema.read', 'records.read', 'records.create'] },
+          ],
+        },
+      })
+      expect(
+        (
+          await call(
+            'modules/run',
+            { ...runProgram, action: 'workout', source: workout.id, request: crypto.randomUUID() },
+            'POST',
+            limited,
+          )
+        ).status,
+      ).toBe(403)
+      const [left, right] = await Promise.all([begin(), begin()])
+      expect(left.id).toBe(right.id)
+      expect(left.kind).toBe(name('workout_log'))
+      expect(
+        (
+          await call(
+            `records/${left.id}`,
+            {
+              version: left.version,
+              data: {
+                ...left.data,
+                custom_status: 'Completed',
+                custom_started: '2027-03-15T12:00:00Z',
+                custom_finished: '2027-03-15T12:15:00Z',
+              },
+            },
+            'PATCH',
+          )
+        ).status,
+      ).toBe(400)
+      expect(left.data).toMatchObject({
+        custom_plan: plan,
+        custom_sets: plan,
+        custom_scheduled: [scheduled.id],
+        custom_status: 'Ready',
+      })
+      expect(
+        (
+          await call(
+            `records/${workout.id}`,
+            { version: 1, data: { custom_plan: rowsOf(routine('Push-up')) } },
+            'PATCH',
+          )
+        ).status,
+      ).toBe(200)
+      expect((await begin()).data['custom_plan']).toEqual(plan)
       const item = await call('inventory/items', {
         kind: name('inventory'),
         items: [{ title: 'Drill', barcode: 'TAG' }],

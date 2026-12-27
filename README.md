@@ -146,7 +146,7 @@ Give anything its own collection.
 | Feature | What you get |
 | --- | --- |
 | **Custom collections** | Create your own record types, page sections and layout. |
-| **36 field types** | Dates, money, people, files, photos, locations, nutrition and more. |
+| **39 field types** | Dates, money, people, files, photos, locations, nutrition and more. |
 | **Relations, formulas and rollups** | Link records, then calculate, count, sum or average them. |
 | **Eight layouts** | Table, list, board, calendar, gallery, timeline, graph and canvas. |
 | **Saved views** | Filter, sort and group, then pin or embed the result. |
@@ -171,7 +171,7 @@ See what needs doing and let rules handle the routine.
 
 ### Modules for everyday life
 
-New workspaces start with all 14 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. Upgrades preserve your existing selections.
+New workspaces start with all 15 modules enabled. In **Settings → Modules**, disable any you don’t need. Your records and saved views are kept. Upgrades preserve your existing selections.
 
 | Module | What it does |
 | --- | --- |
@@ -181,6 +181,7 @@ New workspaces start with all 14 modules enabled. In **Settings → Modules**, d
 | **Trips** | Itineraries, reservations, packing lists and local arrival times. |
 | **Recipes** | Scaled ingredients, step timers, meal plans and shopping lists. |
 | **Macro tracking** | Calories, protein, carbs and fat, with optional photo estimates. |
+| **Training** | Plan workouts, log sets, time rests and track personal records. |
 | **Habits** | Weekly targets, daily check-ins, streaks and measurements. |
 | **Checklists** | Reusable templates with a fresh copy for each run. |
 | **Subscriptions** | Prices and renewal dates. |
@@ -348,6 +349,7 @@ docker compose up -d --build --wait
 | [Your first project](docs/first-project.md) | Create a project, capture tasks and process your Inbox |
 | [Import and organize](docs/organize.md) | Saved views, dashboards, automations and recovery |
 | [Personal modules](docs/modules.md) | Enable, disable and customize collections |
+| [Training](docs/TRAINING.md) | Plan a program, follow workouts and review progress |
 | [Home inventory](docs/INVENTORY.md) | Scan barcodes, fill boxes from photos and print labels |
 | [Share a page](docs/sharing.md) | Invite collaborators and check access |
 | [Using Studio](docs/STUDIO.md) | Capture, writing, views, modules, automations, import and export |

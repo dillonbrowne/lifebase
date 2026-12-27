@@ -76,6 +76,7 @@ import type { query } from '../contracts'
 import { validatePosting } from './finance'
 import { refs } from '../contracts/finance'
 import { readField } from '../contracts/productivity'
+import { sessionError } from '../contracts/training'
 export class Problem extends Error {
   constructor(
     message: string,
@@ -261,6 +262,11 @@ function validate(r: Entry, w: Workspace) {
   const d = w.objects.find((d) => d.slug === r.kind)
   if (!d) throw new Problem(`Unknown type: ${r.kind}`)
   compileObjectSchema(d).parse(r.data)
+  const log = findFeature(d, 'performance')
+  if (log) {
+    const message = sessionError(scope(d, log), r)
+    if (message) throw new Problem(message)
+  }
   for (const to of related(r, d)) {
     if (to === r.id || !w.records.some((x) => x.id === to)) throw new Problem('Invalid relation')
   }
@@ -615,12 +621,33 @@ export function save(p: Patch, actor: string, id?: string) {
     })
   return db.transaction(async (tx) => one(await saveOne(tx, p, actor, id), tx))
 }
-export function createOnce(input: Input, actor: string, key?: string) {
+export function createOnce(
+  input: Input,
+  actor: string,
+  key?: string,
+  occurrence?: { field: string; source: string },
+) {
   if (!key) return save(input, actor)
   const payload = createHash('sha256').update(JSON.stringify(input)).digest('hex')
   const token = JSON.stringify([principal().id, principal().credential ?? actor, key])
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock_shared(27414811)`)
+    // The lifetime of an occurrence exceeds the HTTP retry window. Serialize
+    // starts from different devices and credentials of the same principal.
+    if (occurrence) {
+      await tx.execute(sql`select pg_advisory_xact_lock(27414816,hashtext(${occurrence.source}))`)
+      const [found] = await tx
+        .select()
+        .from(records)
+        .where(
+          and(
+            eq(records.kind, input.kind),
+            eq(records.owner, principal().id),
+            sql`${records.value}->>'trashed'='false' and ${records.value}->'data'->${occurrence.field}::text @> ${JSON.stringify([occurrence.source])}::jsonb`,
+          ),
+        )
+      if (found) return one(found.value, tx)
+    }
     await tx.execute(sql`select pg_advisory_xact_lock(27414814,hashtext(${token}))`)
     await tx.execute(sql`delete from request_keys where created < now()-interval '24 hours'`)
     const [prior] = await tx.execute<{ payload: string; value: Entry }>(

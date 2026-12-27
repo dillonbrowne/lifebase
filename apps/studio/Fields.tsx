@@ -28,6 +28,7 @@ import { MealPhoto } from './Nutrition'
 import { lazy, Suspense } from 'react'
 const RecipeEditor = lazy(() => import('./Recipes').then((m) => ({ default: m.RecipeEditor })))
 const ScanField = lazy(() => import('./Recipes').then((m) => ({ default: m.ScanField })))
+const TrainingBuilder = lazy(() => import('./training/Builder'))
 import { Rows } from './Groups'
 import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
@@ -105,6 +106,12 @@ export function FieldInput({
   const text = valueText(value)
   const editor = fieldTypes[f.type].editor
   const spec = fieldTypes[f.type]
+  if (!inline && (f.type === 'prescription' || f.type === 'cycle' || f.type === 'performance'))
+    return (
+      <Suspense>
+        <TrainingBuilder kind={kind} type={f.type} value={value} set={set} pending={pending} />
+      </Suspense>
+    )
   if (spec.editor === 'group')
     return inline ? (
       <span>{valueText(value)}</span>
@@ -581,7 +588,10 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const typed =
     !!title.trim() ||
     body.trim() !== (d?.template ?? '').trim() ||
-    !!d?.fields.some((f) => f.type === 'nutrition' && isGroup(data[f.key]))
+    !!d?.fields.some(
+      (f) =>
+        ['nutrition', 'prescription', 'cycle', 'performance'].includes(f.type) && isGroup(data[f.key]),
+    )
   useEffect(() => {
     if (typed && d) unfinished.set(draftKey, { slug: d.slug, path, title, data, body })
     else unfinished.delete(draftKey)

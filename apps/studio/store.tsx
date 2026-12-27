@@ -4,6 +4,8 @@ import type { Directory } from '../../packages/contracts/access'
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import {
+  Dumbbell,
+  Activity,
   Landmark,
   ArrowLeftRight,
   Wallet,
@@ -60,6 +62,8 @@ export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
 export const icons: Record<string, LucideIcon> = {
+  Dumbbell,
+  Activity,
   Landmark,
   ArrowLeftRight,
   Wallet,

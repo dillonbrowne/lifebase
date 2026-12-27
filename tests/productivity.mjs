@@ -5,6 +5,7 @@ import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 import { library } from '../packages/module-sdk/library.ts'
 import { reverseData } from '../packages/contracts/finance.ts'
+import { trainingUI } from './training-ui.mjs'
 
 const sandbox = process.env.LIFEBASE_SANDBOX
 await isolated(
@@ -287,7 +288,7 @@ await isolated(
       const { button } = studioControls(page)
       const workspace = await api('workspace')
       const definitions = workspace.objects.filter((x) => x.enabled)
-      assert.equal(definitions.length, 34)
+      assert.equal(definitions.length, 41)
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: width < 600 ? 720 : 900 })
         for (const d of definitions) {
@@ -432,6 +433,7 @@ await isolated(
         1,
       )
       console.log('Habit progress, dashboard timeline and explicit offline capture delivery passed')
+      await trainingUI(page, api)
     } finally {
       await browser.close()
     }

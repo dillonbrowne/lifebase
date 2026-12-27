@@ -30,6 +30,8 @@ Server saves use record versions. If the connection fails without an encrypted c
 
 For timed blocks set **Work window** in seconds and group consecutive sets of the same type. EMOM defaults to one minute including recovery. For a timed movement choose **Tabata** to turn the last set into eight 20-second intervals with 10 seconds between them. Start the block in the player. The timer advances independently of your manual results; record a missed result by switching to **Show all sets**.
 
+For a rep-based set, enter a tempo like `3-1-1-0`. Choose **Pace** in the player to see the current rep and phase. This example allows three seconds to lower, one to hold, one to lift and no pause before the next rep. Enter the actual rep count before completing the set.
+
 ## Train offline
 
 1. While online, load Studio and choose **Prepare offline** on a workout. This creates a ready session. In the player expand **Save for offline training**, enter a separate passphrase of at least 12 characters and choose **Save encrypted workout**. One session can be stored at a time. Text cues travel with the plan; videos and previous sessions require a connection.
@@ -53,3 +55,5 @@ Expand **Weekly training volume** or export the working sets in this view as CSV
 Duplicate all seven collections together to remap their relations and destinations. Features resolve mapped fields, not collection names. Use `prescription` for targets, `performance` for results and `cycle` for program days. Each row has a stable UUID; the order in the array defines execution order. A set is not a separate page. Catalog entries are bundled reference data, not sample records.
 
 Use the existing SDK `runModule`, MCP `run_module`, or `POST /api/v1/modules/run`. Supply `action` (`workout`, `training_date` or `program`), `source` (record UUID), `version`, `title`, `date` (`YYYY-MM-DD`) and `request` (a new UUID; reuse for retries). A program can include `start` (`HH:mm`) and `zone` (IANA time zone). The result is the ready workout log or enrollment. A scheduled occurrence resolves to the same session for that owner. Use versioned record updates for actual results. Keep the full mapped fields and existing unrelated data. Standard record search, revision history, export and backup apply.
+
+For a started session, include `date` and an ISO timestamp in `started`. A paused session needs `paused`; on resume remove it and add the pause duration in milliseconds to `elapsed`. Send `timer` and `timer_type` together, or omit both. For `Completed` or `Abandoned`, remove pause and timer fields and supply `finished`. Completion requires at least one `Done` set. Pair each result with its `at` timestamp. An offline replay can send the entire completed snapshot in one update.

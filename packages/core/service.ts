@@ -76,6 +76,7 @@ import type { query } from '../contracts'
 import { validatePosting } from './finance'
 import { refs } from '../contracts/finance'
 import { readField } from '../contracts/productivity'
+import { sessionError } from '../contracts/training'
 export class Problem extends Error {
   constructor(
     message: string,
@@ -261,6 +262,11 @@ function validate(r: Entry, w: Workspace) {
   const d = w.objects.find((d) => d.slug === r.kind)
   if (!d) throw new Problem(`Unknown type: ${r.kind}`)
   compileObjectSchema(d).parse(r.data)
+  const log = findFeature(d, 'performance')
+  if (log) {
+    const message = sessionError(scope(d, log), r)
+    if (message) throw new Problem(message)
+  }
   for (const to of related(r, d)) {
     if (to === r.id || !w.records.some((x) => x.id === to)) throw new Problem('Invalid relation')
   }

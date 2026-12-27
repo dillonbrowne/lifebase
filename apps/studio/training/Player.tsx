@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   Checkbox,
@@ -30,7 +30,10 @@ import {
   reconcileSession,
   remaining,
   suggestion,
+  tempoAt,
+  tempoDuration,
   transition,
+  unlogged,
   volume,
   type Movement,
   type Command,
@@ -127,15 +130,19 @@ export function Player({
   const status = readField(d, r, 'status')
   const active = status === 'Active'
   const ended = status === 'Completed' || status === 'Abandoned'
-  const sets = drills(r.data[mapped(d, 'sets')])
-  const planned = planOf(d, r)
+  const sets = useMemo(() => drills(r.data[mapped(d, 'sets')]), [d, r])
+  const planned = useMemo(() => planOf(d, r), [d, r])
   const pending = sets.filter((x) => !x.result)
   const done = sets.filter((x) => x.result === 'Done')
   const remainingTime = remaining(d, r, now)
   const timerName = readField(d, r, 'timer_type')
   const firstInterval = sets.findIndex((x) => `Intervals:${x.id}` === timerName)
-  const phase =
-    firstInterval < 0 ? undefined : intervalAt(intervalPlan(sets, firstInterval), remainingTime)
+  const tempoRow = sets.find((x) => `Tempo:${x.id}` === timerName)
+  const phase = tempoRow
+    ? tempoAt(tempoRow, remainingTime)
+    : firstInterval < 0
+      ? undefined
+      : intervalAt(intervalPlan(sets, firstInterval), remainingTime)
   const current =
     pending.find((x) => x.id === selected) ?? pending.find((x) => x.id === phase?.id) ?? pending[0]
   const countdown = phase?.remaining ?? remainingTime
@@ -150,6 +157,12 @@ export function Player({
     local,
   })
   useEffect(() => {
+    if (copy || !(busy || dirty)) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [busy, copy, dirty])
+  useEffect(() => {
     if (!active) return
     const handle = setInterval(() => tick(Date.now()), 500)
     return () => clearInterval(handle)
@@ -159,7 +172,7 @@ export function Player({
     return undefined
   }, [awake, active])
   useEffect(() => {
-    if (active && speech && countdown !== previous.current && previous.current > 0) {
+    if (active && speech && !tempoRow && countdown !== previous.current && previous.current > 0) {
       if (countdown <= 3 || countdown === phase?.duration) {
         const voice = speechSynthesis.getVoices().find((v) => v.localService)
         if (voice) {
@@ -177,7 +190,7 @@ export function Player({
       }
     }
     previous.current = countdown
-  }, [active, speech, current?.exercise, phase?.name, phase?.duration, countdown])
+  }, [active, speech, current?.exercise, phase?.name, phase?.duration, countdown, tempoRow])
   async function perform(action: () => Promise<void>) {
     if (busy) return
     wait(true)
@@ -267,6 +280,7 @@ export function Player({
     const value = drafts[row.id] ?? row
     const sequence = intervalPlan(sets, index)
     const duration = sequence.reduce((n, x) => n + x.duration, 0)
+    const tempo = tempoDuration(row)
     const target = planned.find((x) => x.id === row.id)
     const key = comparable(row)
     const last = past.find((x) => x.sets.some((v) => comparable(v) === key))?.sets ?? []
@@ -320,7 +334,8 @@ export function Player({
         <strong>
           Target: {formatSet(target ?? row)}
           {row.tempo ? ` · ${row.tempo}` : ''}
-          {row.rir ? ` · RIR ${row.rir}` : ''}
+          {row.rir !== undefined ? ` · RIR ${row.rir}` : ''}
+          {row.rpe !== undefined ? ` · RPE ${row.rpe}` : ''}
         </strong>
         {row.notes && <p>{row.notes}</p>}
         {prior && (
@@ -382,6 +397,16 @@ export function Player({
               onClick={() => timer(duration, `Intervals:${row.id}`)}
             >
               Start {row.block} · {clock(duration)}
+            </Button>
+          )}
+          {!duration && !phase && tempo > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || tempo > 86400}
+              onClick={() => timer(tempo, `Tempo:${row.id}`)}
+            >
+              Pace {row.reps} reps · {clock(tempo)}
             </Button>
           )}
           {!duration && !phase && value.seconds && (
@@ -521,7 +546,9 @@ export function Player({
                 </strong>
                 <div className="row wrap">
                   {phase ? (
-                    <small>{clock(remainingTime)} left in block</small>
+                    <small>
+                      {clock(remainingTime)} left in {tempoRow ? 'set' : 'block'}
+                    </small>
                   ) : (
                     <>
                       <Button
@@ -614,10 +641,7 @@ export function Player({
                     if (row)
                       act({
                         type: 'replace',
-                        rows: [
-                          ...sets,
-                          { ...row, id: crypto.randomUUID(), result: undefined, at: undefined },
-                        ],
+                        rows: [...sets, { ...unlogged(row), id: crypto.randomUUID() }],
                       })
                   }}
                 >
@@ -705,7 +729,7 @@ export function Player({
             </Button>
           </>
         )}
-        {offlineAllowed && !copy && !ended && (
+        {offlineAllowed && !copy && (!ended || dirty) && (
           <Disclosure>
             <DisclosureTitle>Save for offline training</DisclosureTitle>
             <label>

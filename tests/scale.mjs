@@ -3,6 +3,8 @@ import { chromium } from 'playwright'
 import { studioControls } from './studio-controls.ts'
 import { preview } from 'vite'
 import { initial } from '../packages/core/seed.ts'
+import { routine } from '../packages/module-sdk/training.ts'
+import { rowsOf } from '../packages/contracts/training.ts'
 
 // Test the production client without inserting synthetic records into the user's database.
 const workspace = initial(true)
@@ -16,6 +18,27 @@ for (let i = 1; i <= 10000; i++) {
     folderPath: i <= 1000 ? '' : `Logs/Batch ${Math.floor(i / 1000)}`,
     title: `Field log ${i}`,
     data: i <= 1000 ? task.data : {},
+  })
+}
+const template = routine('Back squat|Bench press|Barbell row|Plank')
+const plan = rowsOf(template)
+for (let i = 0; i < 1000; i++) {
+  const time = Date.UTC(2026, 11, 26 - i, 12)
+  const started = new Date(time).toISOString()
+  const finished = new Date(time + 1800000).toISOString()
+  const sets = rowsOf(
+    template.map((set, j) => ({
+      ...set,
+      result: 'Done',
+      at: new Date(time + 60000 * (j + 1)).toISOString(),
+    })),
+  )
+  workspace.records.push({
+    ...task,
+    id: crypto.randomUUID(),
+    kind: 'workout_log',
+    title: `Strength ${i}`,
+    data: { date: started.slice(0, 10), status: 'Completed', started, finished, sets, plan },
   })
 }
 const server = await preview({ configFile: false, preview: { host: '127.0.0.1', port: 0 } })
@@ -69,6 +92,14 @@ try {
   await p.keyboard.press('Control+k')
   await p.locator('.results button').first().waitFor()
   assert((await p.locator('.results button').count()) <= 100)
+  await p.keyboard.press('Escape')
+  await p.goto(server.resolvedUrls.local[0] + '#/object/workout_log')
+  const progress = p.getByRole('region', { name: 'Training', exact: true })
+  await progress.getByText('12000', { exact: true }).waitFor()
+  assert.equal(await progress.locator('.trainLine').count(), 10)
+  await progress.getByText('Weekly training volume').click()
+  assert.equal(await progress.locator('.trainBar:visible').count(), 12)
+  console.log('1,000 workouts with 12,000 working sets: bounded history and weekly volume passed')
   assert.deepEqual(errors, [])
   console.log(
     `10,000 fixture records: paged lists, ${mounted} mounted grid rows, last row and last page reachable`,

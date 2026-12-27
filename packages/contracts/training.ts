@@ -24,6 +24,33 @@ export function preparation(d: Scoped, rows: Drill[], date: string): Entry['data
     ...(rows.length ? { [mapped(d, 'plan')]: rowsOf(rows), [mapped(d, 'sets')]: rowsOf(rows) } : {}),
   }
 }
+// Offline replay can cover several transitions in one update. Validate the
+// resulting snapshot rather than requiring every click to reach the server.
+export function sessionError(d: Scoped, r: Entry) {
+  const field = (key: string) => readField(d, r, key)
+  const status = field('status')
+  if (!status) return
+  const ended = status === 'Completed' || status === 'Abandoned'
+  const started = field('started')
+  const finish = field('finished')
+  const pause = field('paused')
+  const elapsed = r.data[mapped(d, 'elapsed')] ?? 0
+  if (typeof elapsed !== 'number' || !Number.isSafeInteger(elapsed) || elapsed < 0)
+    return 'Check the paused duration.'
+  if (status === 'Ready') {
+    if (started || elapsed || drills(r.data[mapped(d, 'sets')]).some((x) => x.result))
+      return 'Begin the workout before logging results.'
+  } else if (!started || !field('date')) return 'Include the training date and start time.'
+  if ((status === 'Paused') !== !!pause || ended !== !!finish)
+    return 'Check the workout status, pause and finish times.'
+  if ((pause || finish) && Date.parse(pause || finish) < Date.parse(started) + elapsed)
+    return 'The workout ends before it starts.'
+  if (!!field('timer') !== !!field('timer_type') || ((ended || status === 'Ready') && field('timer')))
+    return 'Check the workout timer.'
+  if (status === 'Completed' && !drills(r.data[mapped(d, 'sets')]).some((x) => x.result === 'Done'))
+    return 'Complete a set before finishing.'
+  return
+}
 export function defaults(method: Method): Partial<Drill> {
   const needs = metrics(method)
   return {
@@ -34,6 +61,7 @@ export function defaults(method: Method): Partial<Drill> {
     seconds: needs.seconds ? 30 : undefined,
     meters: needs.meters ? 100 : undefined,
     ceiling: undefined,
+    tempo: undefined,
     strategy: 'Manual',
     per_hand: false,
   }
@@ -53,9 +81,11 @@ export function prescribe(m: Movement, group = 'A'): Drill {
 export function estimate(rows: Drill[]) {
   return rows.reduce((sum, r, i) => {
     const cadence = r.tempo?.split('-').reduce((s, v) => s + Number(v), 0) || 3
+    const work = r.seconds ?? (r.reps ?? 10) * cadence * (r.per_side ? 2 : 1)
+    if (r.block === 'EMOM') return sum + (r.window ?? 60)
     return (
       sum +
-      (r.seconds ?? (r.reps ?? 10) * cadence * (r.per_side ? 2 : 1)) +
+      (r.block === 'Interval' || r.block === 'AMRAP' ? (r.window ?? work) : work) +
       (i === rows.length - 1 ? 0 : r.rest)
     )
   }, 0)
@@ -82,15 +112,16 @@ export function remaining(d: Scoped, r: Entry, now: number) {
 export function intervalPlan(rows: Drill[], index: number) {
   const first = rows[index]
   if (!first || !['Interval', 'EMOM', 'AMRAP'].includes(first.block)) return []
-  const phases: { name: string; duration: number; id: string }[] = []
+  const phases: { name: string; duration: number; id: string; rest: boolean }[] = []
   for (const row of rows.slice(index)) {
     if (row.group !== first.group || row.block !== first.block) break
     const seconds = row.window ?? (row.block === 'EMOM' ? 60 : row.seconds)
     if (!seconds) break
-    phases.push({ name: row.exercise, duration: seconds, id: row.id })
-    if (row.rest && row.block !== 'EMOM') phases.push({ name: 'Rest', duration: row.rest, id: row.id })
+    phases.push({ name: row.exercise, duration: seconds, id: row.id, rest: false })
+    if (row.rest && row.block !== 'EMOM')
+      phases.push({ name: 'Rest', duration: row.rest, id: row.id, rest: true })
   }
-  if (phases.at(-1)?.name === 'Rest') phases.pop()
+  if (phases.at(-1)?.rest) phases.pop()
   return phases
 }
 export function intervalAt(plan: ReturnType<typeof intervalPlan>, remaining: number) {
@@ -103,6 +134,36 @@ export function intervalAt(plan: ReturnType<typeof intervalPlan>, remaining: num
     next += phase.duration
   }
   return
+}
+// The timer references the saved row, not the draft being edited in the player.
+export function tempoDuration(row: Drill) {
+  const cadence = row.tempo?.split('-').reduce((sum, n) => sum + Number(n), 0) ?? 0
+  return cadence * (row.reps ?? 0)
+}
+export function tempoAt(row: Drill, remaining: number) {
+  if (!row.tempo || !row.reps || remaining <= 0) return
+  const total = tempoDuration(row)
+  if (!total || remaining > total) return
+  const cadence = total / row.reps
+  const rep = Math.floor((total - remaining) / cadence) + 1
+  let offset = (total - remaining) % cadence
+  const cues = ['Lower', 'Hold', 'Lift', 'Hold']
+  for (const [i, step] of row.tempo.split('-').entries()) {
+    const duration = Number(step)
+    if (offset < duration)
+      return { id: row.id, name: `Rep ${rep} · ${cues[i]}`, duration, remaining: duration - offset }
+    offset -= duration
+  }
+  return
+}
+// A completed set may have exceeded the prescribed upper bound.
+export function unlogged(row: Drill): Drill {
+  return {
+    ...row,
+    at: undefined,
+    result: undefined,
+    reps: row.ceiling && row.reps ? Math.min(row.ceiling, row.reps) : row.reps,
+  }
 }
 export type Command =
   | { type: 'start'; date: string }
@@ -150,7 +211,7 @@ export function transition(d: Scoped, r: Entry, command: Command, now: number): 
     const undo = command.result === 'Undo'
     if (!!old.result !== undo) throw Error('This set has already changed.')
     const next = drill.parse({
-      ...command.row,
+      ...(undo ? unlogged(old) : command.row),
       result: undo ? undefined : command.result,
       at: undo ? undefined : iso(now),
     })
@@ -225,6 +286,10 @@ export function reconcileSession(d: Scoped, base: Entry, local: Entry, remote: E
       data[k] = Date.parse(edit) > Date.parse(online) ? edit : online
     } else conflict()
   }
+  if (['Completed', 'Abandoned'].includes(readField(d, local, 'status'))) {
+    delete data[mapped(d, 'timer')]
+    delete data[mapped(d, 'timer_type')]
+  }
   return same(data, remote.data) ? undefined : { version: remote.version, data }
 }
 
@@ -278,7 +343,7 @@ export function suggestion(target: Drill, prior: Drill[], count: number) {
   if (target.strategy === 'Percentage' && target.maximum && target.percent)
     next.load = round(Math.round((target.maximum * target.percent) / 100 / step) * step)
   else if (target.strategy === 'Deload') {
-    if (target.load) next.load = round(target.load * 0.8)
+    if (target.load && target.method !== 'Assisted') next.load = round(target.load * 0.8)
     else if (target.reps) next.reps = Math.max(1, Math.floor(target.reps * 0.8))
     else if (target.seconds) next.seconds = Math.max(1, Math.floor(target.seconds * 0.8))
   } else {
@@ -288,7 +353,7 @@ export function suggestion(target: Drill, prior: Drill[], count: number) {
         (r.reps ?? 0) >= (target.ceiling ?? target.reps ?? 0) &&
         (r.seconds ?? 0) >= (target.seconds ?? 0) &&
         (r.meters ?? 0) >= (target.meters ?? 0) &&
-        (!target.rir || (r.rir ?? -1) >= target.rir) &&
+        (target.rir === undefined || (r.rir ?? -1) >= target.rir) &&
         (!target.rpe || (r.rpe ?? 11) <= target.rpe),
     )
     if (target.strategy === 'Repeat')

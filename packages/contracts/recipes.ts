@@ -337,6 +337,13 @@ export function recipeError(d: { fields: Field[]; recipe?: Recipe | undefined })
         'assets',
         'recognition',
         'daily',
+        'workout',
+        'program',
+        'enrollment',
+        'training_date',
+        'performance',
+        'movement',
+        'body_metrics',
       ].includes(f.type),
     )
   )

@@ -31,9 +31,9 @@ export function Measurements({ d, rows }: { d: Scoped; rows: Entry[] }) {
     .sort((a, b) => b.date.localeCompare(a.date))
   const keys = [...new Set(values.map((v) => `${v.title} · ${v.unit}`))]
   const [metric, choose] = useState('')
-  const key = metric || keys[0]
+  const key = keys.includes(metric) ? metric : keys[0]
   const data = values.filter((v) => `${v.title} · ${v.unit}` === key)
-  const max = Math.max(1, ...data.map((v) => v.amount))
+  const max = data.reduce((max, v) => Math.max(max, v.amount), 1)
   return (
     <div className="stack">
       <strong>Measurement trends</strong>

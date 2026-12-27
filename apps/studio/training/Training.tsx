@@ -223,15 +223,17 @@ export default function Training({
       request,
     )
   }
-  function linked(row: Entry) {
-    if (!log || !log.instance?.fields['scheduled']) return
-    return logs.find((r) => {
-      const ids = r.data[mapped(log, 'scheduled')]
-      return Array.isArray(ids) && ids.includes(row.id)
-    })
+  const sessionsByDate = new Map<string, Entry>()
+  const occurrenceKey = log?.instance?.fields['scheduled']
+  if (occurrenceKey && schedule) {
+    for (const r of logs) {
+      const ids = r.data[occurrenceKey]
+      if (Array.isArray(ids)) for (const id of ids) sessionsByDate.set(id, r)
+    }
   }
+  const linked = (row: Entry) => sessionsByDate.get(row.id)
   function move(row: Entry, to: string) {
-    if (!schedule || !can.edit(row.id) || linked(row)) return
+    if (!schedule || !can.edit(row.id) || !can.deviceWrite(row.kind) || linked(row)) return
     change(row, { data: { ...row.data, [mapped(schedule, 'date')]: to } })
   }
   function occurrence(r: Entry) {
@@ -244,15 +246,22 @@ export default function Training({
       <div
         key={r.id}
         className="trainLine stack"
-        draggable={can.edit(r.id) && !related}
+        draggable={can.edit(r.id) && can.deviceWrite(r.kind) && !related}
         onDragStart={(e) => e.dataTransfer.setData('application/x-training-date', r.id)}
       >
         <div className="row wrap">
-          <Button type="button" variant="ghost" className="grow" onClick={() => openRecord(r.id)}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="grow trainTitle"
+            onClick={() => openRecord(r.id)}
+          >
             {r.title}
           </Button>
           <small>
-            {readField(schedule, r, 'start')} · {paused && !related ? 'Program inactive' : status}
+            {[readField(schedule, r, 'start'), paused && !related ? 'Program inactive' : status]
+              .filter(Boolean)
+              .join(' · ')}
           </small>
           {!paused && status === 'Scheduled' && canLog && (
             <Button type="button" disabled={busy} onClick={() => begin(schedule, r)}>
@@ -267,29 +276,32 @@ export default function Training({
         </div>
         <Summary d={schedule} r={r} />
         {!related && can.edit(r.id) && can.deviceWrite(r.kind) && (
-          <div className="row wrap">
-            <DatePicker
-              label="Move workout"
-              value={readField(schedule, r, 'date')}
-              onValueChange={(to) => {
-                if (to) move(r, to)
-              }}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                change(r, {
-                  data: {
-                    ...r.data,
-                    [mapped(schedule, 'status')]: status === 'Scheduled' ? 'Skipped' : 'Scheduled',
-                  },
-                })
-              }
-            >
-              {status === 'Scheduled' ? 'Skip workout' : 'Reschedule'}
-            </Button>
-          </div>
+          <Disclosure>
+            <DisclosureTitle>Move or skip workout</DisclosureTitle>
+            <div className="row wrap">
+              <DatePicker
+                label="Move workout"
+                value={readField(schedule, r, 'date')}
+                onValueChange={(to) => {
+                  if (to) move(r, to)
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  change(r, {
+                    data: {
+                      ...r.data,
+                      [mapped(schedule, 'status')]: status === 'Scheduled' ? 'Skipped' : 'Scheduled',
+                    },
+                  })
+                }
+              >
+                {status === 'Scheduled' ? 'Skip workout' : 'Reschedule'}
+              </Button>
+            </div>
+          </Disclosure>
         )}
       </div>
     )
@@ -309,18 +321,23 @@ export default function Training({
   }).length
   const item = starters[Number(seed)]
   const controls = (
-    <div className="row wrap">
-      <DatePicker
-        label="Training date"
-        value={date}
-        onValueChange={(v) => {
-          if (v) select(v)
-        }}
-      />
-      <label>
-        Start time
-        <Input type="time" value={time} onChange={(e) => start(e.target.value)} />
-      </label>
+    <div className="trainControls">
+      <div className="stack">
+        <span>Training date</span>
+        <DatePicker
+          label="Training date"
+          value={date}
+          onValueChange={(v) => {
+            if (v) select(v)
+          }}
+        />
+      </div>
+      {!local(schedule) && (
+        <label className="stack">
+          Start time
+          <Input type="time" value={time} onChange={(e) => start(e.target.value)} />
+        </label>
+      )}
     </div>
   )
   return (
@@ -382,12 +399,32 @@ export default function Training({
       {schedule && !single && (local(schedule) || local(workout)) && (
         <>
           <div className="row wrap">
-            <h2 className="grow">{date === day() ? 'Today' : date}</h2>
+            <h2 className="grow">
+              {new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric',
+              })}
+            </h2>
             <small>
               {completed} of {weekPlan.length} this week
             </small>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => select(shift(-7, new Date(`${date}T12:00:00`)))}
+            >
+              Previous week
+            </Button>
             <Button type="button" variant="ghost" onClick={() => select(day())}>
               Today
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => select(shift(7, new Date(`${date}T12:00:00`)))}
+            >
+              Next week
             </Button>
           </div>
           <div className="trainWeek">
@@ -418,8 +455,8 @@ export default function Training({
               )
             })}
           </div>
-          {selected.length ? selected.map(occurrence) : <small>No workout scheduled.</small>}
           {controls}
+          {selected.length ? selected.map(occurrence) : <small>No workout scheduled.</small>}
         </>
       )}
       {schedule && single && local(schedule) && rows.map(occurrence)}

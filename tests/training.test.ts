@@ -7,6 +7,10 @@ import {
   history,
   intervalPlan,
   intervalAt,
+  tempoAt,
+  tempoDuration,
+  estimate,
+  sessionError,
   remaining,
   elapsed,
   transition,
@@ -145,6 +149,29 @@ it('expands civil training days across leap years and daylight saving boundaries
   expect(dateOf('2028-02-28', { week: 1, day: 2 })).toBe('2028-02-29')
   expect(dateOf('2027-03-07', { week: 2, day: 2 })).toBe('2027-03-15')
 })
+it('accepts a whole offline replay, checks status and timing, and lets users undo an above-range result', () => {
+  const high = transition(
+    d,
+    session,
+    { type: 'set', row: { ...a, reps: 15 }, result: 'Done' },
+    now + 5000,
+  )
+  const undone = transition(d, high, { type: 'set', row: a, result: 'Undo' }, now + 5500)
+  expect(drills(undone.data['sets'])[0]).toMatchObject({ reps: 12 })
+  const completed = transition(d, high, { type: 'finish' }, now + 10000)
+  expect(sessionError(d, completed)).toBeUndefined()
+  expect(sessionError(d, { ...completed, data: { ...completed.data, elapsed: 11000 } })).toMatch(
+    /before/,
+  )
+  expect(sessionError(d, { ...completed, data: { ...completed.data, status: 'Paused' } })).toMatch(
+    /status/,
+  )
+  expect(sessionError(d, { ...session, data: { ...session.data, timer_type: 'Rest' } })).toMatch(/timer/)
+  expect(suggestion({ ...a, method: 'Assisted', strategy: 'Deload' }, [], 1)).toMatchObject({
+    load: a.load,
+    reps: 6,
+  })
+})
 it('recovers the current work/rest phase without auto-logging sets or counting a trailing rest', () => {
   const timed = routine('Plank').map((v) => ({
     ...v,
@@ -154,6 +181,13 @@ it('recovers the current work/rest phase without auto-logging sets or counting a
   }))
   const sequence = intervalPlan([...timed, a], 0)
   expect(sequence.reduce((n, x) => n + x.duration, 0)).toBe(80)
+  expect(estimate(timed)).toBe(80)
+  expect(
+    estimate([
+      { ...a, block: 'EMOM' },
+      { ...b, block: 'EMOM', window: 90 },
+    ]),
+  ).toBe(150)
   expect(intervalAt(sequence, 60)).toMatchObject({ name: 'Rest', remaining: 10 })
   expect(intervalAt(sequence, 48)).toMatchObject({ name: 'Plank', remaining: 18, id: timed[1]?.id })
   expect(intervalAt(sequence, 0)).toBeUndefined()
@@ -166,4 +200,12 @@ it('recovers the current work/rest phase without auto-logging sets or counting a
       0,
     ).map((x) => x.duration),
   ).toEqual([60, 60])
+})
+it('derives tempo cues from a deadline, skipping zero-length holds', () => {
+  const row = { ...a, tempo: '3-1-1-0', reps: 8 }
+  expect(tempoDuration(row)).toBe(40)
+  expect(tempoAt(row, 37)).toMatchObject({ name: 'Rep 1 · Hold', remaining: 1 })
+  expect(tempoAt(row, 36)).toMatchObject({ name: 'Rep 1 · Lift', remaining: 1 })
+  expect(tempoAt(row, 5)).toMatchObject({ name: 'Rep 8 · Lower', remaining: 3 })
+  expect(tempoAt(row, 0)).toBeUndefined()
 })

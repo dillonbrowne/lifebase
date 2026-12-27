@@ -12,6 +12,8 @@ import { withValkey } from './valkey.mjs'
 import { mailbox } from './recovery.mjs'
 import { child, decode, encode, field, node as n, tag as t } from '../packages/core/exchange/wbxml.ts'
 import { exchangeAddress } from '../packages/contracts/sync.ts'
+import { routine } from '../packages/module-sdk/training.ts'
+import { rowsOf } from '../packages/contracts/training.ts'
 
 const env = process.env
 const url = new URL(env.TEST_DATABASE_URL)
@@ -177,6 +179,47 @@ try {
     }
     const [b, c, d, e] = pods.slice(1)
     assert.equal((await api(e, 'system-health')).replicas.apis, 5)
+    const plan = rowsOf(routine('Plank'))
+    const workout = await api(a, 'records', { kind: 'workouts', title: 'Core', data: { plan } })
+    const date = '2026-12-26'
+    const occurrence = await api(b, 'records', {
+      kind: 'training_schedule',
+      title: workout.title,
+      data: { date, plan, status: 'Scheduled', workout: [workout.id], source_version: workout.version },
+    })
+    const starts = await Promise.all(
+      pods.map((p) =>
+        api(p, 'modules/run', {
+          action: 'training_date',
+          source: occurrence.id,
+          version: occurrence.version,
+          date,
+          title: workout.title,
+          request: crypto.randomUUID(),
+        }),
+      ),
+    )
+    assert.equal(new Set(starts.map((x) => x.id)).size, 1)
+    const session = starts[0]
+    const sessionPath = `records/${session.id}`
+    const started = `${date}T12:00:00.000Z`
+    const active = { version: session.version, data: { ...session.data, status: 'Active', started } }
+    const running = await api(c, sessionPath, active, 'PATCH')
+    await api(d, sessionPath, active, 'PATCH', undefined, 409)
+    const finished = `${date}T12:00:40.000Z`
+    const sets = structuredClone(plan)
+    Object.assign(sets.rows[0], { seconds: 40, result: 'Done', at: finished })
+    const completed = await api(
+      e,
+      sessionPath,
+      { version: running.version, data: { ...running.data, sets, status: 'Completed', finished } },
+      'PATCH',
+    )
+    assert.deepEqual(completed.data.plan, plan)
+    assert.deepEqual((await api(a, sessionPath)).data.sets, sets)
+    console.log(
+      'Five concurrent scheduled starts produced one session; stale update rejected across replicas',
+    )
     await api(a, path, { version: note.version, body: 'updated' }, 'PATCH')
     assert.equal((await api(c, path)).body, 'updated')
     const file = await api(c, 'files', upload)
@@ -473,6 +516,7 @@ try {
     await api(replacement, 'backups', { action: 'create' })
     await stop(replacement.child)
     const fresh = await start('api', { LIFEBASE_CACHE_MODE: 'off' })
+    assert.deepEqual((await api(fresh, sessionPath)).data, completed.data)
     const status = await api(fresh, 'backups')
     assert(
       !status.localDirectory && status.encrypted && status.remote.length === 1 && !status.local.length,
@@ -496,6 +540,7 @@ try {
     await login(recovered)
     assert.equal(await api(recovered, 'files/' + id), 'persistent bytes')
     assert.equal((await api(recovered, path)).body, 'updated')
+    assert.deepEqual((await api(recovered, sessionPath)).data, completed.data)
     assert.equal((await api(recovered, 'backups')).selection.active, candidate)
     await stop(recovered.child)
     await onceOnly('maintenance', {
@@ -506,6 +551,10 @@ try {
     await login(prior)
     assert.equal((await api(prior, 'backups')).selection.active, url.pathname.slice(1))
     assert.equal((await api(prior, path)).body, 'updated')
+    assert.deepEqual((await api(prior, sessionPath)).data, completed.data)
+    console.log(
+      'Workout plan, actuals and schedule link survived replacement, encrypted restore and rollback',
+    )
     const peer = await start()
     const passwordless = (node, body) =>
       fetch(node.base + '/api/auth/lifebase/passwordless', {

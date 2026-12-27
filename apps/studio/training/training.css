@@ -33,6 +33,24 @@
   padding-block: 8px;
   min-width: 0;
 }
+.training .trainTitle {
+  justify-content: flex-start;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: inherit;
+  padding-inline-start: 0;
+}
+.trainControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  max-width: 440px;
+  gap: 12px;
+  align-items: end;
+}
+.trainControls .stack {
+  min-width: 0;
+  gap: 4px;
+}
 .trainChoices {
   max-height: min(360px, 42dvh);
   overflow-y: auto;

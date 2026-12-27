@@ -32,6 +32,7 @@ import {
   estimate,
   prescribe,
   rowsOf,
+  unlogged,
   type Movement,
 } from '../../../packages/contracts/training'
 import { movements } from '../../../packages/module-sdk/training'
@@ -574,7 +575,7 @@ export default function Builder({
           <div
             key={r.id}
             className="trainLine row wrap"
-            draggable
+            draggable={!drafting}
             onDragStart={(e) => e.dataTransfer.setData('application/x-lifebase-set', r.id)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
@@ -584,7 +585,16 @@ export default function Builder({
               if (from >= 0) save(reorder(rows, from, i))
             }}
           >
-            <Button type="button" className="trainName grow" variant="ghost" onClick={() => edit(r.id)}>
+            <Button
+              type="button"
+              disabled={drafting}
+              className="trainName grow"
+              variant="ghost"
+              onClick={() => {
+                pick(false)
+                edit(r.id)
+              }}
+            >
               <strong>
                 {r.group} · {r.exercise}
               </strong>
@@ -592,18 +602,19 @@ export default function Builder({
                 {r.result ?? r.block} · {formatSet(r)} · {r.rest}s rest
               </small>
             </Button>
-            {controls(
-              i,
-              rows.length,
-              (j) => save(reorder(rows, i, j)),
-              () =>
-                save([
-                  ...rows.slice(0, i + 1),
-                  { ...r, id: crypto.randomUUID(), result: undefined, at: undefined },
-                  ...rows.slice(i + 1),
-                ]),
-              () => save(rows.filter((x) => x !== r)),
-            )}
+            {!drafting &&
+              controls(
+                i,
+                rows.length,
+                (j) => save(reorder(rows, i, j)),
+                () =>
+                  save([
+                    ...rows.slice(0, i + 1),
+                    { ...unlogged(r), id: crypto.randomUUID() },
+                    ...rows.slice(i + 1),
+                  ]),
+                () => save(rows.filter((x) => x !== r)),
+              )}
           </div>
         ),
       )}
@@ -624,14 +635,14 @@ export default function Builder({
                   ...rows,
                   ...rows
                     .filter((v) => v.group === rows.at(-1)?.group)
-                    .map((v) => ({ ...v, id: crypto.randomUUID(), at: undefined, result: undefined })),
+                    .map((v) => ({ ...unlogged(v), id: crypto.randomUUID() })),
                 ])
               }
             >
               Repeat group {rows.at(-1)?.group}
             </Button>
           )}
-          {rows.at(-1)?.method === 'Time' && (
+          {type === 'prescription' && rows.at(-1)?.method === 'Time' && (
             <Button
               type="button"
               variant="ghost"
@@ -665,7 +676,9 @@ export default function Builder({
           }}
         />
       )}
-      {type === 'prescription' && <ImportPlan append={(next) => save([...rows, ...next])} />}
+      {type === 'prescription' && !drafting && (
+        <ImportPlan append={(next) => save([...rows, ...next])} />
+      )}
     </div>
   )
 }

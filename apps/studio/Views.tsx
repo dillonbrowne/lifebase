@@ -1,4 +1,5 @@
 import { RecordSummary } from './records/RecordSummary'
+import { tabStorage } from '../../packages/ui/storage'
 import { excerpt } from './records/summary'
 import { Codex } from './Productivity'
 import { findFeature } from '../../packages/contracts/features'
@@ -59,12 +60,10 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const v = enabledLayouts(d).includes(current.layout) ? current : { ...current, layout: d.layout }
   const [filter, expand] = useState(false)
   const treeKey = hierarchyKey(d.slug)
-  const [tree, setTree] = useState(() =>
-    saved ? !!saved.hierarchy : sessionStorage.getItem(treeKey) === '1',
-  )
+  const [tree, setTree] = useState(() => (saved ? !!saved.hierarchy : tabStorage.get(treeKey) === '1'))
   function browse(next: boolean) {
     setTree(next)
-    if (!saved) sessionStorage.setItem(treeKey, next ? '1' : '0')
+    if (!saved) tabStorage.set(treeKey, next ? '1' : '0')
   }
   const hierarchical = hierarchyEnabled(d)
   const showTree = hierarchical && tree

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { tabStorage } from '../../packages/ui/storage'
 import {
   ChevronDown,
   ChevronRight,
@@ -77,7 +78,7 @@ export function Location({ entry }: { entry: Entry }) {
           className="row"
           title="Browse hierarchy"
           onClick={() => {
-            sessionStorage.setItem(hierarchyKey(entry.kind), '1')
+            tabStorage.set(hierarchyKey(entry.kind), '1')
             go('object/' + entry.kind)
           }}
         >

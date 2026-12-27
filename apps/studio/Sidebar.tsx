@@ -1,4 +1,5 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { deviceStorage } from '../../packages/ui/storage'
 import {
   CalendarDays,
   CircleHelp,
@@ -53,7 +54,7 @@ export function useDesktop() {
 export function setCollapsed(value: boolean) {
   const focusedToggle = document.activeElement?.matches('.desktop[aria-controls="sidebar"]')
   useStudio.setState({ collapsed: value })
-  localStorage.setItem('collapsed', value ? '1' : '0')
+  deviceStorage.set('collapsed', value ? '1' : '0')
   if (focusedToggle)
     requestAnimationFrame(() =>
       document.querySelector<HTMLButtonElement>('.desktop[aria-controls="sidebar"]')?.focus(),
@@ -181,7 +182,10 @@ export function Sidebar({
   useLayer(open, () => void closeDrawer())
   useDragAway(panel, open, 'left', () => void closeDrawer())
   const nav = (item: Destination) => <NavItem item={item} compact={compact} current={current} />
-  const favorites = active(w).filter((r) => r.favorite && objects.some((d) => d.slug === r.kind))
+  const rows = active(w)
+  const favorites = useMemo(() => rows.filter((r) => r.favorite), [rows]).filter((r) =>
+    objects.some((d) => d.slug === r.kind),
+  )
   const searchKey = w.prefs.shortcuts.search.toUpperCase()
   return (
     <HintGroup>

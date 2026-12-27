@@ -2,6 +2,31 @@
 
 Versions are `YYYY.M.N`: the year, the month and a count of releases that month. A new number does not say whether an upgrade is breaking, so read the upgrade notes.
 
+## 2026.12.0-rc.5
+
+### Changes
+
+- **Undo what an agent changed.** Lifebase takes a snapshot before an API key, connected app or agent makes changes, then hourly while it keeps working. In **Settings → Rollback**, an owner or administrator can review and undo only that agent's work, or everything since the snapshot. [How rollback works](https://www.lifebase.dev/docs/rollback/).
+- **Optional Cloudflare Access login.** Require an Access login before Studio opens, and use Access to sign in to Lifebase. MCP apps, phone sync and API keys keep their own credentials, but API keys used through the public address also need a Cloudflare service token. It is off unless you set it up. [Setup guide](https://www.lifebase.dev/docs/cloudflare-access/).
+- After an upgrade, signing in opens the current Studio. If the servers are still updating, Studio offers **Retry**. It never reloads a page you are editing.
+- Failed CalDAV, CardDAV and Exchange passwords now count per client address behind a trusted proxy, as account sign-in already did.
+- Buttons in messages, such as **Report bug**, work while a dialog is open.
+
+### Upgrade from RC4
+
+- [Verify the release](docs/UPGRADES.md#install-a-published-release) and [take a recovery point](docs/UPGRADES.md#upgrade-an-installation). Keep the same database, attachments, public URL and secrets. For earlier versions, also read the intervening upgrade notes.
+- **RC5 adds a database migration,** which runs automatically. It adds a snapshots table and records which credential made each change, without rewriting existing pages. RC4 cannot start on the migrated database. To go back, restore the pre-upgrade database and RC4 together.
+- For Kubernetes, use `oci://ghcr.io/dillonbrowne/charts/lifebase --version 2026.12.0-rc.5` with your existing values. Remove old image overrides so the chart selects the signed image by digest.
+- Finish updating every API and worker before letting agents make changes. RC4 replicas do not take snapshots. Changes made before the upgrade cannot be undone with Rollback.
+- Snapshots are kept for 7 days. Set `LIFEBASE_SNAPSHOT_DAYS` to keep them for 1 to 90 days.
+- Behind a reverse proxy, set [`LIFEBASE_TRUSTED_PROXIES`](https://www.lifebase.dev/docs/accounts/#behind-a-reverse-proxy). Otherwise everyone shares one sign-in limit, and someone guessing passwords can block sync for your own devices.
+
+### Known limitations
+
+- Snapshots are not backups. They are stored in the same database, so keep [scheduled backups](docs/BACKUPS.md) too. Rollback cannot undo posted transactions, sent email or webhooks, or changes to sharing and permissions.
+- Cloudflare Access is tested against a simulated service that follows its documentation, not yet a live Cloudflare account.
+- Custom sync folders, additional native iPhone folders, IMAP Notes and Android Exchange ActiveSync remain Preview. Helm does not provide Code Mode or direct IMAP.
+
 ## 2026.12.0-rc.4
 
 ### Changes

@@ -2,7 +2,7 @@
 
 Publish Lifebase through a Cloudflare Tunnel and require a Cloudflare Access login before anyone can open Studio. This is optional and off by default. Connected apps, phones and API keys keep working with their own credentials.
 
-This requires a release after RC4. It follows Cloudflare’s documentation and is tested against a simulated Access service, not yet a live Cloudflare account.
+This requires RC5 or later. It follows Cloudflare’s documentation and is tested against a simulated Access service, not yet a live Cloudflare account.
 
 ## How it works
 

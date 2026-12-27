@@ -226,7 +226,7 @@ try {
       if (objects.some((d) => d.module?.id === kit.id)) continue
       // Published baselines through RC3 cannot parse nutrition fields. Verify
       // preservation first, then explicitly install the new module on the candidate.
-      if (kit.id === 'nutrition') {
+      if (kit.id === 'nutrition' || kit.id === 'training') {
         deferred.push(kit)
         continue
       }
@@ -239,7 +239,7 @@ try {
   }
   // Preserve real nutrition values through a backup drill and restart on
   // compatible baselines, including a correction with a revision history.
-  if (!deferred.length) {
+  if (!deferred.some((kit) => kit.id === 'nutrition')) {
     const ingredient = {
       ingredient: 'Oats',
       serving: 30,

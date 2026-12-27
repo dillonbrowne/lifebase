@@ -28,6 +28,7 @@ import { MealPhoto } from './Nutrition'
 import { lazy, Suspense } from 'react'
 const RecipeEditor = lazy(() => import('./Recipes').then((m) => ({ default: m.RecipeEditor })))
 const ScanField = lazy(() => import('./Recipes').then((m) => ({ default: m.ScanField })))
+const TrainingBuilder = lazy(() => import('./training/Builder'))
 import { Rows } from './Groups'
 import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
@@ -105,6 +106,12 @@ export function FieldInput({
   const text = valueText(value)
   const editor = fieldTypes[f.type].editor
   const spec = fieldTypes[f.type]
+  if (!inline && (f.type === 'prescription' || f.type === 'cycle' || f.type === 'performance'))
+    return (
+      <Suspense>
+        <TrainingBuilder kind={kind} type={f.type} value={value} set={set} />
+      </Suspense>
+    )
   if (spec.editor === 'group')
     return inline ? (
       <span>{valueText(value)}</span>

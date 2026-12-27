@@ -11,6 +11,7 @@ export const menu = {
   'Use Studio': [
     ['organize', 'Import and organize', 'docs/organize.md'],
     ['modules', 'Personal modules', 'docs/modules.md'],
+    ['training', 'Plan and log workouts', 'docs/TRAINING.md'],
     ['inventory', 'Home inventory', 'docs/INVENTORY.md'],
     ['sharing', 'Share a page', 'docs/sharing.md'],
     ['iphone', 'iPhone and mobile', 'docs/apple-sync.md'],

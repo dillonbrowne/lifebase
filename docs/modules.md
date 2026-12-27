@@ -51,6 +51,10 @@ Financial and approval rules apply to the feature wherever you put it. Create a 
 
 ![Food log on a phone showing daily totals for a breakfast bowl with 100 g of yogurt and 50 g of berries.](images/food-log.webp)
 
+## Plan and log workouts
+
+Open **Workouts** for today’s schedule, a quick session or an editable starter program. [Training](TRAINING.md) covers set logging, encrypted offline sessions, progression, program enrollment and custom mappings.
+
 ## Pack from a checklist
 
 In **Checklists**, create a checklist template with a passport, charger and tickets. Start a run for this trip and check off a packed item. Start another run from the template for the next trip. Each run keeps its own completion state.

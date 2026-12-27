@@ -131,10 +131,17 @@ export async function catalog(scope: string, actor: string) {
       if (
         write &&
         allowed('records:create') &&
-        (available('checklist', 'run') || available('shopping', 'list'))
+        (available('checklist', 'run') ||
+          available('shopping', 'list') ||
+          available('workout', 'performance') ||
+          available('training_date', 'performance') ||
+          available('program', 'enrollment'))
       )
-        add('runModule', 'Start a checklist or generate a shopping list', moduleRun, (input) =>
-          runModule(input, actor),
+        add(
+          'runModule',
+          'Run a checklist, shopping list, workout or training program',
+          moduleRun,
+          (input) => runModule(input, actor),
         )
     }
     add('getRecord', 'Read a record by ID', z.strictObject({ id }), (p) => get(p.id))

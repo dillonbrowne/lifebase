@@ -5,6 +5,7 @@ import { Codex } from './Productivity'
 import { findFeature } from '../../packages/contracts/features'
 import { InventoryActions } from './Inventory'
 import { DailyMacros } from './Nutrition'
+import { TrainingSurface } from './training/Surface'
 import { isInventory } from '../../packages/contracts/inventory'
 import { Hierarchy, hierarchyKey } from './Hierarchy'
 import { valueText } from '../../packages/contracts/structured'
@@ -118,6 +119,7 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
         </Button>
       )}
       {isInventory(d) && <InventoryActions d={d} />}
+      <TrainingSurface d={d} rows={result.filtered} />
       {macros && (
         <DailyMacros
           feature={macros}

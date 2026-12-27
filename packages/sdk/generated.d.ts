@@ -1679,7 +1679,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start a checklist or build a scaled shopping list
+         * Run a checklist, shopping list, workout or training program
          * @description Minimum access: write.
          */
         post: operations["runModule"];
@@ -1930,7 +1930,7 @@ export interface components {
             features: {
                 id: string;
                 /** @enum {string} */
-                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "macros" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
+                type: "capture" | "completion" | "recurrence" | "projects" | "goals" | "daily" | "macros" | "movement" | "workout" | "program" | "enrollment" | "training_date" | "performance" | "body_metrics" | "reminder" | "steps" | "scale" | "shopping" | "list" | "checklist" | "run" | "packing" | "travel" | "stop" | "habits" | "log" | "barcode" | "labels" | "assets" | "recognition" | "containers" | "contacts" | "calendar" | "standards" | "accounts" | "transactions" | "credit_cards" | "budgets";
                 /** @enum {number} */
                 version: 1;
                 label?: string;
@@ -3304,7 +3304,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -3678,7 +3678,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -3836,7 +3836,7 @@ export interface operations {
                         key: string;
                         label: string;
                         /** @enum {string} */
-                        type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                        type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                         /** @default [] */
                         options?: string[];
                         /** @default false */
@@ -3909,7 +3909,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -4190,7 +4190,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -4303,7 +4303,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -7960,7 +7960,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -8274,7 +8274,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -12546,7 +12546,7 @@ export interface operations {
                     key: string;
                     label: string;
                     /** @enum {string} */
-                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                     /** @default [] */
                     options?: string[];
                     /** @default false */
@@ -12575,7 +12575,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -13171,7 +13171,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -13561,7 +13561,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -13910,7 +13910,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -14010,7 +14010,7 @@ export interface operations {
                                     key: string;
                                     label: string;
                                     /** @enum {string} */
-                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                    type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                     /** @default [] */
                                     options?: string[];
                                     /** @default false */
@@ -14175,7 +14175,7 @@ export interface operations {
                             key: string;
                             label: string;
                             /** @enum {string} */
-                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                            type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                             /** @default [] */
                             options?: string[];
                             /** @default false */
@@ -14506,7 +14506,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */
@@ -17120,7 +17120,14 @@ export interface operations {
                     version: number;
                     title: string;
                     /** @enum {string} */
-                    action: "checklist" | "shopping";
+                    action: "checklist" | "shopping" | "workout" | "training_date" | "program";
+                    /** Format: date */
+                    date?: string;
+                    /** Format: time */
+                    start?: string;
+                    zone?: string;
+                    /** Format: uuid */
+                    request?: string;
                     servings?: number;
                     conditions?: string[];
                     /** @default true */
@@ -18437,7 +18444,7 @@ export interface operations {
                                 key: string;
                                 label: string;
                                 /** @enum {string} */
-                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
+                                type: "text" | "long text" | "email" | "phone" | "url" | "number" | "currency" | "percentage" | "rating" | "date" | "datetime" | "checkbox" | "select" | "multi-select" | "relation" | "formula" | "rollup" | "file" | "location" | "duration" | "progress" | "time" | "status" | "address" | "rich text" | "steps" | "ingredients" | "nutrition" | "prescription" | "performance" | "cycle" | "checklist" | "contacts" | "addresses" | "measurements" | "coordinates" | "money" | "timezone" | "photo";
                                 /** @default [] */
                                 options?: string[];
                                 /** @default false */

@@ -1,6 +1,6 @@
 import { get, update, del } from 'idb-keyval'
 import { z } from 'zod'
-import { id, key, name, type Entry } from '../../packages/contracts'
+import { id, key, name, definition, record, type Entry } from '../../packages/contracts'
 
 // Only the fields displayed by the offline reader are retained. A separate
 // local passphrase unlocks the snapshot; it is never a server credential.
@@ -43,19 +43,37 @@ async function derive(pass: string, salt: Uint8Array<ArrayBuffer>) {
     ['encrypt', 'decrypt'],
   )
 }
-export async function unlock(pass: string, initial?: Snapshot) {
+const sessionSlot = 'lb:training:v1'
+const workout = z.strictObject({
+  principal: z.string(),
+  tenant: z.string(),
+  definition,
+  base: record,
+  local: record,
+})
+export type WorkoutCopy = z.infer<typeof workout>
+export const hasWorkout = async () => !!(await get(sessionSlot))
+export const unlockWorkout = (pass: string, initial?: WorkoutCopy) =>
+  openVault(sessionSlot, workout, pass, initial)
+export const unlock = (pass: string, initial?: Snapshot) => openVault(slot, snapshot, pass, initial)
+async function openVault<T>(slot: string, schema: z.ZodType<T>, pass: string, initial?: T) {
   const stored = await get<Envelope>(slot)
   if (stored && initial) throw Error('Unlock or clear the existing offline collection first.')
   if (!stored && !initial) throw Error('No offline collection on this device.')
   const salt = stored?.salt ?? random(16)
   const secret = await derive(pass, salt)
   let revision = stored?.revision
-  const persist = async (data: Snapshot) => {
+  const clear = async () =>
+    update<Envelope | undefined>(slot, (old) => {
+      if (!old || old.revision !== revision) throw Error('Offline copy changed. Unlock it again.')
+      return undefined
+    })
+  const persist = async (data: T) => {
     const iv = random(12)
     const bytes = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv },
       secret,
-      encode.encode(JSON.stringify(snapshot.parse(data))),
+      encode.encode(JSON.stringify(schema.parse(data))),
     )
     const next = crypto.randomUUID()
     await update<Envelope>(slot, (old) => {
@@ -66,7 +84,7 @@ export async function unlock(pass: string, initial?: Snapshot) {
   }
   if (initial) {
     await persist(initial)
-    return { persist, data: initial }
+    return { persist, clear, data: initial }
   }
   if (!stored) throw Error('No offline collection.')
   const raw = await crypto.subtle
@@ -74,7 +92,7 @@ export async function unlock(pass: string, initial?: Snapshot) {
     .catch(() => {
       throw Error('Unable to unlock this copy.')
     })
-  return { persist, data: snapshot.parse(JSON.parse(new TextDecoder().decode(raw))) }
+  return { persist, clear, data: schema.parse(JSON.parse(new TextDecoder().decode(raw))) }
 }
 export const hasOffline = async () => !!(await get(slot))
 export const clearOffline = () => del(slot)

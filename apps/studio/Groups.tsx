@@ -14,6 +14,9 @@ import { macroTotals, portions } from '../../packages/contracts/nutrition'
 import { NutritionDraft, RecentFood } from './NutritionDraft'
 
 const nouns = {
+  prescription: 'target',
+  performance: 'set',
+  cycle: 'workout',
   nutrition: 'ingredient',
   ingredients: 'ingredient',
   steps: 'step',

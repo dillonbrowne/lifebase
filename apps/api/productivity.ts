@@ -12,7 +12,7 @@ app.openapi(
   async (c) => c.json(await resolveCodex(c.req.valid('json')), 200),
 )
 app.openapi(
-  route('runModule', 'Modules', 'Start a checklist or build a scaled shopping list', 'write', {
+  route('runModule', 'Modules', 'Run a checklist, shopping list, workout or training program', 'write', {
     method: 'post',
     path: base + '/modules/run',
     request: body(moduleRun),

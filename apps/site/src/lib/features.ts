@@ -124,7 +124,7 @@ export const features = [
     summary: 'Give anything its own collection.',
     items: [
       ['Custom collections', 'Create your own record types, page sections and layout.'],
-      ['36 field types', 'Dates, money, people, files, photos, locations, nutrition and more.'],
+      ['39 field types', 'Dates, money, people, files, photos, locations, nutrition and more.'],
       ['Relations, formulas and rollups', 'Link records, then calculate, count, sum or average them.'],
       ['Eight layouts', 'Table, list, board, calendar, gallery, timeline, graph and canvas.'],
       ['Saved views', 'Filter, sort and group, then pin or embed the result.'],
@@ -163,6 +163,7 @@ export const features = [
       ['Trips', 'Itineraries, reservations, packing lists and local arrival times.'],
       ['Recipes', 'Scaled ingredients, step timers, meal plans and shopping lists.'],
       ['Macro tracking', 'Calories, protein, carbs and fat, with optional photo estimates.'],
+      ['Training', 'Plan workouts, log sets, time rests and track personal records.'],
       ['Habits', 'Weekly targets, daily check-ins, streaks and measurements.'],
       ['Checklists', 'Reusable templates with a fresh copy for each run.'],
       ['Subscriptions', 'Prices and renewal dates.'],

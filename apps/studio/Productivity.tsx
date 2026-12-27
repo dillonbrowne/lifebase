@@ -22,6 +22,7 @@ import { useCapabilities } from './Capabilities'
 import { Finance } from './Finance'
 import { InventoryActions } from './Inventory'
 import { isInventory } from '../../packages/contracts/inventory'
+import { TrainingSurface } from './training/Surface'
 
 type Props = { r: Entry; d: Scoped; edit?: (patch: Patch) => void; ready?: boolean }
 function Cook({
@@ -418,6 +419,7 @@ export function Productivity(props: Props) {
   return (
     <>
       {isInventory(props.d) && <InventoryActions {...props} />}
+      {props.ready !== false && <TrainingSurface single d={props.d} rows={[props.r]} />}
       {recipeOf(props.d).features.map((f) => {
         const Component = financial(f.type)
           ? Finance

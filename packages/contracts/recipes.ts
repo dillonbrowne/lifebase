@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Field } from './index'
+import { methods, phases, programStates, scheduleStates } from './training-values'
 
 type Slots = Record<string, Field['type']>
 interface FeatureSpec {
@@ -43,6 +44,60 @@ export const registry = {
   goals: { title: 'Goal progress', slots: { progress: 'percentage', deadline: 'date' } },
   daily: { title: 'Daily record', slots: { date: 'date' } },
   macros: { title: 'Macro tracking', slots: { date: 'date', ingredients: 'nutrition' } },
+  movement: {
+    title: 'Exercise library',
+    slots: { method: 'select', muscle: 'text', equipment: 'text', cue: 'long text' },
+    options: { method: [...methods] },
+    optional: { demonstration: 'file', alternatives: 'relation' },
+  },
+  workout: {
+    title: 'Workout builder',
+    slots: { plan: 'prescription' },
+    optional: { exercises: 'relation' },
+    target: 'performance',
+  },
+  program: {
+    title: 'Training program',
+    slots: { days: 'cycle', workouts: 'relation' },
+    target: 'enrollment',
+  },
+  enrollment: {
+    title: 'Program enrollment',
+    slots: { program: 'relation', date: 'date', status: 'select', source_version: 'number' },
+    options: { status: programStates },
+    target: 'training_date',
+  },
+  training_date: {
+    title: 'Scheduled workout',
+    slots: {
+      plan: 'prescription',
+      date: 'date',
+      status: 'select',
+      workout: 'relation',
+      source_version: 'number',
+    },
+    optional: { start: 'time', time_zone: 'timezone' },
+    options: { status: scheduleStates },
+    target: 'performance',
+  },
+  performance: {
+    title: 'Guided training and set history',
+    slots: {
+      date: 'date',
+      plan: 'prescription',
+      sets: 'performance',
+      status: 'select',
+      started: 'datetime',
+      finished: 'datetime',
+      paused: 'datetime',
+      elapsed: 'number',
+      timer: 'datetime',
+      timer_type: 'text',
+    },
+    optional: { workout: 'relation', scheduled: 'relation', source_version: 'number', effort: 'rating' },
+    options: { status: phases },
+  },
+  body_metrics: { title: 'Measurement trends', slots: { date: 'date', measurements: 'measurements' } },
   reminder: { title: 'Renewals and follow-ups', slots: { date: 'date' }, multiple: true },
   steps: { title: 'Guided steps with timers', slots: { steps: 'steps' }, multiple: true },
   scale: {

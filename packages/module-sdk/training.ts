@@ -11,16 +11,14 @@ function family(
   cue: string,
   names: string,
 ): Movement[] {
-  return names
-    .split('|')
-    .map((exercise) => ({
-      movement: `catalog:${slug(exercise)}`,
-      exercise,
-      method,
-      muscle,
-      equipment,
-      cue,
-    }))
+  return names.split('|').map((exercise) => ({
+    movement: `catalog:${slug(exercise)}`,
+    exercise,
+    method,
+    muscle,
+    equipment,
+    cue,
+  }))
 }
 const load = 'Load × reps'
 const body = 'Bodyweight'

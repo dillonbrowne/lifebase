@@ -5,6 +5,7 @@ import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 import { library } from '../packages/module-sdk/library.ts'
 import { reverseData } from '../packages/contracts/finance.ts'
+import { trainingUI } from './training-ui.mjs'
 
 const sandbox = process.env.LIFEBASE_SANDBOX
 await isolated(
@@ -432,6 +433,7 @@ await isolated(
         1,
       )
       console.log('Habit progress, dashboard timeline and explicit offline capture delivery passed')
+      await trainingUI(page, api)
     } finally {
       await browser.close()
     }

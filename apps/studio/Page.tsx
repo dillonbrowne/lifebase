@@ -54,42 +54,44 @@ import type { Definition } from '../../packages/contracts'
 import { RecordList, RecordRow } from './Home'
 import { EditorArea } from './Editor'
 import { ApiError } from '@lifebase/sdk'
-import { del, get, set as storeDraft } from 'idb-keyval'
+import { currentDraft, draftStored, forgetDraft, recoverDraft, saveDraft } from './drafts'
 import { acceptRecord } from './store'
 import { patch as patchSchema, record as recordSchema } from '../../packages/contracts'
 import { z } from 'zod'
 
 // A title can be temporarily empty mid-edit; the API still requires a saved title.
 const draftSchema = patchSchema.extend({ title: z.string().optional() })
-// Keep a failed save recoverable across route changes within this Studio session.
-const drafts = new Map<string, { base: Entry; changes: Patch }>()
 // A saver with unsent changes outlives its page and keeps trying. Coming back picks up the same one.
 const savers = new Map<string, ReturnType<typeof autosaver>>()
 type Watcher = { status: (s: string) => void; replace: (r: Entry) => void }
 function autosaver(key: string, r: Entry) {
   let watcher: Watcher | undefined
-  let state = drafts.has(key) ? 'Not saved · Retry' : 'Saved'
+  const draft = currentDraft(key)
+  let state = draft ? 'Not saved · Retry' : 'Saved'
   const status = (s: string) => {
     state = s
     watcher?.status(s)
   }
   const replace = (r: Entry) => watcher?.replace(r)
-  const draft = drafts.get(key)
   // Unsent edits wait for the person and workspace they were made in.
   const owner = api.namespace
   let inFlight: Patch = {}
   let edited = false
   let conflict = false
-  const persistDraft = () => {
+  let warned = false
+  const persistDraft = async (offline = false) => {
     const changes = { ...inFlight, ...pending }
-    const value = { base: current, changes }
-    if (Object.keys(changes).length) {
-      drafts.set(key, value)
-      void storeDraft(key, value).catch(problem)
-    } else {
-      drafts.delete(key)
-      void del(key).catch(problem)
+    if (!Object.keys(changes).length) {
+      warned = false
+      await forgetDraft(key).catch(problem)
+      return
     }
+    const result = await saveDraft(key, { base: current, changes })
+    if (result === 'superseded') return
+    if (result === 'failed' && !warned)
+      problem('Can’t save a draft on this device. Keep this tab open until the page says Saved.')
+    warned = result === 'failed'
+    if (offline && !saving) status(result === 'stored' ? 'Saved on this device' : 'Not saved · Retry')
   }
   let pending: Patch = draft?.changes ?? {},
     current = draft?.base ?? r,
@@ -124,7 +126,7 @@ function autosaver(key: string, r: Entry) {
       const before = current
       current = await send(patch)
       inFlight = {}
-      persistDraft()
+      void persistDraft()
       if (current.version > before.version + 1 && !Object.keys(pending).length) replace(current)
       acceptRecord(current)
       saving = false
@@ -137,10 +139,11 @@ function autosaver(key: string, r: Entry) {
       pending = { ...patch, ...pending }
       inFlight = {}
       saving = false
-      persistDraft()
       if (unreachable(err)) {
-        // The draft is stored in this browser. Studio says it is offline, so don't add an alert.
-        status('Saved on this device')
+        // A failed request changes neither the base nor the queued edits.
+        // Retry unavailable storage without rewriting a saved draft every five seconds.
+        if (draftStored(key)) status('Saved on this device')
+        else void persistDraft(true)
         clearTimeout(timer)
         timer = setTimeout(() => void flush(), 5000)
         return
@@ -153,7 +156,7 @@ function autosaver(key: string, r: Entry) {
   function schedule(p: Patch) {
     edited = true
     pending = { ...pending, ...p }
-    persistDraft()
+    void persistDraft()
     if (conflict) return
     status('Saving…')
     clearTimeout(timer)
@@ -170,7 +173,7 @@ function autosaver(key: string, r: Entry) {
     pending = {}
     conflict = false
     edited = true
-    persistDraft()
+    void persistDraft()
   }
   return {
     schedule,
@@ -188,7 +191,8 @@ function autosaver(key: string, r: Entry) {
     },
     discard,
     async recover() {
-      const saved = await get<{ base: Entry; changes: Patch }>(key)
+      if (edited || saving) return
+      const saved = await recoverDraft(key)
       if (!saved || edited || saving) return
       const base = recordSchema.parse(saved.base)
       if (base.id !== r.id) return
@@ -317,7 +321,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
   const [target, chooseTarget] = useState('')
   const [linking, link] = useState(false),
     [rev, reset] = useState(0)
-  const [entry, set] = useState<Entry>(() => ({ ...r, ...drafts.get(key)?.changes }) as Entry)
+  const [entry, set] = useState<Entry>(() => ({ ...r, ...currentDraft(key)?.changes }) as Entry)
   const [queue] = useState(() => savers.get(key) ?? autosaver(key, r))
   const [status, report] = useState(queue.state)
   useEffect(() => {

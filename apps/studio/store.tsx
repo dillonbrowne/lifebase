@@ -1,4 +1,5 @@
 import { useQuery, QueryClient } from '@tanstack/react-query'
+import { deviceStorage } from '../../packages/ui/storage'
 import type { Directory } from '../../packages/contracts/access'
 import { create } from 'zustand'
 import { toast } from 'sonner'
@@ -189,7 +190,7 @@ export const useStudio = create<Studio>((set) => ({
   modal: null,
   arg: '',
   mobile: false,
-  collapsed: localStorage.getItem('collapsed') === '1',
+  collapsed: deviceStorage.get('collapsed') === '1',
   split: '',
   tabs: [],
   sidebar: (mobile) => set({ mobile }),
@@ -203,7 +204,7 @@ export function go(path: string) {
 export function openRecord(id: string) {
   const tabs = useStudio.getState().tabs
   useStudio.setState({ tabs: tabs.includes(id) ? tabs : [...tabs.slice(-5), id] })
-  localStorage.setItem(`${api.namespace}opened:${id}`, String(Date.now()))
+  deviceStorage.set(`${api.namespace}opened:${id}`, String(Date.now()))
   go('page/' + id)
 }
 export const queryKey = ['workspace']
@@ -362,16 +363,18 @@ export function ago(date: string | number) {
         : `${Math.floor(m / 1440)}d ago`
 }
 export function last(r: Entry) {
-  return Number(localStorage.getItem(`${api.namespace}opened:${r.id}`)) || Date.parse(r.updated)
+  return Number(deviceStorage.get(`${api.namespace}opened:${r.id}`)) || Date.parse(r.updated)
 }
 export function recentRecords(rows: Entry[], limit = rows.length) {
   // Read the small set of locally opened pages once instead of accessing storage on every sort comparison.
   const opened = new Map<string, number>()
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    if (key?.startsWith(api.namespace + 'opened:'))
-      opened.set(key.slice(api.namespace.length + 7), Number(localStorage.getItem(key)))
-  }
+  const prefix = api.namespace + 'opened:'
+  deviceStorage.access((store) => {
+    for (let i = 0, length = store.length; i < length; i++) {
+      const key = store.key(i)
+      if (key?.startsWith(prefix)) opened.set(key.slice(prefix.length), Number(store.getItem(key)))
+    }
+  })
   const recent: { row: Entry; time: number }[] = []
   for (const row of rows) {
     const time = opened.get(row.id) || Date.parse(row.updated)

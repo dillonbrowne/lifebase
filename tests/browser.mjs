@@ -49,6 +49,64 @@ async function checkGraph() {
 }
 const stamp = String(Date.now())
 const title = `Browser test ${stamp}`
+async function storageFailures() {
+  for (const mode of ['blocked', 'full', 'malformed']) {
+    const page = await browser.newPage({ storageState: await p.context().storageState() })
+    page.setDefaultTimeout(6000)
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.addInitScript((mode) => {
+      if (mode === 'blocked') {
+        for (const key of ['localStorage', 'sessionStorage'])
+          Object.defineProperty(window, key, {
+            get() {
+              throw new DOMException('Blocked', 'SecurityError')
+            },
+          })
+      } else if (mode === 'full') {
+        Storage.prototype.setItem = () => {
+          throw new DOMException('Full', 'QuotaExceededError')
+        }
+        IDBObjectStore.prototype.put = () => {
+          throw new DOMException('Full', 'QuotaExceededError')
+        }
+      } else localStorage.setItem('grid:tasks:default', 'not json')
+    }, mode)
+    const { nav, button } = studioControls(page)
+    await page.goto(mode === 'blocked' ? `${url}/#/pair/${'x'.repeat(43)}` : url)
+    if (mode === 'blocked') {
+      await page.getByText('Allow session storage', { exact: false }).waitFor()
+      assert(!page.url().includes('/pair/'))
+    }
+    await page.locator('.home').waitFor()
+    await nav('Tasks')
+    await button('Resize title').press('ArrowRight')
+    if (mode === 'full') {
+      await nav('Weekly review')
+      const field = page.getByLabel('Page title', { exact: true })
+      await field.waitFor()
+      const endpoint = `${url}/api/v1/records/${page.url().split('/').at(-1)}`
+      await page.route(endpoint, (route) =>
+        route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+      )
+      await field.fill('Unsynced review')
+      await button('Not saved · Retry').waitFor()
+      await page.screenshot({ path: 'test-results/unsaved-draft.png' })
+      await nav('Home')
+      await page.locator('.home').waitFor()
+      assert(await page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true }))))
+      await nav('Weekly review')
+      assert.equal(await field.inputValue(), 'Unsynced review')
+      await page.unroute(endpoint)
+      await button('Not saved · Retry').click()
+      await button('Saved').waitFor()
+      assert.equal((await (await page.request.get(endpoint)).json()).title, 'Unsynced review')
+      await field.fill('Weekly review')
+      await button('Saved').waitFor()
+    }
+    await page.close()
+  }
+  console.log('Blocked storage, quota failure, malformed grid widths and unsaved draft retry')
+}
 try {
   await p.goto(url, { waitUntil: 'networkidle' })
   if (process.env.LIFEBASE_PASSWORD) {
@@ -56,6 +114,7 @@ try {
     await button('Sign in').click()
   }
   await button('Quick capture ⌘ J').waitFor()
+  await storageFailures()
   for (const [width, height] of [
     [1920, 1080],
     [1440, 900],

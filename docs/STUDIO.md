@@ -43,7 +43,7 @@ Studio adapts to phones held upright or sideways, and to tablets. For a full-scr
 - **Getting around:** Home, Search, Capture and Inbox are at the bottom of the screen. **Menu** opens the sidebar. Tap the current tab again to return to the top.
 - **Closing things:** go back, swipe a dialog down or swipe the menu left. This closes only what is open and leaves you on the same page.
 - **Unfinished forms:** a new record or quick capture you close by accident is there when you open the form again, until you save it, choose **Cancel** or reload. Other dialogs ask before discarding changes.
-- **Weak signal:** edits to a page are saved on the device and sent when Lifebase can be reached again. Keep Lifebase open until the page says **Saved**. If it closes first, open the page again to recover the draft.
+- **Weak signal:** **Saved on this device** means this browser has stored your draft. Lifebase retries when it can reconnect. If the tab closes first, reopen the page in the same browser to recover the draft. If you see **Not saved · Retry**, keep the tab open. Check your connection and available browser storage, then select **Retry**. **Saved** means Lifebase has received the edit.
 - **Tables:** tap **Select** above the names to choose several rows. Swipe sideways for more columns.
 - **Calendar:** in the month view, a dot marks each day with records. Tap a day to list them.
 - **Settings:** choose a section, then **All settings** to go back.

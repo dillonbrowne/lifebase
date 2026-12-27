@@ -86,6 +86,15 @@ export async function startTraining(
   const scheduled = action === 'training_date'
   if (scheduled && readField(d, source, 'status') !== 'Scheduled')
     throw new Problem('Choose a scheduled workout', 409)
+  if (scheduled && source.parent) {
+    const parent = await get(source.parent)
+    const enrollment = selectFeature(objects, 'enrollment', parent.kind)
+    if (
+      enrollment?.instance?.target === source.kind &&
+      (parent.trashed || readField(authorized(enrollment), parent, 'status') !== 'Active')
+    )
+      throw new Problem('Resume the program before starting a scheduled workout', 409)
+  }
   const field = log.instance?.fields['scheduled']
   if (scheduled && !field) throw new Problem('Map the scheduled workout relation first')
   const plan = structuredSchema('prescription').parse(source.data[mapped(d, 'plan')]).rows

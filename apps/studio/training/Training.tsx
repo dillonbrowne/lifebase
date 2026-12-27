@@ -45,6 +45,7 @@ import { useCapabilities } from '../Capabilities'
 import { formatSet, Picker, useMovements } from './Builder'
 import { Player } from './Player'
 import { Measurements, Progress } from './Progress'
+import { Connections } from './Connections'
 
 function relation(d: Scoped | undefined, slot: string) {
   return d?.fields.find((f) => f.key === d.instance?.fields[slot])?.target
@@ -691,6 +692,7 @@ export default function Training({
             readField(log, r, 'status') === 'Completed' && (
               <div className="stack" key={r.id}>
                 <Progress d={log} rows={[r]} />
+                <Connections d={log} r={r} />
                 {workout && canWrite(workout) && (
                   <Button
                     type="button"

@@ -28,6 +28,8 @@ Guided mode shows one pending set. **Show all sets** lets you work in any order.
 
 Server saves use record versions. If the connection fails without an encrypted copy, keep the player open until it reports **Saved**. A local edit that hasn't been saved can be lost on refresh.
 
+For timed blocks set **Work window** in seconds and group consecutive sets of the same type. EMOM defaults to one minute including recovery. For a timed movement choose **Tabata** to turn the last set into eight 20-second intervals with 10 seconds between them. Start the block in the player. The timer advances independently of your manual results; record a missed result by switching to **Show all sets**.
+
 ## Train offline
 
 1. While online, load Studio and choose **Prepare offline** on a workout. This creates a ready session. In the player expand **Save for offline training**, enter a separate passphrase of at least 12 characters and choose **Save encrypted workout**. One session can be stored at a time. Text cues travel with the plan; videos and previous sessions require a connection.
@@ -43,6 +45,8 @@ Permissions are rechecked on the server. Revoking access cannot remotely erase a
 Progression is optional. Double progression suggests an increment after all comparable working sets reach the top of the range. Assistance decreases instead of increasing. Percentage uses your training maximum and increment. A deload suggests 80% of load, reps or time. Confirm the suggestion to use it. Correct historical sets through their record; edits retain revisions.
 
 Use **Body measurements** for separate records such as Waist or Body weight with a date, amount and unit. Trends group by title and unit. Progress photos belong to these records. With Macro tracking enabled, use **Show daily macros** in the exercise history. No energy expenditure is inferred.
+
+Expand **Weekly training volume** or export the working sets in this view as CSV. Open a completed session and choose **Connect this workout** to link the daily journal, check in for a habit or update a workout-count goal. The goal action replaces its progress with the percentage of the selected target reached by linked, visible completed workouts. To add today's schedule or resumable sessions to Home, choose the corresponding collection in the dashboard layout.
 
 ## Customize or automate
 

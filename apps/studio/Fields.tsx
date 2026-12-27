@@ -109,7 +109,7 @@ export function FieldInput({
   if (!inline && (f.type === 'prescription' || f.type === 'cycle' || f.type === 'performance'))
     return (
       <Suspense>
-        <TrainingBuilder kind={kind} type={f.type} value={value} set={set} />
+        <TrainingBuilder kind={kind} type={f.type} value={value} set={set} pending={pending} />
       </Suspense>
     )
   if (spec.editor === 'group')
@@ -588,7 +588,10 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const typed =
     !!title.trim() ||
     body.trim() !== (d?.template ?? '').trim() ||
-    !!d?.fields.some((f) => f.type === 'nutrition' && isGroup(data[f.key]))
+    !!d?.fields.some(
+      (f) =>
+        ['nutrition', 'prescription', 'cycle', 'performance'].includes(f.type) && isGroup(data[f.key]),
+    )
   useEffect(() => {
     if (typed && d) unfinished.set(draftKey, { slug: d.slug, path, title, data, body })
     else unfinished.delete(draftKey)

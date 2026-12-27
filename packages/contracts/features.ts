@@ -216,10 +216,15 @@ export function dependencies(d: Definition, objects: readonly Definition[]) {
     const other = target && recipeOf(target).features.find((x) => x.type === required)
     if (!target || !other) return `${spec(f.type).title} needs a ${required} destination`
     const relation = (
-      { shopping: 'recipes', checklist: 'template', habits: 'habit', travel: 'trip' } as Record<
-        string,
-        string
-      >
+      {
+        shopping: 'recipes',
+        checklist: 'template',
+        habits: 'habit',
+        travel: 'trip',
+        program: 'program',
+        training_date: 'scheduled',
+        ...(other.fields['workout'] ? { workout: 'workout' } : {}),
+      } as Record<string, string>
     )[f.type]
     if (relation && target.fields.find((x) => x.key === other.fields[relation])?.target !== d.slug)
       return `${target.label} must link back to ${d.label}`

@@ -77,6 +77,33 @@ export function remaining(d: Scoped, r: Entry, now: number) {
   const at = Date.parse(readField(d, r, 'paused')) || now
   return Number.isFinite(end) ? Math.max(0, Math.ceil((end - at) / 1000)) : 0
 }
+// A guided interval sequence advances by wall time, never by timer ticks.
+// Each entry still needs a human-confirmed result.
+export function intervalPlan(rows: Drill[], index: number) {
+  const first = rows[index]
+  if (!first || !['Interval', 'EMOM', 'AMRAP'].includes(first.block)) return []
+  const phases: { name: string; duration: number; id: string }[] = []
+  for (const row of rows.slice(index)) {
+    if (row.group !== first.group || row.block !== first.block) break
+    const seconds = row.window ?? (row.block === 'EMOM' ? 60 : row.seconds)
+    if (!seconds) break
+    phases.push({ name: row.exercise, duration: seconds, id: row.id })
+    if (row.rest && row.block !== 'EMOM') phases.push({ name: 'Rest', duration: row.rest, id: row.id })
+  }
+  if (phases.at(-1)?.name === 'Rest') phases.pop()
+  return phases
+}
+export function intervalAt(plan: ReturnType<typeof intervalPlan>, remaining: number) {
+  if (remaining <= 0) return
+  let next = 0
+  for (let i = plan.length - 1; i >= 0; i--) {
+    const phase = plan[i]
+    if (!phase) continue
+    if (remaining <= next + phase.duration) return { ...phase, remaining: remaining - next }
+    next += phase.duration
+  }
+  return
+}
 export type Command =
   | { type: 'start'; date: string }
   | { type: 'pause' | 'resume' | 'finish' | 'abandon' }
@@ -129,7 +156,8 @@ export function transition(d: Scoped, r: Entry, command: Command, now: number): 
     })
     rows[index] = next
     put('sets', rowsOf(rows))
-    timer(command.result === 'Done' && rows.some((v) => !v.result) ? next.rest : 0, 'Rest')
+    if (!readField(d, r, 'timer_type').startsWith('Intervals:') || !remaining(d, r, now))
+      timer(command.result === 'Done' && rows.some((v) => !v.result) ? next.rest : 0, 'Rest')
   } else if (command.type === 'finish' || command.type === 'abandon') {
     if (command.type === 'finish' && !rows.some((v) => v.result === 'Done'))
       throw Error('Complete a set before finishing.')

@@ -16,6 +16,9 @@ import {
 } from '../../../packages/contracts/training'
 import { openRecord, active, useWorkspace } from '../store'
 import { formatSet } from './Builder'
+import { useCapabilities } from '../Capabilities'
+import { download } from '../Portability'
+import Papa from 'papaparse'
 
 const decimal = (n: number) => String(Math.round(n * 10) / 10)
 export function Measurements({ d, rows }: { d: Scoped; rows: Entry[] }) {
@@ -58,6 +61,7 @@ export function Measurements({ d, rows }: { d: Scoped; rows: Entry[] }) {
 }
 export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
   const w = useWorkspace()
+  const can = useCapabilities()
   const [movement, choose] = useState('')
   const [period, range] = useState('All time')
   const [nutrition, toggle] = useState(false)
@@ -69,10 +73,7 @@ export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
   )
   const sets = sessions.flatMap((v) => v.sets)
   const exercises = new Map(sets.map((r) => [comparable(r), `${r.exercise} · ${r.method}`]))
-  const key = exercises.has(movement) ? movement : comparableOrEmpty()
-  function comparableOrEmpty() {
-    return sets[0] ? comparable(sets[0]) : ''
-  }
+  const key = exercises.has(movement) ? movement : sets[0] ? comparable(sets[0]) : ''
   const results = sets.filter((r) => comparable(r) === key)
   const best = results.reduce((n, r) => Math.max(n, maxEstimate(r)), 0)
   const muscles = new Map<string, number>()
@@ -85,6 +86,48 @@ export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
   const distance = results.reduce((n, r) => Math.max(n, r.meters ?? 0), 0)
   const seconds = results.reduce((n, r) => Math.max(n, r.seconds ?? 0), 0)
   const time = sessions.reduce((n, r) => n + elapsed(d, r.record, 0), 0)
+  const trends = new Map<string, { sets: number; kg: number; minutes: number }>()
+  for (const { record, sets } of sessions) {
+    const date = readField(d, record, 'date')
+    if (!date) continue
+    const start = new Date(`${date}T12:00:00`)
+    const week = shift(-((start.getDay() + 6) % 7), start)
+    const trend = trends.get(week) ?? { sets: 0, kg: 0, minutes: 0 }
+    trend.sets += sets.length
+    trend.kg += sets.reduce((s, v) => s + volume(v), 0)
+    trend.minutes += elapsed(d, record, 0) / 60
+    trends.set(week, trend)
+  }
+  const weeks = [...trends].slice(0, 12)
+  const scale = Math.max(1, ...weeks.map(([, v]) => v.sets))
+  const recent = []
+  for (const { record, sets } of sessions) {
+    const matching = sets.filter((r) => comparable(r) === key)
+    if (matching.length) recent.push({ record, matching })
+    if (recent.length === 10) break
+  }
+  function csv() {
+    const data = sessions.flatMap(({ record, sets }) =>
+      sets.map((set) => ({
+        date: readField(d, record, 'date'),
+        workout: record.title,
+        exercise: set.exercise,
+        method: set.method,
+        role: set.role,
+        reps: set.reps,
+        load: set.load,
+        unit: set.unit,
+        per_hand: set.per_hand,
+        per_side: set.per_side,
+        seconds: set.seconds,
+        meters: set.meters,
+        rpe: set.rpe,
+        rir: set.rir,
+        notes: set.notes,
+      })),
+    )
+    download('working-sets.csv', new TextEncoder().encode(Papa.unparse(data, { escapeFormulae: true })))
+  }
   return (
     <div className="stack">
       <div className="row wrap">
@@ -115,6 +158,19 @@ export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
       </div>
       {!!results.length && (
         <>
+          <Disclosure>
+            <DisclosureTitle>Weekly training volume</DisclosureTitle>
+            {weeks.map(([date, v]) => (
+              <div key={date}>
+                <small>
+                  Week of {date} · {decimal(v.minutes)} min · {decimal(v.kg)} kg
+                </small>
+                <p className="trainBar" style={{ width: `${Math.max(12, (v.sets / scale) * 100)}%` }}>
+                  {v.sets} sets
+                </p>
+              </div>
+            ))}
+          </Disclosure>
           <Select aria-label="Exercise history" value={key} onValueChange={choose}>
             {[...exercises].map(([k, v]) => (
               <Option value={k} key={k}>
@@ -141,28 +197,24 @@ export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
               {nutrition ? 'Hide' : 'Show'} daily macros
             </Button>
           )}
-          {sessions
-            .flatMap(({ record, sets }) => {
-              const matching = sets.filter((r) => comparable(r) === key)
-              if (!matching.length) return []
-              const date = readField(d, record, 'date')
-              const macros =
-                nutrition && food?.instance && dailyMacros(food.instance, active(w, food.slug), date)
-              return [
-                <div key={record.id} className="trainLine">
-                  <Button type="button" variant="ghost" onClick={() => openRecord(record.id)}>
-                    {date || day(new Date(record.created))} · {record.title}
-                  </Button>
-                  <p>{matching.map(formatSet).join(' · ')}</p>
-                  {macros && !!macros.entries.length && (
-                    <small>
-                      {decimal(macros.calories)} kcal · {decimal(macros.protein)} g protein
-                    </small>
-                  )}
-                </div>,
-              ]
-            })
-            .slice(0, 10)}
+          {recent.map(({ record, matching }) => {
+            const date = readField(d, record, 'date')
+            const macros =
+              nutrition && food?.instance && dailyMacros(food.instance, active(w, food.slug), date)
+            return (
+              <div key={record.id} className="trainLine">
+                <Button type="button" variant="ghost" onClick={() => openRecord(record.id)}>
+                  {date || day(new Date(record.created))} · {record.title}
+                </Button>
+                <p>{matching.map(formatSet).join(' · ')}</p>
+                {macros && !!macros.entries.length && (
+                  <small>
+                    {decimal(macros.calories)} kcal · {decimal(macros.protein)} g protein
+                  </small>
+                )}
+              </div>
+            )
+          })}
           <Disclosure>
             <DisclosureTitle>Sets by primary muscle</DisclosureTitle>
             {[...muscles].map(([name, n]) => (
@@ -175,6 +227,11 @@ export function Progress({ d, rows }: { d: Scoped; rows: Entry[] }) {
               </p>
             ))}
           </Disclosure>
+          {can.global('records.export') && can.fullRead(d.slug) && (
+            <Button type="button" variant="outline" onClick={csv}>
+              Export working sets as CSV
+            </Button>
+          )}
         </>
       )}
     </div>

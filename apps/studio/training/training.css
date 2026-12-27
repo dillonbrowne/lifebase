@@ -53,6 +53,27 @@
   accent-color: var(--accent);
   max-height: 30dvh;
 }
+.trainPlayer progress {
+  height: 6px;
+  border: none;
+  border-radius: 3px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border);
+}
+.trainPlayer progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.trainPlayer progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.trainPlayer progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.trainPlayer .trainLine h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+}
 .trainTimer {
   display: grid;
   justify-items: center;

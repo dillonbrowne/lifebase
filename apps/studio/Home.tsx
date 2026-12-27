@@ -453,6 +453,28 @@ export function Home() {
             if (kind && type === 'completion') return <Tasks key={id} kind={kind} />
             if (kind && type === 'projects') return <Projects key={id} kind={kind} />
             if (kind && type === 'goals') return <Goals key={id} kind={kind} />
+            if (kind && (type === 'training_date' || type === 'performance')) {
+              const d = selectFeature(w.objects, type, kind)
+              if (!d) return null
+              const { date, status } = d.instance?.fields ?? {}
+              if (!date || !status) return null
+              const rows = active(w, kind).filter((r) =>
+                type === 'performance'
+                  ? ['Ready', 'Paused', 'Active'].includes(valueText(r.data[status]))
+                  : r.data[date] === day() && r.data[status] === 'Scheduled',
+              )
+              return (
+                <RecordWidget
+                  key={id}
+                  title={
+                    <Action onClick={() => go('object/' + kind)}>
+                      {d.label} · {type === 'performance' ? 'Resume' : 'Today'}
+                    </Action>
+                  }
+                  rows={rows}
+                />
+              )
+            }
             return Widget ? <Widget key={id} /> : <HomeView key={id} id={id} />
           })}
         </div>
@@ -687,10 +709,10 @@ function widgetChoices(objects: Definition[]) {
   for (const d of objects)
     if (d.enabled)
       for (const f of recipeOf(d).features)
-        if (['completion', 'projects', 'goals'].includes(f.type))
+        if (['completion', 'projects', 'goals', 'training_date', 'performance'].includes(f.type))
           options.set(
             `${f.type}:${d.slug}`,
-            `${d.label} · ${f.type === 'completion' ? 'task list' : f.type}`,
+            `${d.label} · ${f.type === 'completion' ? 'task list' : f.type === 'training_date' ? 'today' : f.type === 'performance' ? 'resume' : f.type}`,
           )
   return options
 }

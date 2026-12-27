@@ -5,6 +5,8 @@ import { structuredSchema } from '../packages/contracts/structured'
 import { methods, drill } from '../packages/contracts/training-values'
 import {
   history,
+  intervalPlan,
+  intervalAt,
   remaining,
   elapsed,
   transition,
@@ -142,4 +144,26 @@ it('compares only compatible sets and keeps original prescriptions separate from
 it('expands civil training days across leap years and daylight saving boundaries', () => {
   expect(dateOf('2028-02-28', { week: 1, day: 2 })).toBe('2028-02-29')
   expect(dateOf('2027-03-07', { week: 2, day: 2 })).toBe('2027-03-15')
+})
+it('recovers the current work/rest phase without auto-logging sets or counting a trailing rest', () => {
+  const timed = routine('Plank').map((v) => ({
+    ...v,
+    seconds: 20,
+    rest: 10,
+    block: 'Interval' as const,
+  }))
+  const sequence = intervalPlan([...timed, a], 0)
+  expect(sequence.reduce((n, x) => n + x.duration, 0)).toBe(80)
+  expect(intervalAt(sequence, 60)).toMatchObject({ name: 'Rest', remaining: 10 })
+  expect(intervalAt(sequence, 48)).toMatchObject({ name: 'Plank', remaining: 18, id: timed[1]?.id })
+  expect(intervalAt(sequence, 0)).toBeUndefined()
+  expect(
+    intervalPlan(
+      [
+        { ...a, block: 'EMOM' },
+        { ...b, block: 'EMOM' },
+      ],
+      0,
+    ).map((x) => x.duration),
+  ).toEqual([60, 60])
 })

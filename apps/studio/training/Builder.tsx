@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react'
 import {
   Button,
@@ -253,6 +253,19 @@ function SetEditor({
         </label>
       </div>
       <Numbers row={r} edit={edit} advanced />
+      {['Interval', 'AMRAP', 'EMOM'].includes(r.block) && (
+        <label>
+          Work window (seconds)
+          <Input
+            type="number"
+            min={1}
+            max={3600}
+            value={r.window ?? ''}
+            placeholder={r.block === 'EMOM' ? '60' : String(r.seconds ?? '')}
+            onChange={(e) => edit({ ...r, window: e.target.value ? Number(e.target.value) : undefined })}
+          />
+        </label>
+      )}
       <div className="row wrap">
         {(['per_hand', 'per_side', 'optional'] as const).map((k) => (
           <label key={k} className="row">
@@ -495,15 +508,24 @@ export default function Builder({
   kind,
   value,
   set,
+  pending,
 }: {
   type: 'cycle' | 'performance' | 'prescription'
   kind: string | undefined
   value: Value | undefined
   set: (v: Value) => void
+  pending?: ((busy: boolean) => void) | undefined
 }) {
   const w = useWorkspace()
   const custom = useMovements(kind)
   const [editing, edit] = useState('')
+  const [adding, create] = useState<Drill>()
+  const drafting = !!editing || !!adding
+  useEffect(() => {
+    if (!drafting || !pending) return
+    pending(true)
+    return () => pending(false)
+  }, [drafting, pending])
   const [picking, pick] = useState(false)
   const [error, warn] = useState('')
   const rows = drills(value)
@@ -516,6 +538,7 @@ export default function Builder({
     set(next.length ? rowsOf(next) : '')
     warn('')
     edit('')
+    create(undefined)
     pick(false)
   }
   const program = selectFeature(w.objects, 'program', kind)
@@ -584,34 +607,61 @@ export default function Builder({
           </div>
         ),
       )}
-      <div className="row wrap">
-        <Button type="button" variant="outline" onClick={() => pick(!picking)}>
-          {picking ? 'Close library' : 'Add exercise'}
-        </Button>
-        {!!rows.length && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() =>
-              save([
-                ...rows,
-                ...rows
-                  .filter((v) => v.group === rows.at(-1)?.group)
-                  .map((v) => ({ ...v, id: crypto.randomUUID(), at: undefined, result: undefined })),
-              ])
-            }
-          >
-            Repeat group {rows.at(-1)?.group}
+      {adding && (
+        <SetEditor value={adding} save={(r) => save([...rows, r])} cancel={() => create(undefined)} />
+      )}
+      {!drafting && (
+        <div className="row wrap">
+          <Button type="button" variant="outline" onClick={() => pick(!picking)}>
+            {picking ? 'Close library' : 'Add exercise'}
           </Button>
-        )}
-      </div>
+          {!!rows.length && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                save([
+                  ...rows,
+                  ...rows
+                    .filter((v) => v.group === rows.at(-1)?.group)
+                    .map((v) => ({ ...v, id: crypto.randomUUID(), at: undefined, result: undefined })),
+                ])
+              }
+            >
+              Repeat group {rows.at(-1)?.group}
+            </Button>
+          )}
+          {rows.at(-1)?.method === 'Time' && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                const last = rows.at(-1)
+                if (!last) return
+                save([
+                  ...rows.slice(0, -1),
+                  ...Array.from({ length: 8 }, (_, i) => ({
+                    ...last,
+                    block: 'Interval' as const,
+                    window: 20,
+                    seconds: 20,
+                    rest: i === 7 ? 0 : 10,
+                    id: crypto.randomUUID(),
+                  })),
+                ])
+              }}
+            >
+              Tabata · 8 × 20s
+            </Button>
+          )}
+        </div>
+      )}
       {picking && (
         <Picker
           custom={custom}
           choose={(m) => {
-            const next = prescribe(m, rows.at(-1)?.group)
-            save([...rows, next])
-            edit(next.id)
+            create(prescribe(m, rows.at(-1)?.group))
+            pick(false)
           }}
         />
       )}

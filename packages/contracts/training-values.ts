@@ -67,6 +67,7 @@ export const drill = z
     load: load.optional(),
     unit: z.enum(['kg', 'lb']).optional(),
     seconds: z.int().positive().max(86400).optional(),
+    window: z.int().positive().max(3600).optional(),
     meters: z.number().positive().max(1000000).optional(),
     rest: z.int().min(0).max(3600),
     rpe: z.number().min(1).max(10).optional(),
@@ -97,6 +98,7 @@ export const drill = z
     if (r.ceiling && (!r.reps || (!r.result && r.ceiling < r.reps)))
       error('ceiling', 'Check the repetition range')
     if (!!r.at !== !!r.result) error('at', 'Record the result and time together')
+    if (r.block === 'AMRAP' && !r.window) error('window', 'Set the time cap in seconds')
     if (r.strategy === 'Percentage' && (!r.maximum || !r.percent || !needs.load))
       error('percent', 'Enter a training maximum and percentage')
     if (r.strategy === 'Double progression' && (!r.ceiling || !needs.load))

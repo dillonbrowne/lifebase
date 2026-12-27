@@ -224,8 +224,8 @@ try {
     for (const kit of library) {
       const { objects } = await api('workspace')
       if (objects.some((d) => d.module?.id === kit.id)) continue
-      // Published baselines through RC3 cannot parse nutrition fields. Verify
-      // preservation first, then explicitly install the new module on the candidate.
+      // Older clients cannot parse nutrition (through RC3) or training
+      // (through RC5). Install missing modules only on the candidate.
       if (kit.id === 'nutrition' || kit.id === 'training') {
         deferred.push(kit)
         continue
@@ -259,6 +259,48 @@ try {
       {
         version: meal.version,
         data: { ...meal.data, ingredients: { rows: [{ ...ingredient, grams: 45 }] } },
+      },
+      'PATCH',
+    )
+  }
+  if (!deferred.some((kit) => kit.id === 'training')) {
+    const set = {
+      id: crypto.randomUUID(),
+      movement: 'catalog:plank',
+      exercise: 'Plank',
+      block: 'Straight',
+      group: 'A',
+      role: 'Working',
+      method: 'Time',
+      seconds: 30,
+      rest: 15,
+    }
+    const workout = await api('records', {
+      kind: 'workouts',
+      title: 'Timed fixture',
+      data: { plan: { rows: [set] } },
+    })
+    const log = await api('modules/run', {
+      action: 'workout',
+      source: workout.id,
+      version: workout.version,
+      title: workout.title,
+      date: '2026-12-26',
+      request: crypto.randomUUID(),
+    })
+    const started = '2026-12-26T10:00:00.000Z'
+    const at = '2026-12-26T10:00:35.000Z'
+    await api(
+      'records/' + log.id,
+      {
+        version: log.version,
+        data: {
+          ...log.data,
+          status: 'Completed',
+          started,
+          finished: at,
+          sets: { rows: [{ ...set, seconds: 35, result: 'Done', at }] },
+        },
       },
       'PATCH',
     )

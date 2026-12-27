@@ -9,7 +9,12 @@ import {
   confirmAction,
 } from '../../../packages/ui'
 import { day, type Entry } from '../../../packages/contracts'
-import { useFeature, type Scoped } from '../../../packages/contracts/features'
+import {
+  isFinancial,
+  selectFeature,
+  useFeature,
+  type Scoped,
+} from '../../../packages/contracts/features'
 import { mapped, readField } from '../../../packages/contracts/productivity'
 import { drill, type Drill } from '../../../packages/contracts/training-values'
 import {
@@ -18,6 +23,8 @@ import {
   drills,
   elapsed,
   history,
+  intervalPlan,
+  intervalAt,
   planOf,
   prescribe,
   reconcileSession,
@@ -124,15 +131,21 @@ export function Player({
   const planned = planOf(d, r)
   const pending = sets.filter((x) => !x.result)
   const done = sets.filter((x) => x.result === 'Done')
-  const current = pending.find((x) => x.id === selected) ?? pending[0]
   const remainingTime = remaining(d, r, now)
   const timerName = readField(d, r, 'timer_type')
-  const previous = useRef(remainingTime)
+  const firstInterval = sets.findIndex((x) => `Intervals:${x.id}` === timerName)
+  const phase =
+    firstInterval < 0 ? undefined : intervalAt(intervalPlan(sets, firstInterval), remainingTime)
+  const current =
+    pending.find((x) => x.id === selected) ?? pending.find((x) => x.id === phase?.id) ?? pending[0]
+  const countdown = phase?.remaining ?? remainingTime
+  const previous = useRef(countdown)
   const [past] = useState(() => history(d, records))
+  const { instance: _instance, ...definition } = d
   const entry = (base: Entry, local: Entry): WorkoutCopy => ({
     principal: copy?.data.principal ?? api.principal,
     tenant: copy?.data.tenant ?? api.tenant,
-    definition: d,
+    definition,
     base,
     local,
   })
@@ -146,21 +159,25 @@ export function Player({
     return undefined
   }, [awake, active])
   useEffect(() => {
-    if (active && speech && remainingTime !== previous.current && previous.current > 0) {
-      if (remainingTime <= 3) {
+    if (active && speech && countdown !== previous.current && previous.current > 0) {
+      if (countdown <= 3 || countdown === phase?.duration) {
         const voice = speechSynthesis.getVoices().find((v) => v.localService)
         if (voice) {
           const line = new SpeechSynthesisUtterance(
-            remainingTime ? String(remainingTime) : `${timerName} finished. ${current?.exercise ?? ''}`,
+            countdown
+              ? countdown <= 3
+                ? String(countdown)
+                : phase?.name
+              : `Timer finished. ${current?.exercise ?? ''}`,
           )
           line.voice = voice
           speechSynthesis.speak(line)
         }
-        if (!remainingTime) navigator.vibrate?.(100)
+        if (!countdown) navigator.vibrate?.(100)
       }
     }
-    previous.current = remainingTime
-  }, [active, speech, current?.exercise, timerName, remainingTime])
+    previous.current = countdown
+  }, [active, speech, current?.exercise, phase?.name, phase?.duration, countdown])
   async function perform(action: () => Promise<void>) {
     if (busy) return
     wait(true)
@@ -177,6 +194,19 @@ export function Player({
     if (!online || !navigator.onLine) throw Error('Reconnect to sync this workout.')
     if (copy && (copy.data.tenant !== api.tenant || copy.data.principal !== api.principal))
       throw Error('Switch to the original workspace and account.')
+    if (copy) {
+      const current = selectFeature(await api.objects(), 'performance', base.kind)
+      if (
+        !current ||
+        isFinancial(current) ||
+        current.recipe?.offline === false ||
+        !d.instance ||
+        Object.entries(d.instance.fields).some(([k, v]) => current.instance?.fields[k] !== v)
+      )
+        throw Error(
+          'The offline permission or workout mapping changed. Review the device copy before syncing.',
+        )
+    }
     let server = base
     if (copy || dirty) server = await api.get(base.id)
     const merge = () => {
@@ -235,6 +265,8 @@ export function Player({
   function render(row: Drill) {
     const index = sets.findIndex((x) => x.id === row.id)
     const value = drafts[row.id] ?? row
+    const sequence = intervalPlan(sets, index)
+    const duration = sequence.reduce((n, x) => n + x.duration, 0)
     const target = planned.find((x) => x.id === row.id)
     const key = comparable(row)
     const last = past.find((x) => x.sets.some((v) => comparable(v) === key))?.sets ?? []
@@ -342,7 +374,17 @@ export function Player({
         </Disclosure>
         {!parsed.success && <small role="alert">{parsed.error.issues[0]?.message}</small>}
         <div className="row wrap">
-          {value.seconds && (
+          {duration > 0 && !phase && (
+            <Button
+              type="button"
+              disabled={busy || duration > 86400}
+              variant="outline"
+              onClick={() => timer(duration, `Intervals:${row.id}`)}
+            >
+              Start {row.block} · {clock(duration)}
+            </Button>
+          )}
+          {!duration && !phase && value.seconds && (
             <Button
               type="button"
               disabled={busy}
@@ -352,7 +394,12 @@ export function Player({
               Time {clock(value.seconds)}
             </Button>
           )}
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => choose(row.id)}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy || !!phase}
+            onClick={() => choose(row.id)}
+          >
             Substitute
           </Button>
           <Button
@@ -470,25 +517,31 @@ export function Player({
             {remainingTime > 0 && (
               <div className="panel trainTimer">
                 <strong>
-                  {timerName} · {clock(remainingTime)}
+                  {phase?.name ?? timerName} · {clock(countdown)}
                 </strong>
                 <div className="row wrap">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => timer(remainingTime - 15)}
-                  >
-                    −15s
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => timer(remainingTime + 15)}
-                  >
-                    +15s
-                  </Button>
+                  {phase ? (
+                    <small>{clock(remainingTime)} left in block</small>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => timer(remainingTime - 15)}
+                      >
+                        −15s
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => timer(remainingTime + 15)}
+                      >
+                        +15s
+                      </Button>
+                    </>
+                  )}
                   <Button type="button" variant="ghost" disabled={busy} onClick={() => timer(0)}>
                     Skip timer
                   </Button>
@@ -506,7 +559,14 @@ export function Player({
                         ? [...sets, added]
                         : sets.map((x) =>
                             x.id === pick
-                              ? { ...added, id: x.id, group: x.group, block: x.block, rest: x.rest }
+                              ? {
+                                  ...added,
+                                  id: x.id,
+                                  group: x.group,
+                                  block: x.block,
+                                  rest: x.rest,
+                                  window: x.window,
+                                }
                               : x,
                           )
                     edit((old) => {

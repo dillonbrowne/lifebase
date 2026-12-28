@@ -121,7 +121,7 @@ exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-
     const listener = createServer().listen(0, '127.0.0.1')
     await once(listener, 'listening')
     env.PORT = String(listener.address().port)
-    env.LIFEBASE_TEST_URL = `http://127.0.0.1:${env.PORT}`
+    env.LIFEBASE_TEST_URL = `http://localhost:${env.PORT}`
     env.LIFEBASE_BROWSER_TELEMETRY = String(suite === 'feedback')
     await new Promise((resolve) => listener.close(resolve))
     if (suite !== 'replicas')

@@ -8,7 +8,7 @@ Use recent Docker Compose and BuildKit (Dockerfile 1.20 or later for `COPY --par
 
 Set `LIFEBASE_PASSWORD` to a private bootstrap password and `POSTGRES_PASSWORD` to a separate URL-safe database password. Set `TZ` to your timezone and `LIFEBASE_URL` to the exact external origin for a proxy or custom hostname. `LIFEBASE_SAMPLE=true` adds an example workspace **on first initialization only**; the default Compose workspace is empty.
 
-Open **http://127.0.0.1:4310**. The application port binds to loopback. PostgreSQL has no published port. `docker compose down` preserves the `data`, `attachments`, `secrets` and `backups` volumes. `/health` checks liveness; `/ready` checks the workspace database and pgvector. Versioned migrations run at startup. Changing a Postgres container's environment does not change an already-initialized password.
+Open **http://127.0.0.1:4310** on RC5 or **http://localhost:4310** for new installations after RC5. Passkeys require a hostname, not a numeric IP. Use HTTPS for a non-local domain. Upgrades retain the bound origin. The application port binds to loopback. PostgreSQL has no published port. `docker compose down` preserves the `data`, `attachments`, `secrets` and `backups` volumes. `/health` checks liveness; `/ready` checks the workspace database and pgvector. Versioned migrations run at startup. Changing a Postgres container's environment does not change an already-initialized password.
 
 ## Sign-in configuration
 

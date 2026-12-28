@@ -334,7 +334,7 @@ chmod 600 .env
 docker compose up -d --build --wait
 ```
 
-**4. Open <http://127.0.0.1:4310>** and choose **Set up owner account**. Enter the `LIFEBASE_PASSWORD` you chose, then create your account.
+**4. Open <http://localhost:4310>** for a new checkout and choose **Set up owner account**. Enter the `LIFEBASE_PASSWORD` you chose, then create your passkey. RC5 and earlier releases use <http://127.0.0.1:4310> by default. Keep the original address when upgrading.
 
 `docker compose down` stops Lifebase and keeps your data. Before you rely on it, [set up backups](docs/BACKUPS.md) and keep a separate copy of `.env`.
 
@@ -393,7 +393,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open <http://127.0.0.1:5173>. See the [development guide](docs/DEVELOPMENT.md) for tests and account setup, and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Open <http://localhost:5173>. See the [development guide](docs/DEVELOPMENT.md) for tests and account setup, and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Help
 

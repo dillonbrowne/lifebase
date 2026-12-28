@@ -9,7 +9,7 @@
     "site:check": "pnpm --filter @lifebase/site check",
     "site:build": "pnpm --filter @lifebase/site build",
     "site:test": "pnpm --filter @lifebase/site test",
-    "dev": "LIFEBASE_ORIGIN=${LIFEBASE_ORIGIN:-http://127.0.0.1:5173} concurrently --kill-others \"tsx watch --include 'apps/api/**/*.ts' --include 'packages/**/*.ts' apps/api/server.ts\" \"vite\"",
+    "dev": "LIFEBASE_LOCAL_PORT=5173 concurrently --kill-others \"tsx watch --include 'apps/api/**/*.ts' --include 'packages/**/*.ts' apps/api/server.ts\" \"vite\"",
     "build": "vite build",
     "start": "tsx apps/api/server.ts",
     "backup": "node --import tsx apps/api/backup.ts",

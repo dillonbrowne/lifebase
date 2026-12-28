@@ -13,7 +13,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Vite serves Studio on http://127.0.0.1:5173, proxying the API on port 4310. Without `LIFEBASE_PASSWORD`, the API only listens on loopback. Local requests have implicit owner access only on an unclaimed installation with no `LIFEBASE_URL` and password login enabled. For account development through Vite, set `LIFEBASE_PASSWORD` and `LIFEBASE_URL=http://127.0.0.1:5173`. For full discovery and callback testing, run `pnpm build` and `pnpm start` and use the API server's origin. Development defaults to examples. The Node scripts use exported environment variables; Compose reads `.env`.
+Vite serves Studio at http://localhost:5173, proxying the API on port 4310. Without `LIFEBASE_PASSWORD`, the API only listens on loopback. Local requests have implicit owner access only on an unclaimed installation with no `LIFEBASE_URL` and password login enabled. For account development through Vite, set `LIFEBASE_PASSWORD` and `LIFEBASE_URL=http://localhost:5173`. For full discovery and callback testing, run `pnpm build` and `pnpm start` and use the API server's origin. Development defaults to examples. The Node scripts use exported environment variables; Compose reads `.env`.
 
 ## Checks
 

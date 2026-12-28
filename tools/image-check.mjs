@@ -29,7 +29,9 @@ const env = {
   LIFEBASE_CACHE_PASSWORD: randomBytes(32).toString('hex'),
 }
 let caching = false
-const origin = `http://127.0.0.1:${env.LIFEBASE_PORT}`
+const origin = `http://${previous ? '127.0.0.1' : 'localhost'}:${env.LIFEBASE_PORT}`
+// Older Compose supplied the published loopback URL to the previous binary.
+if (previous) env.LIFEBASE_URL = origin
 const compose = (...args) =>
   execFileSync(
     'docker',
@@ -337,6 +339,7 @@ try {
   )
   compose('stop', 'lifebase', 'sandbox')
   env.LIFEBASE_IMAGE = image
+  delete env.LIFEBASE_URL
   if (!previous) {
     caching = true
     compose('pull', '--quiet', 'valkey')
@@ -344,6 +347,12 @@ try {
   await start(true)
   assert.equal(sql('select legacy from authentication_settings'), previous ? 't' : 'f')
   assert.equal((await api('account/options')).password, true)
+  const bookmark = await fetch(origin.replace('localhost', '127.0.0.1'), {
+    headers: { accept: 'text/html' },
+    redirect: 'manual',
+  })
+  assert.equal(bookmark.status, previous ? 200 : 302)
+  if (!previous) assert.equal(bookmark.headers.get('location'), origin + '/')
   compose(
     'exec',
     '-T',
@@ -413,6 +422,7 @@ try {
   else {
     compose('stop', 'lifebase', 'sandbox')
     env.LIFEBASE_IMAGE = previous
+    env.LIFEBASE_URL = origin
     compose(
       'run',
       '--rm',

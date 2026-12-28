@@ -1,4 +1,5 @@
 import { createHash, createHmac } from 'node:crypto'
+import { isIP } from 'node:net'
 import { isDeepStrictEqual } from 'node:util'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -145,9 +146,9 @@ async function validate(tx: Tx, c: Snapshot, changing = false) {
   const [owner] = await tx.execute<{ account_id: string | null; email: string }>(
     sql`select account_id,email from principals where id='local'`,
   )
+  const { hostname, protocol } = new URL(runtime.origin)
   const secure =
-    runtime.origin.startsWith('https:') ||
-    ['localhost', '127.0.0.1'].includes(new URL(runtime.origin).hostname)
+    hostname === 'localhost' || (protocol === 'https:' && !isIP(hostname) && !hostname.startsWith('['))
   let local = c.pwd || c.magic || (secure && c.passkeys)
   let routes: Snapshot['active'] = []
   if (!owner?.account_id) {

@@ -191,6 +191,28 @@ const files = {
     )
   },
 }
+// Follow old local bookmarks to the bound WebAuthn host before loading Studio.
+app.use('*', async (c, next) => {
+  if (
+    runtime.implicitOrigin &&
+    c.req.method === 'GET' &&
+    c.req.header('accept')?.includes('text/html')
+  ) {
+    const target = new URL(runtime.origin)
+    const request = new URL(c.req.url)
+    if (
+      request.protocol === target.protocol &&
+      request.port === target.port &&
+      request.hostname !== target.hostname &&
+      ['localhost', '127.0.0.1'].includes(request.hostname)
+    ) {
+      target.pathname = request.pathname
+      target.search = request.search
+      return c.redirect(target.href, 302)
+    }
+  }
+  return next()
+})
 app.use('*', serveStatic({ root: './dist', ...files }))
 app.get('/assets/*', (c) => c.notFound())
 app.get('*', serveStatic({ path: './dist/index.html', ...files }))

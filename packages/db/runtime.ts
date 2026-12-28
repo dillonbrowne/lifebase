@@ -9,8 +9,14 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
   if (env['LIFEBASE_TRIAL_DATABASE'] || env['LIFEBASE_RECOVERY_FALLBACK'] === 'true')
     throw Error('Database selection requires offline maintenance')
   const url = env['DATABASE_URL'] ?? 'postgres://postgres:lifebase-dev@127.0.0.1:55439/lifebase'
-  const publicUrl =
-    env['LIFEBASE_URL'] || env['LIFEBASE_ORIGIN'] || `http://127.0.0.1:${env['PORT'] || 4310}`
+  const configuredOrigin = env['LIFEBASE_URL'] || env['LIFEBASE_ORIGIN']
+  const localPort = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .parse(env['LIFEBASE_LOCAL_PORT'] || env['PORT'] || 4310)
+  const publicUrl = configuredOrigin || new URL(`http://localhost:${localPort}`).origin
   const origin = new URL(publicUrl)
   const database = new URL(url)
   if (
@@ -37,6 +43,7 @@ export function runtimeConfig(env: NodeJS.ProcessEnv) {
     migrate: mode === 'all' || mode === 'migrate',
     url: ca ? database.href : url,
     origin: origin.origin,
+    implicitOrigin: !configuredOrigin,
     storage: storage === 'local' ? 'postgres' : storage,
     database: pool(6, 4).parse(env['LIFEBASE_DB_POOL']),
     auth: pool(2).parse(env['LIFEBASE_AUTH_POOL']),

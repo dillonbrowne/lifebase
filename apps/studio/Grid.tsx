@@ -11,7 +11,14 @@ import { FieldInput, FieldValue, assign, photoShape } from './Fields'
 import { RecordSummary } from './records/RecordSummary'
 import { TaskCheck, Actions } from './Home'
 import { useCapabilities } from './Capabilities'
-import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from '@tanstack/react-table'
+import {
+  columnResizingFeature,
+  columnSizingFeature,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+} from '@tanstack/react-table'
+const features = tableFeatures({ columnSizingFeature, columnResizingFeature })
 const columnSizes = z.record(z.string(), z.number().positive())
 export function Grid({
   d,
@@ -47,7 +54,7 @@ export function Grid({
         .then(() => select([])),
     )
   }
-  const cols: ColumnDef<Entry>[] = [
+  const cols: ColumnDef<typeof features, Entry>[] = [
     {
       id: 'title',
       size: 338,
@@ -153,11 +160,10 @@ export function Grid({
       },
     })
   }
-  // oxlint-disable-next-line react/incompatible-library -- TanStack Table owns the table instance; the React compiler is not enabled.
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data: rows,
     columns: cols,
-    getCoreRowModel: getCoreRowModel(),
     getRowId: (r) => r.id,
     state: { columnSizing: sizes },
     onColumnSizingChange: (updater) => {
@@ -261,7 +267,7 @@ export function Grid({
             <tr>
               {table.getFlatHeaders().map((h) => (
                 <th style={{ width: h.getSize() }} key={h.id}>
-                  {flexRender(h.column.columnDef.header, h.getContext())}
+                  <table.FlexRender header={h} />
                   <Action
                     className="columnSizer"
                     aria-label={'Resize ' + h.id}
@@ -293,8 +299,10 @@ export function Grid({
                 ref={rows.length > 80 ? virtual.measureElement : undefined}
                 data-selected={selection.includes(r.id)}
               >
-                {r.getVisibleCells().map((c) => (
-                  <td key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>
+                {r.getAllCells().map((c) => (
+                  <td key={c.id}>
+                    <table.FlexRender cell={c} />
+                  </td>
                 ))}
               </tr>
             ))}

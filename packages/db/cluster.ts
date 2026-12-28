@@ -140,6 +140,19 @@ async function initializeSelection(tx: postgres.TransactionSql) {
   }
   await tx`insert into lb_control.settings values ('selection',${JSON.stringify({ ...prior, epoch: crypto.randomUUID() })})`
 }
+
+// Before the deployment fence, Compose defaulted existing workspaces to
+// 127.0.0.1. Migration 37 records that distinction even if bootstrap fails
+// after schema migration and the first binding has to be retried.
+async function legacyWorkspace(sql: postgres.Sql) {
+  const [tables] = await sql`select to_regclass('workspace') as workspace,
+    to_regclass('authentication_settings') as settings`
+  if (!tables?.['workspace']) return false
+  if (tables['settings'])
+    return (await sql`select legacy from authentication_settings`)[0]?.['legacy'] === true
+  return (await sql`select 1 from workspace limit 1`).length > 0
+}
+
 export async function openControl(migrate = runtime.migrate) {
   const env = process.env
   if (
@@ -172,10 +185,10 @@ export async function openControl(migrate = runtime.migrate) {
   const keys = await deploymentKeys(migrate && !row)
   const binding = (origin: string) =>
     deploymentBinding(keys.wrapping, [keys.account, env['LIFEBASE_PASSWORD'] ?? '', origin], row?.value)
-  let signature = await binding(runtime.origin)
-  // WebAuthn needs a domain. Keep the exact prior loopback origin only when
-  // it is already bound and the operator hasn't specified an origin.
-  if (!signature && row && runtime.implicitOrigin) {
+  const historical = !row && migrate && runtime.implicitOrigin && (await legacyWorkspace(sql))
+  let signature = historical ? undefined : await binding(runtime.origin)
+  // An existing binding always takes precedence over schema history.
+  if (historical || (!signature && row && runtime.implicitOrigin)) {
     const prior = new URL(runtime.origin)
     prior.hostname = '127.0.0.1'
     signature = await binding(prior.origin)

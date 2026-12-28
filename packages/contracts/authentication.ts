@@ -14,7 +14,8 @@ export const providerFields = z.strictObject({
   enabled: z.boolean(),
   name,
   issuer: z.url().refine((value) => {
-    const u = new URL(value)
+    const u = URL.parse(value)
+    if (!u) return false
     return (
       !u.username &&
       !u.password &&

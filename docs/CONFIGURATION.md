@@ -64,7 +64,7 @@ Flat variables configure provider `oidc`. Do not set the same field twice at one
 
 The highest matching role wins: admin, editor, viewer, guest. Map claims to existing group UUIDs in the original workspace for those managed members. Disabling a provider, excluding it or changing its access rules suspends mapped access until a new qualifying sign-in. Removing a Studio provider permanently deletes its managed memberships and associated workspace credentials. Manual memberships and personal workspaces remain separate.
 
-Back up the deployment configuration separately. Apply changes with a controlled restart: run migration with the new configuration, then replace all APIs with matching inputs. A mismatch fails readiness. Studio edits take effect through PostgreSQL without a restart or Valkey. For SSO-only, [link and test the owner first](ACCOUNTS.md). To recover, restore the previous working configuration and secrets and repeat the rollout. Enabling passwords alone cannot restore an account that never set one.
+Back up the deployment configuration separately. Apply changes with a controlled restart: run migration with the new configuration, then replace all APIs with matching inputs. A mismatch fails readiness. Studio edits take effect through PostgreSQL without a restart or Valkey. For SSO-only, [link and test the owner first](ACCOUNTS.md). When a change leaves the owner dependent on SSO, at least one eligible issuer must pass discovery from the process applying the change. To recover, restore the previous working configuration and secrets and repeat the rollout. Enabling passwords alone cannot restore an account that never set one.
 
 ## Replicas and Kubernetes
 

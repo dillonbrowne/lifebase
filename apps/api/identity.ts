@@ -57,7 +57,7 @@ const context = new AsyncLocalStorage<{
   claim?: { id: string; email: string; name: string }
   grant?: string
   email?: string
-  federation?: { provider: string; role?: string; groups: string[] }
+  federation?: { provider: string; email: string; role?: string; groups: string[] }
 }>()
 export const registering = <T>(email: string, work: () => Promise<T>) =>
   context.run({ email: email.toLowerCase() }, work)
@@ -260,6 +260,7 @@ async function federate(user: { id: string; email: string; name: string }, setti
     !pwd &&
     ownerEmail &&
     federation.provider === ownerProvider &&
+    federation.email === ownerEmail &&
     user.email.toLowerCase() === ownerEmail
   ) {
     await rootDB.transaction(async (tx) => {
@@ -425,7 +426,7 @@ async function initialize(settings: Settings) {
             )
             const state = context.getStore()
             if (state) {
-              state.federation = { provider: p.id, groups, ...(role ? { role } : {}) }
+              state.federation = { provider: p.id, email, groups, ...(role ? { role } : {}) }
               if (!pwd && p.id === ownerProvider && email === ownerEmail && !(await claimed()))
                 state.email = email
               else if (

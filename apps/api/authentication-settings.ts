@@ -84,7 +84,14 @@ async function readStudio(tx: Tx, state: State) {
       ...(r.name && { name: r.name }),
       ...(r.issuer && { issuer: r.issuer }),
       ...(r.client && { clientId: r.client }),
-      ...(r.secret && { clientSecret: await unseal(r.secret, 'oidc:' + r.id) }),
+      ...(r.secret && {
+        clientSecret: await unseal(r.secret, 'oidc:' + r.id).catch(() => {
+          throw new Problem(
+            'Restore the original credential wrapping key for saved sign-in providers.',
+            503,
+          )
+        }),
+      }),
       ...(r.domains && { domains: r.domains }),
       ...(r.mapping ? { roleMapping: r.mapping } : {}),
     })
@@ -107,34 +114,68 @@ function resolve(state: State, studio: Studio): Snapshot {
 function domainAllowed(domains: string[], email: string) {
   return !domains.length || domains.includes(email.toLowerCase().split('@')[1] ?? '')
 }
-async function validate(tx: Tx, c: Snapshot) {
+async function discover(issuer: string) {
+  try {
+    const res = await fetch(issuer.replace(/\/$/, '') + '/.well-known/openid-configuration', {
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    })
+    const endpoint = z.url().refine((value) => {
+      const u = URL.parse(value)
+      return (
+        !!u &&
+        !u.username &&
+        !u.password &&
+        (u.protocol === 'https:' ||
+          (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)))
+      )
+    })
+    const metadata = z.object({
+      issuer: z.literal(issuer),
+      jwks_uri: endpoint,
+      authorization_endpoint: endpoint,
+      token_endpoint: endpoint,
+    })
+    if (!res.ok || !metadata.safeParse(await res.json()).success) throw Error()
+  } catch {
+    throw new Problem('Could not verify issuer discovery.', 503)
+  }
+}
+async function validate(tx: Tx, c: Snapshot, changing = false) {
   const [owner] = await tx.execute<{ account_id: string | null; email: string }>(
     sql`select account_id,email from principals where id='local'`,
   )
   const secure =
     runtime.origin.startsWith('https:') ||
     ['localhost', '127.0.0.1'].includes(new URL(runtime.origin).hostname)
-  const linked = c.active.filter((p) => domainAllowed(p.domains, owner?.email ?? '')).map((p) => p.id)
-  let viable = c.pwd || c.magic || (secure && c.passkeys)
+  let local = c.pwd || c.magic || (secure && c.passkeys)
+  let routes: Snapshot['active'] = []
   if (!owner?.account_id) {
     if (!c.pwd && c.ownerEmail) {
       const bootstrap = c.active.find((p) => p.id === c.ownerProvider)
       if (!bootstrap || !domainAllowed(bootstrap.domains, c.ownerEmail)) throw invalid()
-      viable = true
+      routes = [bootstrap]
     }
   } else {
     const id = owner.account_id
-    viable = !!(
+    local = !!(
       await tx.execute(sql`select from "user" u where u.id=${id} and (
       (${c.pwd} and exists(select from account where "userId"=u.id and "providerId"='credential' and password is not null))
       or (${secure && c.passkeys} and exists(select from passkey where "userId"=u.id))
       or (${c.magic} and u."emailVerified" and not coalesce(u."twoFactorEnabled",false)
         and (not exists(select from account where "userId"=u.id) or exists(select from account where "userId"=u.id and "providerId"='credential') or exists(select from passkey where "userId"=u.id)))
-      or exists(select from account where "userId"=u.id and ${JSON.stringify(linked)}::jsonb ? "providerId")
     )`)
     ).length
+    if (!local) {
+      const linked = await tx.execute<{ providerId: string }>(
+        sql`select "providerId" from account where "userId"=${id}`,
+      )
+      routes = c.active.filter(
+        (p) => domainAllowed(p.domains, owner.email) && linked.some((a) => a.providerId === p.id),
+      )
+    }
   }
-  if (!viable)
+  if (!local && !routes.length)
     throw Object.assign(
       new Problem(
         'Keep a working sign-in method for the owner. Link the owner before requiring SSO.',
@@ -142,6 +183,15 @@ async function validate(tx: Tx, c: Snapshot) {
       ),
       { code: 'OWNER_LOGIN_REQUIRED' },
     )
+  // Verify a transition away from the last local method. An ordinary restart
+  // with unchanged settings must still work during an identity provider outage.
+  if (changing && !local) {
+    try {
+      await Promise.any(routes.map((p) => discover(p.issuer)))
+    } catch {
+      throw new Problem('No owner sign-in provider passed discovery. Check the issuer and retry.', 409)
+    }
+  }
   for (const p of c.entries) {
     if (p.issuer) {
       await tx.execute(
@@ -167,7 +217,7 @@ async function validate(tx: Tx, c: Snapshot) {
 }
 // Suspend, rather than deleting a membership: deletion also destroys its keys and grants.
 async function activate(tx: Tx, state: State, c: Snapshot) {
-  await validate(tx, c)
+  await validate(tx, c, true)
   const authorization = Object.fromEntries(
     c.active.map((p) => [
       p.id,
@@ -298,21 +348,7 @@ export async function changeAuthentication(change: AuthChange, at?: number) {
     if (input.revision !== c.revision) throw conflict()
     const p = c.entries.find((x) => x.id === input.id)
     if (!p?.issuer || !p.allowed) throw new Problem('Unknown provider', 404)
-    try {
-      const res = await fetch(p.issuer.replace(/\/$/, '') + '/.well-known/openid-configuration', {
-        redirect: 'error',
-        signal: AbortSignal.timeout(5000),
-      })
-      const metadata = z.object({
-        issuer: z.literal(p.issuer),
-        jwks_uri: z.url(),
-        authorization_endpoint: z.url(),
-        token_endpoint: z.url(),
-      })
-      if (!res.ok || !metadata.safeParse(await res.json()).success) throw Error()
-    } catch {
-      throw new Problem('Could not verify issuer discovery.', 503)
-    }
+    await discover(p.issuer)
     return view(c)
   }
   const next = await rootDB.transaction(async (tx) => {

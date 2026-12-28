@@ -5,8 +5,14 @@ export async function oidcFixture(alice, origin) {
   let groups = ['writers']
   let email = 'verified@example.net'
   let previousCookie
+  let discoveryAvailable = true
   const provider = await identityProvider({
     client: 'test-app',
+    handle(url, { json }) {
+      if (discoveryAvailable || !url.pathname.endsWith('/openid-configuration')) return false
+      json({ issuer: 'https://incorrect.example.org' })
+      return true
+    },
     claims: () => ({ sub: email, name: 'Fixture editor', email, email_verified: true, groups }),
   })
   const { issuer } = provider
@@ -148,6 +154,19 @@ export async function oidcFixture(alice, origin) {
     await authenticate(true)
     const linked = await alice.call('/api/auth/list-accounts')
     assert(linked.some((account) => account.providerId === 'fixture' && account.accountId === email))
+    const revision = (await alice(path)).revision
+    const requireSSO = { action: 'policy', revision, values: { ssoOnly: true } }
+    discoveryAvailable = false
+    await alice(path, requireSSO, 409)
+    discoveryAvailable = true
+    await alice(path, { action: 'test', revision, id: 'fixture' })
+    const only = await alice(path, requireSSO)
+    assert.equal((await alice('account/options')).passkeys, false)
+    await alice('collaboration', { action: 'deleteProvider', id: 'fixture' }, 409)
+    await alice(path, { action: 'policy', revision: only.revision, values: { ssoOnly: false } })
+    console.log(
+      'Failed discovery refused, linked owner SSO transition and last-provider protection passed',
+    )
     await alice('collaboration', { action: 'deleteProvider', id: 'fixture' })
     const remaining = (await alice('collaboration')).members
     assert(!remaining.some((m) => m.id === directory.id))

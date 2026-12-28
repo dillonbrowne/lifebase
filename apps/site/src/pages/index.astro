@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { features, featureCount } from '../lib/features'
 import { questions } from '../lib/questions'
-import { about, answers } from '../lib/schema'
+import { about, answers, website } from '../lib/schema'
 import { summary } from '../lib/markdown'
 import { description } from '../lib/share'
 import { audiences, retrieval, tools } from '../lib/ai'
@@ -31,8 +31,8 @@ import { url, doc, version, objects, layouts } from '../lib/product'
 
 <Site
   home
-  schema={[about(summary), answers(questions)]}
-  title="Lifebase — An open source second brain"
+  schema={[website, about(summary), answers(questions)]}
+  title="Lifebase — Open-source, self-hosted second brain"
   description={description}
 >
   <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
@@ -48,8 +48,8 @@ import { url, doc, version, objects, layouts } from '../lib/product'
             <span>on your own server.</span>
           </h1>
           <p class="hero__lead">
-            Keep notes, tasks and contacts together. Sync with the apps built into iOS, search by meaning
-            and choose what AI agents can see. Free and open source.
+            Lifebase connects notes, tasks and personal databases in one open-source workspace. Sync your
+            iPhone and choose what AI agents can see.
           </p>
           <div class="btn-row">
             <Action>Install Lifebase</Action>
@@ -173,7 +173,7 @@ import { url, doc, version, objects, layouts } from '../lib/product'
             CardDAV. Exchange on Android is a preview, and what syncs depends on the app.
           </p>
           <p>You need no Microsoft account or mail server.</p>
-          <a class="link" href={url('features/#activesync')}>
+          <a class="link" href={url('use-cases/iphone-sync/')}>
             See how phone sync works <ArrowRight size={17} />
           </a>
         </div>

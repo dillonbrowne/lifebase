@@ -6,7 +6,7 @@
 
 ![Studio showing a sample Lifebase workspace](docs/images/studio.webp)
 
-> **Release candidate:** [Download Lifebase 2026.12.0-rc.4](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4). Read the [known limitations](CHANGELOG.md) before deploying.
+> **Release candidate:** [Download Lifebase 2026.12.0-rc.5](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.5). Read the [known limitations](CHANGELOG.md) before deploying.
 
 ## Why Lifebase
 
@@ -207,7 +207,7 @@ Private until you decide otherwise.
 | **Cross-workspace sharing** | Share a page into another workspace, read-only by default. |
 | **Passkeys and email links** | Sign in without a password. Passwords are optional. |
 | **Single sign-on** | OpenID Connect with Authentik, Keycloak, Entra, Google and others. |
-| **Cloudflare Access** | Optionally require an Access login before Studio opens (after RC4). |
+| **Cloudflare Access** | Optionally require an Access login before Studio opens. |
 | **Authenticator codes** | Add a second step when you sign in with a password. |
 | **Recovery codes** | Eight single-use codes for when you lose a passkey. |
 
@@ -222,7 +222,7 @@ Give each person and tool only what it needs.
 | **Access inspector** | Check what a member or key can do, down to a record and field. |
 | **Audit log** | Review recent access decisions and who made them. |
 | **Live revocation** | Reduced or revoked access applies to the next request. |
-| **Agent rollback** | Preview and undo what an agent changed, and only that (after RC4). |
+| **Agent rollback** | Preview and undo what an agent changed, and only that. |
 
 ### Import, export and backup
 
@@ -295,11 +295,13 @@ See what you can do with it: [sync an iPhone](https://www.lifebase.dev/use-cases
 
 Read more about using Lifebase as an alternative to [Notion](https://www.lifebase.dev/alternatives/notion/), [Obsidian](https://www.lifebase.dev/alternatives/obsidian/), [Airtable](https://www.lifebase.dev/alternatives/airtable/), [Monica](https://www.lifebase.dev/alternatives/monica/), [Anytype](https://www.lifebase.dev/alternatives/anytype/), [Baserow](https://www.lifebase.dev/alternatives/baserow/), [Khoj](https://www.lifebase.dev/alternatives/khoj/), [Mem0](https://www.lifebase.dev/alternatives/mem0/), [AppFlowy](https://www.lifebase.dev/alternatives/appflowy/), [Capacities](https://www.lifebase.dev/alternatives/capacities/), [Dex](https://www.lifebase.dev/alternatives/dex/), [AFFiNE](https://www.lifebase.dev/alternatives/affine/), [Memos](https://www.lifebase.dev/alternatives/memos/), [Plane](https://www.lifebase.dev/alternatives/plane/), [Joplin](https://www.lifebase.dev/alternatives/joplin/), [SiYuan](https://www.lifebase.dev/alternatives/siyuan/), [Logseq](https://www.lifebase.dev/alternatives/logseq/), [Outline](https://www.lifebase.dev/alternatives/outline/), [Trilium](https://www.lifebase.dev/alternatives/trilium/) or [Nextcloud](https://www.lifebase.dev/alternatives/nextcloud/), including when to stay with each.
 
+For [self-hosting options](https://www.lifebase.dev/use-cases/self-hosting/), compare Docker Compose with Kubernetes. Try a [sample CSV and Markdown import](https://www.lifebase.dev/use-cases/import-data/) before moving from [Fibery](https://www.lifebase.dev/alternatives/fibery/), [Ninox](https://www.lifebase.dev/alternatives/ninox/) or [NocoDB](https://www.lifebase.dev/alternatives/nocodb/). Browse [all alternatives](https://www.lifebase.dev/alternatives/) and [use cases](https://www.lifebase.dev/use-cases/).
+
 ## Quick start
 
-[Download the RC4 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
+[Download the RC5 release files](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.5), then [verify and install the signed Compose bundle](docs/UPGRADES.md#install-a-published-release). The bundle includes PostgreSQL 17 and needs Docker Compose v2 on Linux amd64 or arm64, including Docker Desktop. Reserve disk space for your attachments, snapshots and a second database during recovery. Kubernetes operators need [Helm and an external PostgreSQL server](deploy/helm/lifebase/README.md).
 
-Already running RC1, RC2 or RC3? [Upgrade with Compose](docs/UPGRADES.md#upgrade-an-installation) or [use the signed RC4 Helm chart](deploy/helm/lifebase/README.md#upgrade). Take a recovery point first. Keep your database, volumes, public URL and secrets. After all APIs and workers are on RC4, you can install **Macro tracking** in **Settings → Modules**.
+Already running RC1 through RC4? [Upgrade with Compose](docs/UPGRADES.md#upgrade-an-installation) or [use the signed RC5 Helm chart](deploy/helm/lifebase/README.md#upgrade). Take a recovery point first. RC5 migrates the database. To roll back, restore the pre-upgrade database and matching application together. Keep your volumes, public URL and secrets. Update every API and worker before allowing agent writes or installing **Training** in **Settings → Modules**.
 
 ### Build from source
 

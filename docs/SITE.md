@@ -40,14 +40,17 @@ The header links to the GitHub repository and shows its star count. CI reads the
 
 ## Search engines and AI agents
 
-- **Alternative pages** come from `apps/site/src/lib/alternatives.ts`. Add an entry to create the page, its Markdown copy, structured data and sitemap entry. Check every claim against the vendor's own site, link that source, say when the other product is the better choice and update the `checked` date.
-- **Use case pages** come from `apps/site/src/lib/useCases.ts` and work the same way. Open with a direct answer, show a real screenshot from `docs/images/` and list the limits. Add a page only when it answers a different question from the existing ones.
+- **Alternative pages** come from `apps/site/src/lib/alternatives.ts` and `comparisons.ts`. Check claims against vendor sources, link them, explain when to keep the other tool and set that comparison’s `verified` month. Use one page per decision, including singular, plural and “vs” searches.
+- **Use case pages** come from `apps/site/src/lib/useCases.ts` and `workflows.ts`. Answer a distinct question with steps, an example, limits and relevant screenshots from `docs/images/`. Choose a topic and related alternatives. These connections link both ways in HTML and Markdown.
+- **Import examples:** `apps/site/src/lib/trial.ts` generates the public ZIP. The unit suite passes it through the application’s archive reader. To check a new example, preview and merge the built ZIP in a disposable workspace, compare counts and follow a file link. Never include a real user’s export.
 - **Markdown copies** sit beside every page at `index.md`, such as `/features/index.md`. Each page links to its copy with `rel="alternate"`. GitHub Pages cannot choose a format from the `Accept` header, so agents request the address directly.
 - **`/llms.txt`** lists those copies by topic, following the [llms.txt proposal](https://llmstxt.org/). `/llms-full.txt` joins them into one file without the license.
 - **Structured data** describes the software, breadcrumbs and questions already visible on a page. Do not add ratings, reviews or claims a reader cannot see.
 - `robots.txt` allows every crawler, including AI crawlers.
 
-The browser test fails if a page has no Markdown copy, a Markdown link is broken or structured data is not valid JSON.
+The site tests compare visible questions and answers with Markdown and structured data. They also check canonical URLs, unique titles and descriptions, links, previews and release examples.
+
+For search performance, compare the same query and landing page over consecutive 28-day periods in Search Console. Separate brand searches from comparisons and workflows. Check indexing and the selected canonical before interpreting low impressions. Record citations from answer engines separately, including the question, date and cited URL. Neither a crawl nor a Markdown download proves a citation.
 
 ## Check a production build
 

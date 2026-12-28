@@ -1,15 +1,17 @@
 import type { Slug } from './guides'
+import { comparisons } from './comparisons'
 
 // Check each source before changing a claim about another product.
-export const checked = 'December 2026'
 export const groups = [
   'All-in-one workspaces',
   'Notes and wikis',
   'Databases and projects',
   'People, files and calendars',
   'AI memory and search',
+  'Food, fitness and home',
 ] as const
-type Alternative = {
+export type Alternative = {
+  verified: string
   slug: string
   group: (typeof groups)[number]
   name: string
@@ -24,9 +26,10 @@ type Alternative = {
   questions: readonly (readonly [question: string, answer: string])[]
   sources: readonly (readonly [label: string, href: string])[]
 }
-export const alternatives: readonly Alternative[] = [
+const original = [
   {
     slug: 'notion',
+    verified: 'December 2026',
     group: 'All-in-one workspaces',
     name: 'Notion',
     heading: 'An open source Notion alternative you host yourself',
@@ -95,6 +98,14 @@ export const alternatives: readonly Alternative[] = [
     ],
     questions: [
       [
+        'Can I run Notion locally?',
+        'Downloading a Notion page for offline use is different from hosting a workspace. Use Notion offline for a flight, an export for a local copy, or Lifebase to run the database and web app yourself. Lifebase needs a server even if it runs on your laptop.',
+      ],
+      [
+        'What happens to Notion relations?',
+        'Notion exports relations as URLs in CSV. A task may still show its project URL, but it cannot open a local project until you recreate the relation. Check a filtered view against the original before moving the rest.',
+      ],
+      [
         'Is there a free, self-hosted version of Notion?',
         'Notion does not offer one. Lifebase is free, open source software with documents, databases and views that you run on your own server.',
       ],
@@ -109,6 +120,7 @@ export const alternatives: readonly Alternative[] = [
     ],
     sources: [
       ['Notion export', 'https://www.notion.com/help/export-your-content'],
+      ['Notion relations and rollups', 'https://www.notion.com/help/relations-and-rollups'],
       ['Notion offline pages', 'https://www.notion.com/help/use-pages-offline'],
       ['Notion Calendar', 'https://www.notion.com/help/manage-your-calendars-and-events'],
       ['Notion MCP', 'https://www.notion.com/help/notion-mcp'],
@@ -116,9 +128,10 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'obsidian',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Obsidian',
-    heading: 'An open source Obsidian alternative with a real database',
+    heading: 'An open-source Obsidian alternative backed by PostgreSQL',
     title: 'Open source Obsidian alternative with a database · Lifebase',
     description:
       'Lifebase is an open source, self-hosted Obsidian alternative. Keep linked notes and a graph, add typed records, and use them from any browser or your phone’s own apps.',
@@ -167,7 +180,11 @@ export const alternatives: readonly Alternative[] = [
         'Community plugins',
       ],
       ['Permissions', 'By workspace, page, collection and field', 'Shared vaults through Sync'],
-      ['Offline', 'Encrypted copy of chosen collections, plain-text edits', 'Everything, always'],
+      [
+        'Offline',
+        'Encrypted copy of chosen collections, plain-text edits',
+        'Local vault files remain editable offline',
+      ],
     ],
     move: [
       'ZIP your vault, including its attachments.',
@@ -180,8 +197,12 @@ export const alternatives: readonly Alternative[] = [
         'No. Obsidian is free to use and stores notes in open Markdown files, but the app itself is proprietary. Lifebase is licensed under AGPL-3.0.',
       ],
       [
-        'Will I lose my Markdown?',
-        'No. You can write in Markdown and export the workspace as Markdown with attachments at any time.',
+        'Can Lifebase open my vault in place?',
+        'No. Importing creates a separate copy in PostgreSQL. Try a folder with two linked notes and an image, then export it again and check the Markdown and attachment. Keep Obsidian if other tools need to edit the same files.',
+      ],
+      [
+        'How does this compare with Obsidian Bases?',
+        'Bases builds views over properties in Markdown files. In Lifebase, a book can link to a person via Recommended by. Give a reader access to the book without sharing your entire contact list.',
       ],
       [
         'Does Lifebase support Obsidian plugins?',
@@ -200,6 +221,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'airtable',
+    verified: 'December 2026',
     group: 'Databases and projects',
     name: 'Airtable',
     heading: 'A self-hosted Airtable alternative for your personal life',
@@ -258,9 +280,9 @@ export const alternatives: readonly Alternative[] = [
       ['Export', 'Markdown, CSV, JSON, HTML and attachments', 'CSV from each grid view'],
     ],
     move: [
-      'In Airtable, open each table’s grid view and download it as CSV.',
-      'In Lifebase, create or install a matching collection, then import the CSV.',
-      'Check dates, amounts and the destination collection on a small file first. Recreate linked records and formulas after the import.',
+      'On the web or desktop, download a grid view as CSV for each Airtable table. Remove filters first if you need all the rows. Save attachments separately.',
+      'Put the record name first. Each CSV becomes a new collection with that column as the title and the others as text.',
+      'Try two equipment records linked to one room. Rebuild the room relation and check both links. Recreate formulas from the original definitions, not the exported results.',
     ],
     questions: [
       [
@@ -284,6 +306,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'monica',
+    verified: 'December 2026',
     group: 'People, files and calendars',
     name: 'Monica',
     heading: 'A Monica alternative that connects people to everything else',
@@ -367,6 +390,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'anytype',
+    verified: 'December 2026',
     group: 'All-in-one workspaces',
     name: 'Anytype',
     heading: 'An Anytype alternative that runs on your server',
@@ -445,6 +469,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'baserow',
+    verified: 'December 2026',
     group: 'Databases and projects',
     name: 'Baserow',
     heading: 'A Baserow alternative for personal records and notes',
@@ -500,8 +525,8 @@ export const alternatives: readonly Alternative[] = [
     ],
     move: [
       'Export each Baserow table as CSV.',
-      'Create or install a matching collection in Lifebase, then import the CSV.',
-      'Check a few records, then recreate relations, formulas and saved views.',
+      'Put the item name first. Import a few rows as a new collection. Linked labels arrive as text and calculated results do not include the formula.',
+      'For a household inventory, try a shelf, a box and two tools in Inventory. Nest the tools in the box and scan its QR label. A CSV import alone does not configure those features.',
     ],
     questions: [
       [
@@ -522,6 +547,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'khoj',
+    verified: 'December 2026',
     group: 'AI memory and search',
     name: 'Khoj',
     heading: 'A Khoj alternative with a workspace built in',
@@ -599,6 +625,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'mem0',
+    verified: 'December 2026',
     group: 'AI memory and search',
     name: 'Mem0',
     heading: 'A Mem0 alternative you can read and edit yourself',
@@ -681,6 +708,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'appflowy',
+    verified: 'December 2026',
     group: 'All-in-one workspaces',
     name: 'AppFlowy',
     heading: 'An AppFlowy alternative for your whole life',
@@ -764,6 +792,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'capacities',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Capacities',
     heading: 'A Capacities alternative on your own server',
@@ -837,6 +866,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'dex',
+    verified: 'December 2026',
     group: 'People, files and calendars',
     name: 'Dex',
     heading: 'An open source alternative to Dex',
@@ -914,6 +944,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'affine',
+    verified: 'December 2026',
     group: 'All-in-one workspaces',
     name: 'AFFiNE',
     heading: 'An AFFiNE alternative for everyday life',
@@ -1007,6 +1038,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'memos',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Memos',
     heading: 'A Memos alternative with room for the rest of your life',
@@ -1084,6 +1116,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'plane',
+    verified: 'December 2026',
     group: 'Databases and projects',
     name: 'Plane',
     heading: 'A Plane alternative for personal projects',
@@ -1164,6 +1197,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'joplin',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Joplin',
     heading: 'A Joplin alternative that organizes more than notes',
@@ -1239,6 +1273,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'siyuan',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'SiYuan',
     heading: 'A SiYuan alternative for notes, people and plans',
@@ -1314,6 +1349,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'logseq',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Logseq',
     heading: 'A Logseq alternative with a server and phone sync',
@@ -1387,6 +1423,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'outline',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Outline',
     heading: 'An Outline alternative for a personal or family wiki',
@@ -1465,6 +1502,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'trilium',
+    verified: 'December 2026',
     group: 'Notes and wikis',
     name: 'Trilium',
     heading: 'A Trilium Notes alternative for more than a knowledge base',
@@ -1542,6 +1580,7 @@ export const alternatives: readonly Alternative[] = [
   },
   {
     slug: 'nextcloud',
+    verified: 'December 2026',
     group: 'People, files and calendars',
     name: 'Nextcloud',
     heading: 'A Nextcloud alternative for notes, tasks and contacts',
@@ -1616,4 +1655,10 @@ export const alternatives: readonly Alternative[] = [
       ],
     ],
   },
+] as const satisfies readonly Alternative[]
+
+export type AlternativeSlug = (typeof original)[number]['slug'] | (typeof comparisons)[number]['slug']
+export const alternatives: readonly (Alternative & { slug: AlternativeSlug })[] = [
+  ...comparisons,
+  ...original,
 ]

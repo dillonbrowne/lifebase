@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { match } from '../apps/site/src/lib/search'
-import { objects, library, defaults, layouts } from '../apps/site/src/lib/product'
+import { objects, library, defaults, layouts, url, version } from '../apps/site/src/lib/product'
+import { alternatives } from '../apps/site/src/lib/alternatives'
+import { useCases } from '../apps/site/src/lib/useCases'
+import { relatedTo } from '../apps/site/src/lib/related'
 import { features, comparison, syncMethods } from '../apps/site/src/lib/features'
 import { tools } from '../apps/site/src/lib/ai'
 import { kinds } from '../packages/contracts'
@@ -58,6 +61,43 @@ describe('canonical Markdown', () => {
   })
 })
 
+describe('discovery pages', () => {
+  it('uses the latest published verification record rather than a pending package version', () => {
+    const releases = readFileSync('docs/RELEASE.md', 'utf8')
+    const latest = releases.match(/^\[v([\d.rc-]+)\]\([^)]+\) was published/m)
+    expect(latest?.[1]).toBe(version)
+  })
+
+  it('keeps one route per topic and links workflows and comparisons both ways', () => {
+    const routes = new Set<string>()
+    const linked = new Set<string>()
+    for (const item of [...alternatives, ...useCases]) {
+      const route = url(`${'topic' in item ? 'use-cases' : 'alternatives'}/${item.slug}/`)
+      expect(item.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      expect(routes.has(route)).toBe(false)
+      routes.add(route)
+      const links = relatedTo(item).map(([, path]) => path)
+      expect(links).not.toContain(route)
+      expect(new Set(links).size).toBe(links.length)
+      if ('topic' in item) {
+        for (const slug of item.related) {
+          linked.add(slug)
+          expect(links).toContain(url(`alternatives/${slug}/`))
+          const alternative = alternatives.find((other) => other.slug === slug)
+          if (!alternative) throw Error(`Unknown comparison: ${slug}`)
+          expect(relatedTo(alternative).map(([, path]) => path)).toContain(route)
+        }
+        if (item.table)
+          for (const row of item.table.rows) expect(row).toHaveLength(item.table.head.length)
+      } else {
+        expect(item.sources.length).toBeGreaterThan(0)
+        for (const [, href] of item.sources) expect(new URL(href).protocol).toBe('https:')
+        expect(item.stay.length).toBeGreaterThan(0)
+      }
+    }
+    expect(linked).toEqual(new Set(alternatives.map((item) => item.slug)))
+  })
+})
 describe('public feature inventory', () => {
   it('lists the same features, modules and comparison in the README and on the site', () => {
     const readme = readFileSync('README.md', 'utf8')

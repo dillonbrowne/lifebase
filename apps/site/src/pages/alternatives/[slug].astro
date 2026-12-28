@@ -1,7 +1,8 @@
 ---
 import Site from '../../layouts/Site.astro'
 import Intro from '../../components/Intro.astro'
-import { alternatives, checked } from '../../lib/alternatives'
+import { alternatives } from '../../lib/alternatives'
+import { relatedTo } from '../../lib/related'
 import { answers, breadcrumbs } from '../../lib/schema'
 import { doc, url } from '../../lib/product'
 import '../../styles/catalog.css'
@@ -9,7 +10,7 @@ export function getStaticPaths() {
   return alternatives.map((item) => ({ params: { slug: item.slug }, props: { item } }))
 }
 const { item } = Astro.props
-const others = alternatives.filter((other) => other !== item)
+const links = relatedTo(item)
 ---
 
 <Site
@@ -25,7 +26,7 @@ const others = alternatives.filter((other) => other !== item)
   ]}
 >
   <div class="wrap compare versus">
-    <Intro title={item.heading} description={item.answer} href={url('features/')} label="All features" />
+    <Intro title={item.heading} description={item.answer} href="#switching" label="Plan your move" />
     <section>
       <h2>Why choose Lifebase over {item.name}</h2>
       <div class="choices">
@@ -49,7 +50,7 @@ const others = alternatives.filter((other) => other !== item)
         tabindex="0"
       >
         <table>
-          <caption>Checked in {checked}</caption>
+          <caption>Checked in {item.verified}</caption>
           <thead>
             <tr>
               <th scope="col">Feature</th>
@@ -79,7 +80,7 @@ const others = alternatives.filter((other) => other !== item)
         . {item.name} is a trademark of its owner. Lifebase is not affiliated with it.
       </p>
     </section>
-    <section class="pair">
+    <section class="pair" id="switching">
       <div>
         <h2>When to stay with {item.name}</h2>
         <ul>
@@ -95,7 +96,11 @@ const others = alternatives.filter((other) => other !== item)
             <li>{text}</li>
           ))}
         </ol>
-        <a href={doc('organize')}>Import guide</a>
+        {links.some(([, href]) => href === url('use-cases/import-data/')) ? (
+          <a href={url('use-cases/import-data/')}>Try a sample CSV and Markdown import</a>
+        ) : (
+          <a href={doc('organize')}>Import guide</a>
+        )}
       </div>
     </section>
     <section>
@@ -109,11 +114,10 @@ const others = alternatives.filter((other) => other !== item)
         ))}
       </div>
     </section>
-    <nav class="jump" aria-label="Other alternatives">
-      {others.map((other) => (
-        <a href={url(`alternatives/${other.slug}/`)}>{other.name} alternative</a>
+    <nav class="jump" aria-label="Related pages">
+      {links.map(([label, href]) => (
+        <a href={href}>{label}</a>
       ))}
-      <a href={url('compare/')}>Compare in one table</a>
     </nav>
   </div>
 </Site>

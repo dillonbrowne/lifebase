@@ -6,7 +6,7 @@ In **Settings → Import & export**, choose the format of your current files. Tr
 
 - **Obsidian:** ZIP the Markdown vault with its attachments. Check an internal link, an image and a nested note after importing.
 - **Notion:** export pages as Markdown and CSV. Use the Notion Markdown export option and check relations separately. An export may not carry over the original database behavior.
-- **Spreadsheets:** use CSV. Check dates, money and the destination collection before importing a large table.
+- **Spreadsheets:** each CSV creates a new collection. Put the title first. Other columns import as text, including dates and amounts. Rebuild relations, formulas and saved views separately. [Try a sample import](https://www.lifebase.dev/use-cases/import-data/) before moving a large table.
 - **Contacts and events:** use vCard or iCalendar for a one-time copy. Use [device sync](apple-sync.md) for ongoing changes.
 
 Ordinary imports merge. **Restoring a Lifebase snapshot replaces workspace content, starts fresh revision history and removes [rollback snapshots](ROLLBACK.md).** Make an [operational backup](BACKUPS.md) first if you need to keep that history.

@@ -1,6 +1,10 @@
 // The homepage, its Markdown copy and its structured data share these answers.
 export const questions = [
   [
+    'What is Lifebase?',
+    'Lifebase is a free, open-source personal workspace you host yourself. Notes, tasks, contacts and custom collections share one PostgreSQL database. You run the server, choose who has access and manage backups.',
+  ],
+  [
     'Is Lifebase for people or AI agents?',
     'Either or both. Use Studio yourself, connect agents over MCP and the API, or let both work from the same records with separate permissions.',
   ],

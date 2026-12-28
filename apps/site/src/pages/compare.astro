@@ -1,7 +1,7 @@
 ---
 import Site from '../layouts/Site.astro'
 import Intro from '../components/Intro.astro'
-import { alternatives, comparison } from '../lib/features'
+import { alternatives, comparison, comparisonDate } from '../lib/features'
 import { doc, url } from '../lib/product'
 import '../styles/catalog.css'
 const description =
@@ -18,7 +18,7 @@ const description =
     />
     <div class="table-scroll" role="region" aria-label="Compare product features" tabindex="0">
       <table>
-        <caption>Product comparison · December 2026</caption>
+        <caption>Product comparison · {comparisonDate}</caption>
         <thead>
           <tr>
             <th scope="col">Feature</th>

@@ -14,6 +14,7 @@ import {
 } from '../lib/ai'
 import { answers, breadcrumbs } from '../lib/schema'
 import { doc, url } from '../lib/product'
+import { useCases } from '../lib/useCases'
 import '../styles/catalog.css'
 const description =
   'Lifebase gives you and your AI agents one self-hosted memory. Search by meaning with pgvector, connect agents over MCP and decide what each one can see or change.'
@@ -152,5 +153,12 @@ const description =
         ))}
       </div>
     </section>
+    <nav class="jump" aria-label="AI use cases">
+      {useCases
+        .filter((item) => item.topic === 'AI and access')
+        .map((item) => (
+          <a href={url(`use-cases/${item.slug}/`)}>{item.name}</a>
+        ))}
+    </nav>
   </div>
 </Site>

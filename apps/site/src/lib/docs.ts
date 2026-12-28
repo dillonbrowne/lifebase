@@ -26,6 +26,11 @@ function source(file: string) {
   if (!text) throw Error(`Missing documentation: ${file}`)
   return text
 }
+export function screenshot(file: string) {
+  const image = images[root + 'docs/images/' + file]
+  if (!image) throw new Error(`Missing screenshot: ${file}`)
+  return image
+}
 const starts = new Map<string, Slug>()
 const guides = new Map<string, Slug>()
 const slugs = new Set<Slug>()

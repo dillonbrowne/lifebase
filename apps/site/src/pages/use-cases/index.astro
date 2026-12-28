@@ -4,11 +4,12 @@ import Intro from '../../components/Intro.astro'
 import { ArrowRight } from 'lucide-react'
 import { breadcrumbs } from '../../lib/schema'
 import { url } from '../../lib/product'
-import { useCases } from '../../lib/useCases'
+import { useCases, topics } from '../../lib/useCases'
 import '../../styles/catalog.css'
-const title = 'What you can do with Lifebase'
+const title = 'What can you self-host with Lifebase?'
+const anchor = (topic: string) => topic.toLowerCase().replaceAll(' ', '-')
 const description =
-  'Sync your iPhone, give AI agents a memory, keep up with people, track what’s in every box, or replace several self-hosted apps with one.'
+  'Explore self-hosted workflows for your home server, from iPhone sync and local AI search to workout logs, reading lists and household budgets.'
 ---
 
 <Site
@@ -23,16 +24,28 @@ const description =
 >
   <div class="wrap compare">
     <Intro title={title} description={description} href={url('features/')} label="All features" />
-    <div class="choices">
-      {useCases.map((item) => (
-        <section>
-          <h2>{item.name}</h2>
-          <p>{item.description}</p>
-          <a href={url(`use-cases/${item.slug}/`)}>
-            {item.name} <ArrowRight size={17} />
-          </a>
-        </section>
+    <nav class="jump" aria-label="Use case topics">
+      {topics.map((topic) => (
+        <a href={`#${anchor(topic)}`}>{topic}</a>
       ))}
-    </div>
+    </nav>
+    {topics.map((topic) => (
+      <section class="group" id={anchor(topic)}>
+        <h2>{topic}</h2>
+        <div class="choices">
+          {useCases
+            .filter((item) => item.topic === topic)
+            .map((item) => (
+              <section>
+                <h3>{item.name}</h3>
+                <p>{item.description}</p>
+                <a href={url(`use-cases/${item.slug}/`)}>
+                  {item.name} <ArrowRight size={17} />
+                </a>
+              </section>
+            ))}
+        </div>
+      </section>
+    ))}
   </div>
 </Site>

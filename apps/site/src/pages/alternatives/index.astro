@@ -6,13 +6,14 @@ import { alternatives, groups } from '../../lib/alternatives'
 import { breadcrumbs } from '../../lib/schema'
 import { url } from '../../lib/product'
 import '../../styles/catalog.css'
-const title = 'One self-hosted app instead of several'
+const title = 'Self-hosted alternatives for your personal workspace'
+const anchor = (group: string) => group.toLowerCase().replaceAll(',', '').replaceAll(' ', '-')
 const description =
-  'Lifebase keeps notes, tasks, people, money and home records in one app on your server. See which tools it can replace, and when a dedicated one is the better choice.'
+  'Compare Lifebase with tools for notes, databases, fitness and AI memory. Check what you can move, what needs rebuilding and when to keep your current app.'
 ---
 
 <Site
-  title="Self-hosted Notion, Obsidian and Nextcloud alternatives · Lifebase"
+  title="Self-hosted alternatives to Notion, Fibery, Obsidian and more · Lifebase"
   description={description}
   schema={[
     breadcrumbs([
@@ -23,8 +24,13 @@ const description =
 >
   <div class="wrap compare">
     <Intro title={title} description={description} href={url('compare/')} label="Compare in one table" />
+    <nav class="jump" aria-label="Comparison topics">
+      {groups.map((group) => (
+        <a href={`#${anchor(group)}`}>{group}</a>
+      ))}
+    </nav>
     {groups.map((group) => (
-      <section class="group">
+      <section class="group" id={anchor(group)}>
         <h2>{group}</h2>
         <div class="choices">
           {alternatives

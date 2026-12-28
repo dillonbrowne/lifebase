@@ -1,9 +1,20 @@
 import { tools } from './ai'
 import { syncColumns, syncMethods } from './features'
 import type { Slug } from './guides'
+import type { AlternativeSlug } from './alternatives'
+import { workflows } from './workflows'
 
 // Each entry creates a page, its Markdown copy, structured data and a sitemap entry.
-type UseCase = {
+export const topics = [
+  'Self-hosting and data',
+  'Projects and people',
+  'Home and travel',
+  'Health and cooking',
+  'Phone sync',
+  'AI and access',
+] as const
+export type UseCase = {
+  topic: (typeof topics)[number]
   slug: string
   name: string
   heading: string
@@ -24,10 +35,11 @@ type UseCase = {
   limits: readonly string[]
   questions: readonly (readonly [question: string, answer: string])[]
   // Slugs from alternatives.ts
-  related: readonly string[]
+  related: readonly AlternativeSlug[]
 }
 export const useCases: readonly UseCase[] = [
   {
+    topic: 'Phone sync',
     slug: 'iphone-sync',
     name: 'iPhone sync',
     heading: 'Sync iPhone notes, reminders, calendar and contacts to your own server',
@@ -98,9 +110,10 @@ export const useCases: readonly UseCase[] = [
         'Yes, if it can reach your server over HTTPS, either at a public address or through your own VPN.',
       ],
     ],
-    related: ['nextcloud', 'joplin', 'notion'],
+    related: ['nextcloud', 'joplin', 'todoist'],
   },
   {
+    topic: 'AI and access',
     slug: 'ai-memory',
     name: 'AI memory',
     heading: 'Self-hosted memory for your AI agents',
@@ -175,6 +188,7 @@ export const useCases: readonly UseCase[] = [
     related: ['mem0', 'khoj', 'obsidian'],
   },
   {
+    topic: 'Projects and people',
     slug: 'personal-crm',
     name: 'Personal CRM',
     heading: 'A self-hosted personal CRM for the people in your life',
@@ -240,6 +254,7 @@ export const useCases: readonly UseCase[] = [
     related: ['monica', 'dex', 'airtable'],
   },
   {
+    topic: 'Home and travel',
     slug: 'home-inventory',
     name: 'Home inventory',
     heading: 'A self-hosted home inventory with barcode scanning',
@@ -305,9 +320,10 @@ export const useCases: readonly UseCase[] = [
         'Yes. Record serial numbers, receipts and warranties, and nest items by location. It is not a stock or ordering system.',
       ],
     ],
-    related: ['airtable', 'baserow', 'notion'],
+    related: ['homebox', 'airtable', 'baserow'],
   },
   {
+    topic: 'Self-hosting and data',
     slug: 'all-in-one',
     name: 'All-in-one app',
     heading: 'One self-hosted app for notes, tasks, calendar and contacts',
@@ -406,6 +422,7 @@ export const useCases: readonly UseCase[] = [
     related: ['nextcloud', 'notion', 'appflowy', 'affine'],
   },
   {
+    topic: 'Self-hosting and data',
     slug: 'build-your-own',
     name: 'Build your own modules',
     heading: 'Build your own database app from reusable parts',
@@ -479,6 +496,7 @@ export const useCases: readonly UseCase[] = [
         'Yes. An agent with permission can list, search, read and write them over MCP like any other collection.',
       ],
     ],
-    related: ['airtable', 'baserow', 'notion'],
+    related: ['airtable', 'baserow', 'ninox', 'nocodb'],
   },
+  ...workflows,
 ]

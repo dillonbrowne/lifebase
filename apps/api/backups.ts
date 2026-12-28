@@ -6,10 +6,14 @@ import { operate, snapshots } from '../../packages/jobs/backup'
 import { syncBackupSchedule } from '../../packages/jobs'
 import { observe } from '../../packages/observability'
 
-export function owner() {
+export function isInstanceOwner() {
   const p = principal()
-  if (p.id !== 'local' || p.tenant !== primaryTenant || p.credential || p.policy || p.role !== 'owner')
-    throw new Problem('Instance owner required', 403)
+  return (
+    p.id === 'local' && p.tenant === primaryTenant && !p.credential && !p.policy && p.role === 'owner'
+  )
+}
+export function owner() {
+  if (!isInstanceOwner()) throw new Problem('Instance owner required', 403)
 }
 app.openapi(
   route('listBackups', 'Backups', 'Inspect full instance snapshots and backup settings', 'owner', {

@@ -1605,6 +1605,41 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     expect((await call('import', { workspace: snapshot, replace: true })).status).toBe(200)
     expect(record.parse(await (await call('records/' + first.id)).json())).toEqual(first)
   })
+  it('checks for updates only for the instance owner, even with a cached release', async () => {
+    const { secret } = z
+      .object({ secret: z.string() })
+      .parse(await (await call('keys', { label: 'Update test ' + sample, scope: 'read' })).json())
+    const published = {
+      tag_name: 'v2099.12.1',
+      published_at: '2026-12-24T19:02:51Z',
+      immutable: true,
+      draft: false,
+      prerelease: false,
+    }
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) =>
+        Response.json(typeof url === 'string' && url.endsWith('/latest') ? published : [published]),
+      )
+    vi.stubEnv('LIFEBASE_UPDATE_CHECK', 'true')
+    try {
+      const delegated = async () => {
+        const response = await call('release', undefined, 'GET', secret)
+        expect(response.status).toBe(200)
+        expect(await response.json()).not.toHaveProperty('update')
+      }
+      await delegated()
+      expect(fetch).not.toHaveBeenCalled()
+      const response = await call('release')
+      expect(response.headers.get('cache-control')).toContain('no-store')
+      expect(await response.json()).toMatchObject({ update: '2099.12.1' })
+      await delegated()
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      fetch.mockRestore()
+      vi.unstubAllEnvs()
+    }
+  })
   it('enforces token scopes, revocation, and MCP discovery', async () => {
     const { secret } = z
       .object({ secret: z.string() })

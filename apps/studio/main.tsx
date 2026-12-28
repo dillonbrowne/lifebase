@@ -217,7 +217,9 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   const { data: release } = useQuery({
     queryKey: ['release'],
     queryFn: () => api.releaseInfo(),
-    staleTime: Infinity,
+    staleTime: 6 * 60 * 60 * 1000,
+    refetchInterval: 6 * 60 * 60 * 1000,
+    refetchOnWindowFocus: true,
     retry: false,
   })
   useEffect(() => (release?.browser ? startMeasurements() : undefined), [release?.browser])
@@ -338,6 +340,7 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
         )}
         <Sidebar
           compact={compact}
+          update={release?.update}
           directory={directory}
           inbox={inbox.length}
           current={current}

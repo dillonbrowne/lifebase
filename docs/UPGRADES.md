@@ -45,6 +45,12 @@ Check **Settings → System health**. Lifebase bypasses unavailable caches and r
 
 To disable, remove the bundled container with `docker compose -f compose.yaml -f valkey.compose.yaml rm -sf valkey` if used. Clear `LIFEBASE_CACHE_URL`, omit the overlay and run `docker compose up -d` with your usual project name and other options. Existing external entries expire automatically.
 
+## Update notices
+
+When a newer release is available, the instance owner sees **Update available** in the Studio sidebar. On a phone, open **Menu**. Select the notice to open the [upgrade steps](#upgrade-an-installation) in a new tab. Dismiss it to hide that version in this browser. The next release can appear again. Lifebase never installs updates automatically.
+
+While the owner uses Studio, each API process checks public releases at `api.github.com` at most once every six hours. It sends no workspace data, credentials or installed version. Stable installations only suggest stable releases. Preview installations also show releases at the same or a later stage (alpha, beta, RC, stable). If GitHub is unreachable, Studio continues without the notice. Set `LIFEBASE_UPDATE_CHECK=false` to turn off these requests.
+
 ## Upgrade an installation
 
 **Rollback (RC5):** the migration adds a snapshots table and records which credential made each change. Existing pages are not rewritten. Finish rolling out every API and worker before letting agents make changes, because earlier versions do not take [rollback snapshots](https://www.lifebase.dev/docs/rollback/). Changes made before the upgrade cannot be undone with Rollback. RC4 and earlier cannot start on the migrated database. To go back, restore the matching pre-upgrade database and application together.

@@ -1,5 +1,6 @@
 import { app, base, body, fail, ok, route, success } from './http'
-import { owner } from './backups'
+import { isInstanceOwner, owner } from './backups'
+import { updateChecker } from './updates'
 import { batch, health, release } from '../../packages/contracts/health'
 import { collectHealth } from '../../packages/jobs/monitor'
 import { jobsRunning } from '../../packages/jobs'
@@ -22,6 +23,7 @@ const source =
     ? sourceUrl
     : undefined
 const info = { ...build, browser, source }
+const checkUpdate = updateChecker(build.version)
 const target = process.env['LIFEBASE_GRAFANA_URL'] || ''
 const grafana =
   URL.canParse(target) &&
@@ -36,7 +38,11 @@ app.openapi(
     method: 'get',
     responses: ok(release),
   }),
-  (c) => c.json(info, 200),
+  async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const update = isInstanceOwner() ? await checkUpdate() : undefined
+    return c.json(update ? { ...info, update } : info, 200)
+  },
 )
 app.openapi(
   route('systemHealth', 'System', 'Inspect instance health and backup freshness', 'owner', {

@@ -15612,6 +15612,7 @@ export interface operations {
                         browser: boolean;
                         /** Format: uri */
                         source?: string;
+                        update?: string;
                     };
                 };
             };
@@ -15720,6 +15721,7 @@ export interface operations {
                             browser: boolean;
                             /** Format: uri */
                             source?: string;
+                            update?: string;
                         };
                         postgres: string;
                         running: boolean;

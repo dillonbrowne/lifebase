@@ -5,6 +5,7 @@ export const release = z.object({
   revision: z.string(),
   browser: z.boolean(),
   source: z.url().optional(),
+  update: z.string().optional(),
 })
 const n = z.number().nonnegative()
 const exporter = z.enum(['none', 'otlp', 'prometheus'])

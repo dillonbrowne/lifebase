@@ -38,6 +38,7 @@ The original instance owner can open **Settings → System health** for backup f
 
 | Variable | Use |
 | --- | --- |
+| `LIFEBASE_UPDATE_CHECK` | Set to `false` to disable [update notices](UPGRADES.md#update-notices) and the server’s GitHub release check. In Helm, set `config.LIFEBASE_UPDATE_CHECK` to `"false"`. |
 | `LIFEBASE_SOURCE_URL` | For modified builds, link **Help & feedback → Source code** to the complete corresponding source for that version. Use an accessible HTTPS URL without credentials, query or fragment. Verify it from a regular user account. |
 | `LIFEBASE_CHAT_URL`, `LIFEBASE_CHAT_MODEL`, `LIFEBASE_CHAT_KEY` | OpenAI-compatible base URL including `/v1`, model with JSON response support, and optional key. Ollama example: `http://host.docker.internal:11434/v1` with an installed `llama3.2`. Asking sends the question, instructions, schemas and matching pages to that model. |
 | `LIFEBASE_VISION_MODEL` | Optional model for reading [inventory photos](INVENTORY.md#fill-in-from-a-photo). On its own it uses the server's chat provider, URL and key, so those must be set. Leave it empty to use the chat model. |

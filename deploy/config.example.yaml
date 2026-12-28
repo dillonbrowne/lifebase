@@ -1,0 +1,32 @@
+version: 1
+auth:
+  registration: invite
+  passwordLogin: false
+  passkeyLogin: true
+  ssoOnly: false
+  oidc:
+    # For a fresh SSO-only workspace, set ssoOnly above and uncomment:
+    # owner:
+    #   provider: authentik
+    #   email: owner@example.org
+    allowedProviders: [authentik, pocketid]
+    providers:
+      authentik:
+        enabled: true
+        name: Authentik
+        issuer: https://auth.example.org/application/o/lifebase/
+        clientId: lifebase
+        clientSecretFile: /run/lifebase-auth/authentik
+        domains: [example.org]
+        groupsClaim: groups
+        scopes: [groups]
+        roleMapping:
+          lifebase-editors: editor
+          lifebase-viewers: viewer
+        # groupMapping: {lifebase-editors: 'existing-workspace-group-uuid'}
+      pocketid:
+        enabled: true
+        name: Pocket ID
+        issuer: https://id.example.org
+        clientId: lifebase
+        clientSecretFile: /run/lifebase-auth/pocketid

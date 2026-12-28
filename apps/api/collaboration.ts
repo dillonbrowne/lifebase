@@ -34,23 +34,8 @@ import {
   type DirectoryCommand,
   type ShareCommand,
 } from '../../packages/contracts/access'
-import { seal } from '../../packages/ai/credentials'
-import {
-  bindIssuer,
-  passkeys,
-  magic,
-  pwd,
-  claimed,
-  consentQuery,
-  digest,
-  identity,
-  origin,
-  registration,
-  registering,
-  resetIdentity,
-  resource,
-  sources,
-} from './identity'
+import { authentication, changeAuthentication } from './authentication-settings'
+import { claimed, consentQuery, digest, identity, origin, registering, resource } from './identity'
 import { password, legacyAvailable, checkBootstrap } from './auth'
 import { app, base, body, ok, params, route, success } from './http'
 
@@ -86,7 +71,7 @@ async function ensureTarget(target: string) {
     kind === 'workspace' &&
     (
       await db.execute(
-        sql`select 1 from members where tenant=${z.uuid().parse(key)} and principal=lb_user() and role in ('owner','admin')`,
+        sql`select 1 from active_members where tenant=${z.uuid().parse(key)} and principal=lb_user() and role in ('owner','admin')`,
       )
     ).length
   )
@@ -100,7 +85,7 @@ async function list() {
   const account = !!me?.['account_id']
   const guest = p.role === 'guest'
   const workspaces = await db.execute(
-    sql`select t.id,t.name,m.role from tenants t join members m on m.tenant=t.id where m.principal=lb_user() order by t.created`,
+    sql`select t.id,t.name,m.role from tenants t join active_members m on m.tenant=t.id where m.principal=lb_user() order by t.created`,
   )
   const members = await db.execute(
     sql`select p.id,p.name,m.role,case when ${manager} then p.email else '' end email from members m join principals p on m.principal=p.id where m.tenant=lb_tenant() and (not ${guest} or p.id=lb_user()) order by p.name`,
@@ -152,7 +137,7 @@ async function list() {
     ...p,
     account,
     administrator: manager,
-    invitationsEnabled: registration !== 'disabled',
+    invitationsEnabled: (await authentication()).registration !== 'disabled',
     instanceOwner: p.id === 'local' && p.tenant === primaryTenant,
     email: me?.['email'],
     mcp: resource,
@@ -180,7 +165,7 @@ async function list() {
 }
 import { nextReminder } from '../../packages/core/reminders'
 import { repeatReminder } from '../../packages/contracts/access'
-async function command(input: DirectoryCommand) {
+async function command(input: DirectoryCommand, at?: number) {
   const p = principal()
   if (p.policy && !['switch', 'accept', 'disconnect', 'seen', 'create'].includes(input.action))
     throw denied()
@@ -215,7 +200,7 @@ async function command(input: DirectoryCommand) {
     await rootDB.transaction(async (tx) => {
       const tenant = input.action === 'create' ? await createTenant(p.id, input.name, tx) : input.tenant
       const rows = await tx.execute(
-        sql`update principals set active=${tenant} where id=${p.id} and exists(select 1 from members where principal=${p.id} and tenant=${tenant}) returning id`,
+        sql`update principals set active=${tenant} where id=${p.id} and exists(select 1 from active_members where principal=${p.id} and tenant=${tenant}) returning id`,
       )
       if (!rows.length) throw denied()
     })
@@ -223,7 +208,8 @@ async function command(input: DirectoryCommand) {
     admin()
     switch (input.action) {
       case 'invite': {
-        if (registration === 'disabled') throw new Problem('Invitations disabled')
+        if ((await authentication()).registration === 'disabled')
+          throw new Problem('Invitations disabled')
         if (p.role !== 'owner' && input.role === 'admin') throw denied()
         const token = secret()
         await rootDB.execute(
@@ -259,6 +245,11 @@ async function command(input: DirectoryCommand) {
         await db.execute(sql`insert into directory(kind,name) values(${input.kind},${input.name})`)
         break
       case 'remove':
+        if (
+          p.tenant === primaryTenant &&
+          (await authentication()).entries.some((v) => Object.values(v.groupMapping).includes(input.id))
+        )
+          throw new Problem('Remove the identity group mapping first.', 409)
         await db.execute(sql`delete from directory where id=${input.id}`)
         break
       case 'group':
@@ -274,41 +265,30 @@ async function command(input: DirectoryCommand) {
           )
         break
       case 'oidc': {
-        if (p.id !== 'local' || p.tenant !== primaryTenant) throw denied()
         const v = input.provider
-        const issuer = new URL(v.issuer)
-        if (
-          ['oidc', 'credential'].includes(v.id) ||
-          issuer.username ||
-          issuer.password ||
-          issuer.search ||
-          issuer.hash ||
-          !(
-            issuer.protocol === 'https:' ||
-            (issuer.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(issuer.hostname))
-          )
+        await changeAuthentication(
+          {
+            action: 'save',
+            id: v.id,
+            revision: (await authentication()).revision,
+            values: {
+              name: v.name,
+              issuer: v.issuer,
+              clientId: v.client,
+              clientSecret: v.secret,
+              domains: v.domains,
+              roleMapping: v.mapping,
+            },
+          },
+          at,
         )
-          throw new Problem('Use an HTTPS issuer and a unique provider ID.')
-        await rootDB.transaction(async (tx) => {
-          await bindIssuer(tx, v.id, v.issuer)
-          await tx.execute(sql`insert into identity_sources values(${v.id},${v.name},${v.issuer},${v.client},${await seal(v.secret, 'oidc:' + v.id)},array(select jsonb_array_elements_text(${JSON.stringify(v.domains)}::jsonb)),${JSON.stringify(v.mapping)}::jsonb)
-          on conflict(id) do update set name=excluded.name,client=excluded.client,secret=excluded.secret,domains=excluded.domains,mapping=excluded.mapping`)
-        })
-        resetIdentity()
         break
       }
       case 'deleteProvider':
-        if (p.id !== 'local' || p.tenant !== primaryTenant) throw denied()
-        await rootDB.transaction(async (tx) => {
-          const removed = await tx.execute(
-            sql`delete from identity_sources where id=${input.id} returning id`,
-          )
-          if (!removed.length) throw new Problem('Unknown sign-in provider', 404)
-          await tx.execute(sql`delete from members m using oidc_members o
-            where o.provider=${input.id} and o.tenant=m.tenant and m.tenant=${primaryTenant}
-            and o.principal=m.principal and m.role<>'owner'`)
-        })
-        resetIdentity()
+        await changeAuthentication(
+          { action: 'remove', id: input.id, revision: (await authentication()).revision },
+          at,
+        )
     }
   }
   await changed(input.action)
@@ -537,8 +517,9 @@ app.openapi(
     path: base + '/account/options',
     responses: ok(loginOptions),
   }),
-  async (c) =>
-    c.json(
+  async (c) => {
+    const { pwd, passkeys, magic, registration, active } = await authentication()
+    return c.json(
       {
         legacy: !!password && (await legacyAvailable()),
         setup: !(await claimed()),
@@ -548,10 +529,11 @@ app.openapi(
         magic,
         bootstrap: !!password,
         recovery: !!process.env['LIFEBASE_SMTP_URL'] && pwd,
-        providers: (await sources()).map(({ id, name }) => ({ id, name })),
+        providers: active.map(({ id, name }) => ({ id, name })),
       },
       200,
-    ),
+    )
+  },
 )
 app.openapi(
   route('claimOwner', 'Accounts', 'Upgrade the original workspace owner to an account', 'public', {
@@ -601,7 +583,7 @@ app.openapi(
     request: body(directoryCommand),
     responses: ok(result),
   }),
-  async (c) => c.json(await command(c.req.valid('json')), 200),
+  async (c) => c.json(await command(c.req.valid('json'), c.var.verifiedAt), 200),
 )
 app.openapi(
   route('accessInfo', 'Sharing', 'Inspect permissions, inheritance and discussion', 'owner', {
@@ -682,7 +664,7 @@ app.openapi(
       const [grant] = await tx.execute<{ tenant: string; version: number }>(sql`
       select r.tenant,(r.value->>'version')::int as version from grants g join records r on r.id=g.resource and r.tenant=g.tenant
       join object_types t on t.tenant=${p.tenant} and t.slug=g.mapping->>'destination'
-      join members m on m.tenant=t.tenant and m.principal=${p.id} and m.role in ('owner','admin','editor')
+      join active_members m on m.tenant=t.tenant and m.principal=${p.id} and m.role in ('owner','admin','editor')
       where g.target=${'workspace:' + p.tenant} and g.level=3 and (g.expires is null or g.expires>now()) and r.id=${id}
       and r.kind=g.mapping->>'source' and r.value->>'trashed'='false' for update of g,r`)
       if (!grant) throw denied()

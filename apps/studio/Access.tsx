@@ -25,6 +25,7 @@ import {
 import { blueprint } from '../../packages/contracts/workflows'
 import { api, client, run, refresh, useWorkspace } from './store'
 import { useDirectory } from './Sharing'
+import { useAuthentication, updateAuthentication } from './AuthenticationSettings'
 
 const useProfiles = () => useQuery({ queryKey: ['permissions'], queryFn: () => api.permissions() })
 async function reload() {
@@ -169,6 +170,13 @@ export function Permissions() {
   const { data, error } = useProfiles()
   const w = useWorkspace()
   const { data: d } = useDirectory()
+  const { data: auth } = useAuthentication(!!d?.instanceOwner && d.account)
+  const [providerId, selectProvider] = useState('')
+  const available =
+    auth?.providers.filter(
+      (p) => p.allowed && !['file', 'environment'].includes(p.sources['groupMapping'] ?? ''),
+    ) ?? []
+  const selectedProvider = available.find((p) => p.id === providerId)
   const [id, select] = useState('')
   const [name, rename] = useState('')
   const [value, edit] = useState(blankPolicy)
@@ -424,45 +432,78 @@ export function Permissions() {
             <Disclosure>
               <DisclosureTitle>OIDC groups</DisclosureTitle>
               <small>Applies at next sign-in to accounts managed by a mapped provider role.</small>
-              {data.mappings.map((m) => (
-                <div key={m.provider + m.claim} className="row wrap">
-                  {m.provider} · {m.claim} → {d.groups.find((g) => g.id === m.team)?.name}
-                  <Button
-                    variant="outline"
-                    onClick={() => run(api.mapTeam({ ...m, team: null }).then(reload))}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
-              <Form
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  run(
-                    api
-                      .mapTeam({
-                        provider: z.string().parse(form.get('provider')),
-                        claim: z.string().parse(form.get('claim')),
-                        team: z.string().parse(form.get('team')),
-                      })
-                      .then(reload),
-                  )
-                }}
-              >
-                <Input name="provider" placeholder="Provider ID" required />
-                <Input name="claim" placeholder="Identity group" required />
-                <Select name="team" aria-label="Workspace group" required>
-                  <Option value="">Choose a group</Option>
-                  {d.groups.map((g) => (
-                    <Option value={g.id} key={g.id}>
-                      {g.name}
-                    </Option>
-                  ))}
-                </Select>
-                <Button>Map group</Button>
-              </Form>
+              {auth?.providers
+                .flatMap((p) =>
+                  Object.entries(p.groupMapping).map(([claim, team]) => ({
+                    provider: p.id,
+                    claim,
+                    team,
+                  })),
+                )
+                .map((m) => (
+                  <div key={m.provider + m.claim} className="row wrap">
+                    {m.provider} · {m.claim} → {d.groups.find((g) => g.id === m.team)?.name}
+                    <Button
+                      variant="outline"
+                      disabled={!available.some((p) => p.id === m.provider)}
+                      onClick={() => {
+                        const groupMapping = {
+                          ...available.find((p) => p.id === m.provider)?.groupMapping,
+                        }
+                        delete groupMapping[m.claim]
+                        run(
+                          updateAuthentication({
+                            action: 'save',
+                            id: m.provider,
+                            revision: auth.revision,
+                            values: { groupMapping },
+                          }),
+                        )
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+              {auth && available.length > 0 && (
+                <Form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const form = new FormData(e.currentTarget)
+                    if (!selectedProvider) return
+                    const claim = z.string().parse(form.get('claim'))
+                    const team = z.string().parse(form.get('team'))
+                    run(
+                      updateAuthentication({
+                        action: 'save',
+                        id: selectedProvider.id,
+                        revision: auth.revision,
+                        values: { groupMapping: { ...selectedProvider.groupMapping, [claim]: team } },
+                      }),
+                    )
+                  }}
+                >
+                  <Select aria-label="Provider ID" value={providerId} onValueChange={selectProvider}>
+                    <Option value="">Choose a provider</Option>
+                    {available.map((p) => (
+                      <Option key={p.id} value={p.id}>
+                        {p.name}
+                      </Option>
+                    ))}
+                  </Select>
+                  <Input name="claim" placeholder="Identity group" required />
+                  <Select name="team" aria-label="Workspace group" required>
+                    <Option value="">Choose a group</Option>
+                    {d.groups.map((g) => (
+                      <Option value={g.id} key={g.id}>
+                        {g.name}
+                      </Option>
+                    ))}
+                  </Select>
+                  <Button disabled={!selectedProvider}>Map group</Button>
+                </Form>
+              )}
             </Disclosure>
           )}
         </>

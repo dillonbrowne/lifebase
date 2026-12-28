@@ -43,6 +43,7 @@ const settings = {
   LIFEBASE_WRAPPING_KEY: secret(),
   BETTER_AUTH_SECRET: secret(),
   LIFEBASE_PASSWORD: secret(),
+  LIFEBASE_PASSWORD_LOGIN: 'true',
   LIFEBASE_STORAGE: 'postgres',
   LIFEBASE_SAMPLE: 'false',
   LIFEBASE_EMBED_URL: `http://127.0.0.1:${provider.address().port}/v1`,
@@ -142,6 +143,7 @@ async function load(pods, path) {
 let candidate
 try {
   await Promise.all([onceOnly('migrate'), onceOnly('migrate')])
+  await onceOnly('api', { LIFEBASE_SSO_ONLY: 'true' }, 1)
   // Simulate a prior installation whose storage volume is then detached.
   const legacy = await start('all')
   await login(legacy)
@@ -580,6 +582,14 @@ try {
       .join('; ')
     assert.equal((await api(prior, path)).body, 'updated')
     assert.equal((await passwordless(prior, confirm)).status, 403)
+    const config = await api(peer, 'account/auth-settings')
+    const changed = await api(prior, 'account/auth-settings', {
+      action: 'policy',
+      revision: config.revision,
+      values: { passkeyLogin: false },
+    })
+    assert.equal((await api(peer, 'account/auth-settings')).revision, changed.revision)
+    assert.equal((await api(peer, 'account/options')).passkeys, false)
     assert.equal(
       (
         await fetch(peer.base + '/api/auth/sign-out', {

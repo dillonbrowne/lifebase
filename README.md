@@ -322,7 +322,7 @@ chmod 600 .env
 
 | Setting | Value |
 | --- | --- |
-| `LIFEBASE_PASSWORD` | A private password for first-time setup |
+| `LIFEBASE_PASSWORD` | A private owner setup code. Keep it with the deployment keys. |
 | `POSTGRES_PASSWORD` | A different, URL-safe database password |
 | `TZ` | Your timezone |
 | `LIFEBASE_URL` | The exact external address, if you use a proxy or custom hostname |

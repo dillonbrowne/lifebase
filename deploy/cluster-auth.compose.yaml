@@ -1,0 +1,9 @@
+x-auth: &auth
+  environment:
+    LIFEBASE_CONFIG_FILE: /etc/lifebase/config.yaml
+  volumes:
+    - ${LIFEBASE_AUTH_CONFIG:?Set the absolute config file path}:/etc/lifebase/config.yaml:ro
+    - ${LIFEBASE_AUTH_DIRECTORY:?Set the absolute secret directory path}:/run/lifebase-auth:ro
+services:
+  api: *auth
+  migrate: *auth

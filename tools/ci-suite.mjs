@@ -45,6 +45,7 @@ try {
     DATABASE_URL: admin.href,
     TEST_DATABASE_URL: admin.href,
     LIFEBASE_SAMPLE: 'true',
+    LIFEBASE_PASSWORD_LOGIN: 'true',
     LIFEBASE_UPDATE_CHECK: 'false',
     LIFEBASE_STORAGE: 'postgres',
     LIFEBASE_SECRETS_DIR: join(dir, 'secrets'),

@@ -19,6 +19,7 @@ const env = {
   HOME: process.env.HOME,
   POSTGRES_PASSWORD: randomBytes(20).toString('hex'),
   LIFEBASE_PASSWORD: randomBytes(20).toString('hex'),
+  LIFEBASE_PASSWORD_LOGIN: previous ? '' : 'true',
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
   LIFEBASE_WRAPPING_KEY: randomBytes(32).toString('hex'),
   LIFEBASE_SAMPLE: 'true',
@@ -91,6 +92,7 @@ async function clusterCheck(id, checkDevice, cursor) {
       `LIFEBASE_URL=${origin}`,
       `BETTER_AUTH_SECRET=${env.BETTER_AUTH_SECRET}`,
       `LIFEBASE_PASSWORD=${env.LIFEBASE_PASSWORD}`,
+      'LIFEBASE_PASSWORD_LOGIN=true',
       `LIFEBASE_WRAPPING_KEY=${env.LIFEBASE_WRAPPING_KEY}`,
       'LIFEBASE_STORAGE=postgres',
       'LIFEBASE_CACHE_MODE=off',
@@ -340,6 +342,8 @@ try {
     compose('pull', '--quiet', 'valkey')
   }
   await start(true)
+  assert.equal(sql('select legacy from authentication_settings'), previous ? 't' : 'f')
+  assert.equal((await api('account/options')).password, true)
   compose(
     'exec',
     '-T',

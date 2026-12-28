@@ -29,5 +29,5 @@ git archive --prefix="lifebase-$version/" --format=tar.gz -o "$out/lifebase-$ver
 sed 's|images/recovery.webp|recovery.webp|' docs/OBSERVABILITY.md > "$out/OBSERVABILITY.md"
 node --import tsx tools/check-release-links.ts
 tar -czf "$out/observability.tar.gz" -C deploy observability
-tar -czf "$out/cluster.tar.gz" -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster.conf -C "../$out" CLUSTER.md UPGRADES.md BACKUPS.md HELM.md helm-defaults.yaml env.example
+tar -czf "$out/cluster.tar.gz" -C deploy cluster.compose.yaml cluster-code.compose.yaml cluster-auth.compose.yaml config.example.yaml config.schema.json cluster.conf -C "../$out" CLUSTER.md UPGRADES.md BACKUPS.md HELM.md helm-defaults.yaml env.example
 for archive in "$out"/*.tar.gz; do tar -tzf "$archive" >/dev/null; done

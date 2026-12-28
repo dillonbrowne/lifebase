@@ -24,6 +24,7 @@ import {
   origin,
 } from './identity'
 import { signedOut } from './access'
+import { authentication, authenticationEndpoints } from './authentication-settings'
 import { member } from '../../packages/permissions'
 import { authorize, freeze, restrictions } from '../../packages/permissions/policy'
 import { keyInfo, keyInput, editCredential } from '../../packages/contracts/permissions'
@@ -36,11 +37,7 @@ const bootstrap = bootstrapBindings(password ?? '', accountSecret)
 const token = () => randomBytes(32).toString('hex')
 identityEndpoints()
 export async function legacyAvailable() {
-  return (
-    process.env['LIFEBASE_SSO_ONLY'] !== 'true' &&
-    process.env['LIFEBASE_PASSWORD_LOGIN'] !== 'false' &&
-    !(await claimed())
-  )
+  return (await authentication()).pwd && !(await claimed())
 }
 export async function checkBootstrap(input: string) {
   if (!password) return
@@ -177,6 +174,7 @@ app.use('/api/*', async (c, next) => {
       values(${user.tenant},${user.id},${user.credential ?? null},${c.req.method + ' ' + c.req.path.replace(/[a-f0-9]{64}/gi, '[key]')},${c.req.param('id') ?? null},${c.error || c.res.status >= 400 ? 'denied' : 'allowed'},${c.var.requestId})`)
   }
 })
+authenticationEndpoints()
 app.openapi(
   route('login', 'Access', 'Start an owner session', 'public', {
     method: 'post',

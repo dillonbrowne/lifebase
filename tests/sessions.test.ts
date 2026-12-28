@@ -8,6 +8,7 @@ describe.runIf(url)('Protected workspace', () => {
       throw Error('Use a dedicated *_integration database')
     vi.stubEnv('DATABASE_URL', url)
     vi.stubEnv('LIFEBASE_PASSWORD', 'session-fixture')
+    vi.stubEnv('LIFEBASE_PASSWORD_LOGIN', 'true')
     vi.stubEnv('LIFEBASE_SAMPLE', 'false')
     const { db, migrate } = await import('../packages/db')
     await migrate()

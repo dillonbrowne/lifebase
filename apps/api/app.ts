@@ -28,6 +28,8 @@ import './inventory'
 import './photos'
 import { productLookup } from '../../packages/core/inventory'
 import { claimed } from './identity'
+import { authentication } from './authentication-settings'
+import { runtime } from '../../packages/db/runtime'
 
 app.openapi(
   route('health', 'System', 'Check application liveness', 'public', {
@@ -46,6 +48,7 @@ app.openapi(
   async (c) => {
     try {
       await db.execute(sql`select vector_dims('[1]'::vector), generation from workspace limit 1`)
+      if (runtime.api) await authentication()
     } catch {
       throw new Problem('Database unavailable', 503)
     }

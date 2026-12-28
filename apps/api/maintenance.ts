@@ -8,6 +8,7 @@ import { migrateAttachments } from '../../packages/storage'
 import { recordSwitch } from '../../packages/jobs/backup-health'
 import { shutdownTelemetry } from '../../packages/observability/bootstrap'
 import { closeIdentity, identity } from './identity'
+import { initializeAuthentication } from './authentication-settings'
 import { verifyCredentials } from '../../packages/ai/providers'
 import { configuration, importBackupSettings } from '../../packages/jobs/backup-settings'
 
@@ -15,6 +16,7 @@ export async function initialize(bind: () => Promise<void>) {
   await migrate()
   await verifyCredentials()
   await configuration()
+  await initializeAuthentication()
   await identity()
   await migrateAttachments()
   await bind()

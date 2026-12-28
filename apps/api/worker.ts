@@ -14,9 +14,11 @@ import { cache } from '@lifebase/cache'
 import app from './app'
 import { startNotes } from './imap'
 import { closeIdentity } from './identity'
+import { initializeAuthentication } from './authentication-settings'
 import { once } from 'node:events'
 if (!current) throw Error('Start through the server entrypoint')
 await observe('db.migrate', checkSchema)
+if (runtime.role === 'api') await initializeAuthentication()
 if ((await db.$client`select 1 from attachments where storage='local' limit 1`).length)
   throw Error('Mount the legacy attachment volume and run migrations')
 const port = Number(process.env['PORT'] ?? 4310)

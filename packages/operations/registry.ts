@@ -36,6 +36,8 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'agentHistory',
   ],
   administration: [
+    'authSettings',
+    'manageAuthentication',
     'systemHealth',
     'listBackups',
     'manageBackups',

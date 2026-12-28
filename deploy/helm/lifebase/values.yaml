@@ -35,6 +35,14 @@ config:
 # Additional EnvVar entries, for example with valueFrom.
 extraEnv: []
 
+# Optional read-only mounts on the API and migration containers only.
+authentication:
+  configMap:
+    name: ''
+    key: config.yaml
+  # Each entry mounts one Secret key at /run/lifebase-auth/<name>.
+  secrets: []
+
 image:
   repository: ghcr.io/dillonbrowne/lifebase
   # Defaults to the chart's appVersion.

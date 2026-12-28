@@ -20,6 +20,12 @@ import { api, run } from './store'
 import { useDirectory } from './Sharing'
 import { useCapabilities } from './Capabilities'
 import { AccountScreen } from './AccountScreen'
+import {
+  useAuthentication,
+  LoginPolicy,
+  ProviderEditor,
+  updateAuthentication,
+} from './AuthenticationSettings'
 import { openStudio } from './navigation'
 import { GrantEditor, emptyGrant } from './Access'
 
@@ -117,6 +123,7 @@ type Mode =
 export function SignIn() {
   const options = useQuery({ queryKey: ['login'], queryFn: () => api.loginOptions() })
   const [screen, select] = useState<Mode>()
+  const [usePassword, revealPassword] = useState(false)
   const [mailToken, setToken] = useState(confirmation)
   useEffect(() => {
     function receive() {
@@ -143,18 +150,24 @@ export function SignIn() {
     screen ??
     (mailToken
       ? 'confirm'
-      : location.pathname === '/reset-password'
+      : location.pathname === '/reset-password' && data?.recovery
         ? 'reset'
         : location.pathname === '/setup' && data?.setup && (data.password || data.passkeys || data.magic)
           ? 'setup'
-          : invitation &&
-              data &&
-              (data.password || data.passkeys || data.magic) &&
-              data.registration !== 'disabled'
-            ? 'signup'
-            : data?.legacy && location.pathname !== '/sign-in'
-              ? 'legacy'
-              : 'login')
+          : data?.setup &&
+              !data.legacy &&
+              !data.providers.length &&
+              (data.passkeys || data.magic) &&
+              !invitation
+            ? 'setup'
+            : invitation &&
+                data &&
+                (data.password || data.passkeys || data.magic) &&
+                data.registration !== 'disabled'
+              ? 'signup'
+              : data?.legacy && location.pathname !== '/sign-in'
+                ? 'legacy'
+                : 'login')
   function go(next: Mode) {
     select(next)
     fail('')
@@ -180,6 +193,8 @@ export function SignIn() {
     else openStudio()
   }
   const registering = mode === 'setup' || mode === 'signup'
+  const showPassword =
+    mode !== 'login' || usePassword || !(data?.passkeys || data?.magic || data?.providers.length)
   const enrollKey = registering && (mode === 'setup' || !!invitation) && data?.passkeys
   const enrollMail = registering && (mode === 'setup' || !!invitation) && data?.magic
   async function submit(method?: string) {
@@ -339,7 +354,7 @@ export function SignIn() {
               )}
               {mode === 'setup' && data.bootstrap && (
                 <label>
-                  Current workspace password
+                  Owner setup code
                   <Input
                     required
                     type="password"
@@ -349,18 +364,25 @@ export function SignIn() {
                   />
                 </label>
               )}
-              {!['reset', 'legacy'].includes(mode) && (data.password || mode !== 'login') && (
-                <label>
-                  Email
-                  <Input
-                    required
-                    type="email"
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </label>
+              {mode === 'login' && data.password && !showPassword && (
+                <Button variant="ghost" type="button" onClick={() => revealPassword(true)}>
+                  Use a password
+                </Button>
               )}
+              {showPassword &&
+                !['reset', 'legacy'].includes(mode) &&
+                (data.password || mode !== 'login') && (
+                  <label>
+                    Email
+                    <Input
+                      required
+                      type="email"
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </label>
+                )}
               {enrollKey && (
                 <Button value="enroll" disabled={busy}>
                   <Fingerprint />
@@ -372,25 +394,28 @@ export function SignIn() {
                   Email me a sign-in link
                 </Button>
               )}
-              {mode !== 'forgot' && mode !== 'email' && (data.password || mode === 'legacy') && (
-                <label>
-                  {mode === 'legacy'
-                    ? 'Workspace password'
-                    : mode === 'login'
-                      ? 'Password'
-                      : 'Password · 12 characters minimum'}
-                  <Input
-                    required={!enrollKey && !enrollMail}
-                    type="password"
-                    autoComplete={
-                      ['legacy', 'login'].includes(mode) ? 'current-password' : 'new-password'
-                    }
-                    minLength={['legacy', 'login'].includes(mode) ? 1 : 12}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </label>
-              )}
+              {showPassword &&
+                mode !== 'forgot' &&
+                mode !== 'email' &&
+                (data.password || mode === 'legacy') && (
+                  <label>
+                    {mode === 'legacy'
+                      ? 'Workspace password'
+                      : mode === 'login'
+                        ? 'Password'
+                        : 'Password · 12 characters minimum'}
+                    <Input
+                      required={!enrollKey && !enrollMail}
+                      type="password"
+                      autoComplete={
+                        ['legacy', 'login'].includes(mode) ? 'current-password' : 'new-password'
+                      }
+                      minLength={['legacy', 'login'].includes(mode) ? 1 : 12}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </label>
+                )}
             </>
           )}
           {error && (
@@ -398,7 +423,7 @@ export function SignIn() {
               {error}
             </p>
           )}
-          {mode !== 'sent' && ((!registering && mode !== 'login') || data.password) && (
+          {showPassword && mode !== 'sent' && ((!registering && mode !== 'login') || data.password) && (
             <Button
               variant={mode === 'login' && data.passkeys ? 'outline' : 'default'}
               disabled={busy || (registering && password.length < 12)}
@@ -413,7 +438,7 @@ export function SignIn() {
                   Use an account recovery code
                 </Button>
               )}
-              {data.recovery && (
+              {data.recovery && showPassword && (
                 <Button type="button" variant="ghost" onClick={() => go('forgot')}>
                   Forgot password?
                 </Button>
@@ -760,7 +785,7 @@ const presets: Record<string, { issuer: string; help?: string }> = {
   Custom: { issuer: '' },
 }
 function IdentityProviders() {
-  const options = useQuery({ queryKey: ['login'], queryFn: () => api.loginOptions() })
+  const { data: settings, error } = useAuthentication()
   const [preset, select] = useState('Custom')
   const [id, key] = useState('')
   const [issuer, set] = useState('')
@@ -774,122 +799,119 @@ function IdentityProviders() {
       const group = field(role)
       if (group) mapping[group] = role
     }
-    await api.collaborate({
-      action: 'oidc',
-      provider: {
-        id,
+    if (!settings) return
+    if (settings.providers.some((p) => p.id === id))
+      throw Error('Open the existing provider to edit it.')
+    await updateAuthentication({
+      action: 'save',
+      id,
+      revision: settings.revision,
+      values: {
         issuer,
         name: field('name'),
-        client: field('client'),
-        secret: field('secret'),
+        clientId: field('client'),
+        clientSecret: field('secret'),
         domains: field('domains')
           .toLowerCase()
           .split(',')
           .map((x) => x.trim())
           .filter(Boolean),
-        mapping,
+        roleMapping: mapping,
       },
     })
-    await options.refetch()
-    toast.success('Sign-in provider saved')
+    key('')
+    set('')
+    select('Custom')
   }
+  if (!settings) return <small>{error?.message ?? 'Loading sign-in settings…'}</small>
   return (
-    <Disclosure>
-      <DisclosureTitle>Single sign-on · OpenID Connect</DisclosureTitle>
-      <div className="stack collaboration">
-        {options.data?.providers
-          .filter((p) => p.id !== 'oidc')
-          .map((p) => (
-            <div className="row between" key={p.id}>
-              {p.name}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  run(
-                    confirmAction(
-                      'Remove ' + p.name + '?',
-                      'Members added through this provider’s group mapping will lose workspace access. Make sure affected users have another way to sign in.',
-                      'Remove',
-                    ).then(async (yes) => {
-                      if (yes) {
-                        await api.collaborate({ action: 'deleteProvider', id: p.id })
-                        await options.refetch()
-                      }
-                    }),
-                  )
-                }
-              >
-                Remove
-              </Button>
-            </div>
+    <>
+      <LoginPolicy key={settings.revision} settings={settings} />
+      <Disclosure>
+        <DisclosureTitle>Single sign-on · OpenID Connect</DisclosureTitle>
+        <div className="stack collaboration">
+          {settings.providers.map((p) => (
+            <ProviderEditor key={settings.revision + p.id} provider={p} revision={settings.revision} />
           ))}
-        <Form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            run(save(new FormData(form)).then(() => form.reset()))
-          }}
-        >
-          <Select
-            aria-label="Provider preset"
-            value={preset}
-            onValueChange={(name) => {
-              select(name)
-              set(presets[name]?.issuer ?? '')
-              key(name === 'Custom' ? '' : name.toLowerCase().replaceAll(' ', '_'))
-            }}
-          >
-            {Object.keys(presets).map((name) => (
-              <Option key={name} value={name}>
-                {name}
-              </Option>
-            ))}
-          </Select>
-          {presets[preset]?.help && <p>{presets[preset].help}</p>}
-          <label>
-            Display name
-            <Input key={preset} required name="name" defaultValue={preset === 'Custom' ? '' : preset} />
-          </label>
-          <label>
-            Provider ID
-            <Input required value={id} onChange={(e) => key(e.target.value)} placeholder="company" />
-          </label>
-          <small>
-            Callback URL: {location.origin}/api/auth/callback/{id || 'company'}
-          </small>
-          <label>
-            Issuer URL
-            <Input value={issuer} onChange={(e) => set(e.target.value)} required type="url" />
-          </label>
-          <label>
-            Client ID
-            <Input required name="client" />
-          </label>
-          <label>
-            Client secret
-            <Input required autoComplete="new-password" type="password" name="secret" />
-          </label>
-          <label>
-            Allowed email domains
-            <Input name="domains" placeholder="example.org, example.net" />
-          </label>
-          <Disclosure>
-            <DisclosureTitle>Map identity groups to workspace roles</DisclosureTitle>
-            <p>
-              Members of a mapped group can join this workspace at sign-in. The highest matching role
-              applies.
-            </p>
-            {['admin', 'editor', 'viewer', 'guest'].map((r) => (
-              <label key={r}>
-                Group for {r}
-                <Input name={r} />
+          {settings.allowedProviders && (
+            <small>Allowed provider IDs: {settings.allowedProviders.join(', ') || 'None'}</small>
+          )}
+          {(!settings.allowedProviders ||
+            settings.allowedProviders.some((id) => !settings.providers.some((p) => p.id === id))) && (
+            <Form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                run(save(new FormData(form)).then(() => form.reset()))
+              }}
+            >
+              <Select
+                aria-label="Provider preset"
+                value={preset}
+                onValueChange={(name) => {
+                  select(name)
+                  set(presets[name]?.issuer ?? '')
+                  key(name === 'Custom' ? '' : name.toLowerCase().replaceAll(' ', '_'))
+                }}
+              >
+                {Object.keys(presets).map((name) => (
+                  <Option key={name} value={name}>
+                    {name}
+                  </Option>
+                ))}
+              </Select>
+              {presets[preset]?.help && <p>{presets[preset].help}</p>}
+              <label>
+                Display name
+                <Input
+                  key={preset}
+                  required
+                  name="name"
+                  defaultValue={preset === 'Custom' ? '' : preset}
+                />
               </label>
-            ))}
-          </Disclosure>
-          <Button>Save provider</Button>
-        </Form>
-      </div>
-    </Disclosure>
+              <label>
+                Provider ID
+                <Input required value={id} onChange={(e) => key(e.target.value)} placeholder="company" />
+              </label>
+              <small>
+                Callback URL: {location.origin}/api/auth/callback/{id || 'company'}
+              </small>
+              <label>
+                Issuer URL
+                <Input value={issuer} onChange={(e) => set(e.target.value)} required type="url" />
+              </label>
+              <label>
+                Client ID
+                <Input required name="client" />
+              </label>
+              <label>
+                Client secret
+                <Input required autoComplete="new-password" type="password" name="secret" />
+              </label>
+              <label>
+                Allowed email domains
+                <Input name="domains" placeholder="example.org, example.net" />
+              </label>
+              <Disclosure>
+                <DisclosureTitle>Map identity groups to workspace roles</DisclosureTitle>
+                <p>
+                  Members of a mapped group can join this workspace at sign-in. The highest matching role
+                  applies.
+                </p>
+                {['admin', 'editor', 'viewer', 'guest'].map((r) => (
+                  <label key={r}>
+                    Group for {r}
+                    <Input name={r} />
+                  </label>
+                ))}
+              </Disclosure>
+              <Button>Save provider</Button>
+            </Form>
+          )}
+        </div>
+      </Disclosure>
+    </>
   )
 }

@@ -550,6 +550,21 @@ const migrations = [
       end loop;
       perform lb_take_snapshot('agent',who);
     end $$;`,
+  sql`create table authentication_settings (
+    id boolean primary key default true check(id), legacy boolean not null,
+    policy jsonb not null default '{}', revision uuid not null default gen_random_uuid(),
+    deployment text, "authorization" jsonb not null default '{}'
+  );
+  insert into authentication_settings(legacy) select exists(select from workspace);
+  alter table identity_sources
+    alter name drop not null, alter issuer drop not null, alter client drop not null,
+    alter secret drop not null, alter domains drop not null, alter mapping drop not null,
+    add column options jsonb not null default '{}';
+  alter table oidc_teams drop constraint oidc_teams_provider_fkey,
+    add foreign key(provider) references identity_issuers(id);
+  alter table oidc_members add suspended boolean not null default false;
+  create view active_members as select m.* from members m where not exists(
+    select from oidc_members o where o.tenant=m.tenant and o.principal=m.principal and o.suspended);`,
 ]
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`

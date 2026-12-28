@@ -72,7 +72,8 @@ for (const file of filenames) {
         if (url.origin === target.origin) links.push({ route, url })
         else
           assert(
-            ['https:', 'mailto:'].includes(url.protocol) || url.hostname === '127.0.0.1',
+            ['https:', 'mailto:'].includes(url.protocol) ||
+              (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)),
             `Unexpected URL ${href}`,
           )
       }

@@ -28,6 +28,8 @@ import './inventory'
 import './photos'
 import { productLookup } from '../../packages/core/inventory'
 import { claimed } from './identity'
+import { authentication } from './authentication-settings'
+import { runtime } from '../../packages/db/runtime'
 
 app.openapi(
   route('health', 'System', 'Check application liveness', 'public', {
@@ -46,6 +48,7 @@ app.openapi(
   async (c) => {
     try {
       await db.execute(sql`select vector_dims('[1]'::vector), generation from workspace limit 1`)
+      if (runtime.api) await authentication()
     } catch {
       throw new Problem('Database unavailable', 503)
     }
@@ -188,6 +191,28 @@ const files = {
     )
   },
 }
+// Follow old local bookmarks to the bound WebAuthn host before loading Studio.
+app.use('*', async (c, next) => {
+  if (
+    runtime.implicitOrigin &&
+    c.req.method === 'GET' &&
+    c.req.header('accept')?.includes('text/html')
+  ) {
+    const target = new URL(runtime.origin)
+    const request = new URL(c.req.url)
+    if (
+      request.protocol === target.protocol &&
+      request.port === target.port &&
+      request.hostname !== target.hostname &&
+      ['localhost', '127.0.0.1'].includes(request.hostname)
+    ) {
+      target.pathname = request.pathname
+      target.search = request.search
+      return c.redirect(target.href, 302)
+    }
+  }
+  return next()
+})
 app.use('*', serveStatic({ root: './dist', ...files }))
 app.get('/assets/*', (c) => c.notFound())
 app.get('*', serveStatic({ path: './dist/index.html', ...files }))

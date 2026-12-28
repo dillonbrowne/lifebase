@@ -226,7 +226,7 @@ grant update(mapping_revision,restrictions,kind,services) on sync_connections to
 grant update(pairing,pair_until) on sync_connections to lifebase_runtime;
 grant select,insert,update,delete on push_targets,push_sent to lifebase_runtime;
 grant select,insert,update,delete on sync_resources to lifebase_runtime;
-grant select on principals,tenants,members to lifebase_runtime;
+grant select on principals,tenants,members,active_members to lifebase_runtime;
 grant select,insert,update,delete on permission_profiles,principal_profiles,profile_members,oauth_client_policies,service_accounts to lifebase_runtime;
 grant select,insert on profile_versions,schema_versions,audit_events to lifebase_runtime;
 grant select,insert,delete on oidc_teams to lifebase_runtime;

@@ -20,7 +20,7 @@
     "@lifebase/ui": "workspace:*",
     "astro": "7.5.3",
     "fontkitten": "1.0.3",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "marked": "17.0.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

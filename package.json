@@ -68,7 +68,7 @@
     "@fontsource-variable/source-serif-4": "^5.3.2",
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.4",
-    "@huggingface/transformers": "3.8.1",
+    "@huggingface/transformers": "4.3.2",
     "@js-temporal/polyfill": "^0.5.1",
     "@lifebase/ai": "workspace:*",
     "@lifebase/cache": "workspace:*",

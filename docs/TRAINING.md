@@ -2,7 +2,7 @@
 
 Open **Workouts**. For an unplanned session choose **Quick workout → Add exercise**. Search for a movement, check the units, enter what you performed and choose **Complete set**. Use **Add set** for another attempt. **Finish workout** saves the result to **Workout log**.
 
-Training is included in new workspaces on the current source build. For an existing workspace, update every API and worker before installing it from **Settings → Modules → Training**. Preview the seven collections first. RC5 and earlier cannot parse the new property types. Keep a verified pre-upgrade backup; roll back the application and matching database together. Disabling the module keeps the records, revisions and files.
+Training requires RC5 or later and is included in new workspaces. For an existing workspace, update every API and worker before installing it from **Settings → Modules → Training**. Preview the seven collections first. RC4 and earlier cannot parse the new property types. Keep a verified pre-upgrade backup; roll back the application and matching database together. Disabling the module keeps the records, revisions and files.
 
 ## Build a workout
 

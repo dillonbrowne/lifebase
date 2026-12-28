@@ -4,12 +4,8 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import manifest from '../package.json' with { type: 'json' }
 import { repository } from '../packages/content/project.ts'
+import { newer, versionPattern } from '../packages/content/version.ts'
 
-const number = '(0|[1-9][0-9]*)'
-// Calendar versions, YYYY.M.N. npm and Helm need three numbers without leading zeros.
-const versionPattern = new RegExp(
-  `^(20[0-9]{2})\\.([1-9]|1[0-2])\\.${number}(?:-(alpha|beta|rc)\\.${number})?$`,
-)
 export function parseVersion(version: string) {
   const match = versionPattern.exec(version)
   assert(match, `${version} is not a YYYY.M.N version`)
@@ -27,24 +23,11 @@ export function promotion(version: string, sha: string, tags: string[], imageOnl
   assert(match && version.length <= 128, 'Invalid release version')
   assert.match(sha, /^[a-f0-9]{40}$/)
   if (imageOnly) return `sha-${sha}`
-  const rank = (parts: RegExpExecArray) => [
-    ...parts.slice(1, 4).map((n) => BigInt(n)),
-    BigInt(['alpha', 'beta', 'rc', 'stable'].indexOf(parts[4] ?? 'stable')),
-    BigInt(parts[5] ?? 0),
-  ]
-  const current = rank(match)
   for (const tag of tags) {
     if (!tag.startsWith('v')) continue
     const parsed = versionPattern.exec(tag.slice(1))
     if (!parsed) continue
-    const prior = rank(parsed)
-    const index = current.findIndex((value, i) => value !== prior[i])
-    const next = current[index],
-      previous = prior[index]
-    assert(
-      next !== undefined && previous !== undefined && next > previous,
-      `Release must be newer than ${tag}`,
-    )
+    assert(newer(match, parsed), `Release must be newer than ${tag}`)
   }
   return version
 }

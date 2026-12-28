@@ -3,6 +3,7 @@ import { deviceStorage } from '../../packages/ui/storage'
 import {
   CalendarDays,
   CircleHelp,
+  CircleArrowUp,
   ChevronDown,
   ChevronRight,
   Ellipsis,
@@ -31,6 +32,7 @@ import {
   IconButton,
   Item,
   Menu,
+  TextLink,
   slideAway,
   useDragAway,
   useLayer,
@@ -160,14 +162,52 @@ function NavGroup({
   )
 }
 
+function UpdateNotice({ version, compact }: { version: string; compact: boolean }) {
+  const [dismissed, dismiss] = useState(() => deviceStorage.get('dismissedUpdate') === version)
+  if (dismissed) return null
+  const label = `Update available ${version}. Open upgrade guide in a new tab`
+  return (
+    <div className="updateNotice">
+      <Hint label={compact ? label : undefined}>
+        <TextLink
+          href="https://www.lifebase.dev/docs/upgrades/#upgrade-an-installation"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+        >
+          <CircleArrowUp size={18} aria-hidden />
+          {!compact && (
+            <span>
+              Update available <small>{version}</small>
+            </span>
+          )}
+        </TextLink>
+      </Hint>
+      {!compact && (
+        <IconButton
+          title="Dismiss update"
+          onClick={() => {
+            deviceStorage.set('dismissedUpdate', version)
+            dismiss(true)
+          }}
+        >
+          <X size={15} />
+        </IconButton>
+      )}
+    </div>
+  )
+}
+
 export function Sidebar({
   compact,
+  update,
   directory,
   objects,
   inbox,
   current,
 }: {
   compact: boolean
+  update: string | undefined
   directory: Directory | undefined
   objects: Definition[]
   inbox: number
@@ -294,6 +334,7 @@ export function Sidebar({
             }))}
           />
         </div>
+        {can.instanceOwner && update && <UpdateNotice key={update} version={update} compact={compact} />}
         <div className="navFoot">
           {nav({ key: 'trash', icon: <Trash2 />, label: 'Trash' })}
           {!compact &&

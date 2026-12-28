@@ -85,6 +85,46 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
     }
     assert.deepEqual(external, [])
     console.log(engine.name(), 'feedback, diagnostics, health, external request checks passed')
+    if (!cross) {
+      let update = '2027.1.0-rc.10'
+      await page.route('**/api/v1/release', (route) =>
+        route.fulfill({ json: { version: '2027.1.0-rc.9', revision: 'dev', browser: false, update } }),
+      )
+      const link = page.getByRole('link', { name: /Update available/ })
+      const guide = 'https://www.lifebase.dev/docs/upgrades/#upgrade-an-installation'
+      await context.route(guide.split('#')[0], (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<h1 id="upgrade-an-installation">Upgrade</h1>',
+        }),
+      )
+      await page.reload()
+      await link.getByText(update).waitFor()
+      await scan('update-available')
+      await button('Collapse sidebar').click()
+      await link.waitFor()
+      const [tab] = await Promise.all([context.waitForEvent('page'), link.click()])
+      await tab.getByRole('heading', { name: 'Upgrade' }).waitFor()
+      assert.equal(tab.url(), guide)
+      assert.equal(await tab.evaluate(() => document.referrer), '')
+      await tab.close()
+      await button('Expand sidebar').click()
+      await button('Dismiss update').press('Enter')
+      await link.waitFor({ state: 'detached' })
+      await page.reload({ waitUntil: 'networkidle' })
+      assert.equal(await link.count(), 0)
+      update = '2027.1.0'
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.reload()
+      await button('Menu').click()
+      await link.getByText(update, { exact: true }).waitFor()
+      await scan('update-available-mobile')
+      await button('Dismiss update').click()
+      await link.waitFor({ state: 'detached' })
+      console.log(
+        'Upgrade guide, compact sidebar, dismissal across reload and next release on mobile passed',
+      )
+    }
   } finally {
     await browser.close()
   }

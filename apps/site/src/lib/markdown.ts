@@ -10,12 +10,20 @@ import {
   tagline,
   tools,
 } from './ai'
-import { alternatives, checked } from './alternatives'
+import { alternatives, type Alternative } from './alternatives'
 import { catalog, collectionTools, doc, repo, url } from './product'
-import { alternatives as compared, comparison, features, syncColumns, syncMethods } from './features'
-import { groups, linked, pages } from './docs'
+import {
+  alternatives as compared,
+  comparison,
+  comparisonDate,
+  features,
+  syncColumns,
+  syncMethods,
+} from './features'
+import { groups, linked, pages, screenshot } from './docs'
 import { questions } from './questions'
-import { useCases } from './useCases'
+import { useCases, type UseCase } from './useCases'
+import { relatedTo } from './related'
 
 // Every page has a Markdown copy beside it. tests/site.mjs checks that none is missing.
 const origin = import.meta.env.SITE
@@ -28,6 +36,8 @@ const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`
 const table = (head: readonly string[], rows: readonly (readonly string[])[]) =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n')
 const list = (items: readonly string[]) => items.map((item) => `- ${item}`).join('\n')
+const related = (item: Alternative | UseCase) =>
+  list(relatedTo(item).map(([name, href]) => link(name, href)))
 const pairs = (items: readonly (readonly [string, string, ...string[]])[]) =>
   list(items.map(([title, body]) => `**${title}:** ${body}`))
 const faq = (items: readonly (readonly [string, string])[]) =>
@@ -47,6 +57,8 @@ const product: Page[] = [
       `- Source code: ${repo}`,
       `- ${link('Install with Docker', doc('install'))}`,
       `- ${link('Install on Kubernetes', doc('helm'))}`,
+      `- ${link('Choose a self-hosting setup', url('use-cases/self-hosting/'))}`,
+      `- ${link('Sync an iPhone', url('use-cases/iphone-sync/'))}`,
       '## What it includes',
       features.map(({ name, summary }) => `- **${name}:** ${summary}`).join('\n'),
       '## Questions',
@@ -76,6 +88,12 @@ const product: Page[] = [
       list(limits),
       '## Questions',
       faq(aiQuestions),
+      '## Related pages',
+      list(
+        useCases
+          .filter((item) => item.topic === 'AI and access')
+          .map((item) => link(item.name, url(`use-cases/${item.slug}/`))),
+      ),
     ].join('\n\n'),
   },
   {
@@ -110,7 +128,7 @@ const product: Page[] = [
     title: `Lifebase compared with ${compared.map((item) => item.name).join(', ')}`,
     note: 'One table across the products people most often compare.',
     body: [
-      `Checked in ${checked}. Some capabilities depend on the plan or edition.`,
+      `Checked in ${comparisonDate}. Some capabilities depend on the plan or edition.`,
       table(
         ['Feature', 'Lifebase', ...compared.map((item) => item.name)],
         comparison.map(([label, , ...values]) => [label, ...values]),
@@ -126,7 +144,7 @@ const product: Page[] = [
 const options: Page[] = [
   {
     path: url('alternatives/'),
-    title: 'Lifebase as an alternative',
+    title: 'Self-hosted alternatives for your personal workspace',
     note: 'Which products Lifebase can replace, and when it should not.',
     body: alternatives
       .map((item) => `## ${link(item.name, url(`alternatives/${item.slug}/`))}\n\n${item.answer}`)
@@ -145,7 +163,7 @@ const options: Page[] = [
       `## When to stay with ${item.name}`,
       list(item.stay),
       `## Lifebase and ${item.name} compared`,
-      `Checked in ${checked}.`,
+      `Checked in ${item.verified}.`,
       table(['Feature', 'Lifebase', item.name], item.rows),
       `## Move from ${item.name}`,
       item.move.map((step, i) => `${i + 1}. ${step}`).join('\n'),
@@ -153,13 +171,15 @@ const options: Page[] = [
       faq(item.questions),
       '## Sources',
       list(item.sources.map(([label, href]) => link(label, href))),
+      '## Related pages',
+      related(item),
     ].join('\n\n'),
   })),
 ]
 const uses: Page[] = [
   {
     path: url('use-cases/'),
-    title: 'What you can do with Lifebase',
+    title: 'What can you self-host with Lifebase?',
     note: 'The most common reasons to run it, each with setup steps and limits.',
     body: useCases
       .map((item) => `## ${link(item.name, url(`use-cases/${item.slug}/`))}\n\n${item.answer}`)
@@ -171,6 +191,19 @@ const uses: Page[] = [
     note: item.description,
     body: [
       item.answer,
+      ...(item.slug === 'import-data'
+        ? [link('Download sample trip (ZIP)', url('samples/trip.zip'))]
+        : []),
+      ...(item.slug === 'self-hosting'
+        ? [
+            list([
+              link('Split Compose', doc('cluster')),
+              link('Helm on Kubernetes', doc('helm')),
+              link('Verify a release', doc('upgrades')),
+            ]),
+          ]
+        : []),
+      ...item.images.map(([file, alt]) => `![${alt}](${absolute(screenshot(file).src)})`),
       `## ${item.why}`,
       list(
         item.points.map(([title, body, guide]) => `**${title}.** ${body} ${link('Guide', doc(guide))}`),
@@ -183,6 +216,8 @@ const uses: Page[] = [
       list(item.limits),
       '## Questions',
       faq(item.questions),
+      '## Related pages',
+      related(item),
     ].join('\n\n'),
   })),
 ]

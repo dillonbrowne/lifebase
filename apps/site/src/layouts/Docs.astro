@@ -3,7 +3,8 @@ import Site from './Site.astro'
 import { excerpt } from '@lifebase/content/markdown'
 import DocsSearch from '../components/DocsSearch.astro'
 import { groups, pages } from '../lib/docs'
-import { doc, repo } from '../lib/product'
+import { doc, repo, url } from '../lib/product'
+import { breadcrumbs } from '../lib/schema'
 import { ArrowRight, ArrowLeft, ChevronDown } from 'lucide-react'
 import '../styles/docs.css'
 interface Props {
@@ -19,7 +20,21 @@ const description =
   'Install Lifebase, build your first project, connect devices and operate your own workspace.'
 ---
 
-<Site title={`${title} · Lifebase docs`} description={description}>
+<Site
+  title={`${title} · Lifebase docs`}
+  description={description}
+  schema={
+    page
+      ? [
+          breadcrumbs([
+            ['Lifebase', url()],
+            ['Documentation', doc()],
+            [title, page.href],
+          ]),
+        ]
+      : []
+  }
+>
   <div class="wrap docs">
     <aside>
       <DocsSearch />

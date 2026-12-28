@@ -129,11 +129,26 @@
 }
 .shots img {
   display: block;
-  width: 100%;
-  max-width: 960px;
+  max-width: min(100%, 960px);
   height: auto;
   border: 1px solid var(--rule);
   border-radius: 12px;
+}
+.phone-example .shots {
+  max-width: 320px;
+  margin-inline: auto;
+}
+@media (min-width: 960px) {
+  .phone-example {
+    display: grid;
+    grid-template-columns: 1fr min(28vw, 310px);
+    gap: 6vw;
+    align-items: center;
+    padding-block: 64px;
+  }
+  .phone-example .shots {
+    margin-bottom: 0;
+  }
 }
 .shots.several {
   display: grid;

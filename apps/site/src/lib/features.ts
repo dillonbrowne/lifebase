@@ -189,7 +189,7 @@ export const features = [
       ['Cross-workspace sharing', 'Share a page into another workspace, read-only by default.'],
       ['Passkeys and email links', 'Sign in without a password. Passwords are optional.'],
       ['Single sign-on', 'OpenID Connect with Authentik, Keycloak, Entra, Google and others.'],
-      ['Cloudflare Access', 'Optionally require an Access login before Studio opens (after RC4).'],
+      ['Cloudflare Access', 'Optionally require an Access login before Studio opens.'],
       ['Authenticator codes', 'Add a second step when you sign in with a password.'],
       ['Recovery codes', 'Eight single-use codes for when you lose a passkey.'],
     ],
@@ -206,7 +206,7 @@ export const features = [
       ['Access inspector', 'Check what a member or key can do, down to a record and field.'],
       ['Audit log', 'Review recent access decisions and who made them.'],
       ['Live revocation', 'Reduced or revoked access applies to the next request.'],
-      ['Agent rollback', 'Preview and undo what an agent changed, and only that (after RC4).'],
+      ['Agent rollback', 'Preview and undo what an agent changed, and only that.'],
     ],
   },
   {
@@ -272,6 +272,7 @@ export const syncMethods = [
   ['Subscription link', 'Read-only', '', '', ''],
   ['File import and export', 'ICS', '', 'VCF', 'Markdown'],
 ] as const satisfies readonly (readonly [string, ...Cells<typeof syncColumns>])[]
+export const comparisonDate = 'December 2026'
 export const alternatives = [
   {
     name: 'Notion',

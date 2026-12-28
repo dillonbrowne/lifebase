@@ -92,6 +92,19 @@ If promotion fails after a registry write, inspect the staged index and existing
 
 If Helm reports a failed `Tag` after uploading a manifest, the publisher verifies that manifest by digest and compares its layer with the release archive. It can attach the version only when GHCR confirms the tag is missing. It then pulls the version, compares the archive again and signs the digest.
 
+After publication and verification, update the published version in `apps/site/src/lib/product.ts`, the README downloads, the Compose verification command and the Helm examples together. Check the [production website build](SITE.md#check-a-production-build). A package version under rehearsal is not yet a download.
+
+## RC5 verification record
+
+[v2026.12.0-rc.5](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.5) was published on December 28, 2026 UTC as an immutable prerelease. The [rehearsal](https://github.com/dillonbrowne/lifebase/actions/runs/52217122490) and [publication](https://github.com/dillonbrowne/lifebase/actions/runs/52220287381) used the same commit. Read the [migration and recovery notes](UPGRADES.md#upgrade-an-installation) before upgrading. Update every API and worker before enabling agent writes or installing [Training](TRAINING.md).
+
+| Artifact | Verified identifier |
+| --- | --- |
+| Source commit | `442b216250b89c28d9be07de95ad31611d6c8686` |
+| Image index | `sha256:2915ce34eac4b1ac340a654cb28722983b72c0d7ef26ff35710ba4870e0a8ed5` |
+| Helm chart manifest | `sha256:078cbad2996481057d8c63b3a84ff4a48b72bd7ec9c256d5d048d48efefddd92` |
+| SHA256SUMS | `b56fa89e9bac74be407032b386abc61391020d1b200d70702d84ccdeefdcbd04` |
+
 ## RC4 verification record
 
 [v2026.12.0-rc.4](https://github.com/dillonbrowne/lifebase/releases/tag/v2026.12.0-rc.4) was published on December 24, 2026 UTC as an immutable prerelease. [Install or upgrade with Compose](UPGRADES.md) or [use the signed Helm chart](../deploy/helm/lifebase/README.md#upgrade). After updating every API and worker, existing workspaces can install [Macro tracking](modules.md#track-macros).

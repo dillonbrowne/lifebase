@@ -5,7 +5,7 @@ import { useCases } from './useCases'
 
 export const tagline = 'Your self-hosted second brain'
 export const description =
-  'Keep notes, tasks and contacts on your own server. Sync your phone, search by meaning and choose what your AI agents can see. Free and open source.'
+  'Lifebase is an open-source second brain for notes, tasks and personal databases. Host it with Docker, sync your iPhone and control what AI agents can access.'
 
 // Short labels stay legible even when a messenger crops a wide card to a square.
 const labels = new Map<string, string>([

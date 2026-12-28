@@ -16,6 +16,13 @@ const software = {
   sameAs: [repo],
 }
 export const about = (description: string) => ({ ...software, description })
+export const website = {
+  '@type': 'WebSite',
+  name: 'Lifebase',
+  alternateName: 'lifebase.dev',
+  url: software.url,
+  about: { '@id': software['@id'] },
+}
 export const answers = (items: readonly (readonly [string, string])[]) => ({
   '@type': 'FAQPage',
   mainEntity: items.map(([name, text]) => ({

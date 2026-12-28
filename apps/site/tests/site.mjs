@@ -9,7 +9,10 @@ import { auditPage } from '../../../tests/accessibility.ts'
 import { devices, measure, touch } from '../../../tests/touch.mjs'
 import { objects, library } from '@lifebase/core/catalog'
 import { checkFeatures } from './features.mjs'
-import manifest from '../../../package.json' with { type: 'json' }
+import { version } from '../src/lib/product.ts'
+import { tripArchive } from '../src/lib/trial.ts'
+import { alternatives } from '../src/lib/alternatives.ts'
+import { useCases } from '../src/lib/useCases.ts'
 
 const target = new URL(process.env.SITE_URL ?? 'http://localhost:4321/')
 const base = target.pathname
@@ -17,6 +20,9 @@ const assets = new Map()
 const links = []
 const routes = new Map()
 const previews = new Set()
+const titles = new Set()
+const descriptions = new Set()
+const textByRoute = new Map()
 const filenames = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((file) =>
   file.isFile(),
 )
@@ -29,8 +35,23 @@ for (const file of filenames) {
   const ids = new Set()
   const meta = new Map()
   let headings = 0
+  let main = false
+  let text = ''
+  let inTitle = false
+  let title = ''
   new Parser({
+    ontext(value) {
+      if (main) text += value
+      if (inTitle) title += value
+    },
+    onclosetag(name) {
+      if (name === 'main') main = false
+      if (name === 'title') inTitle = false
+    },
     onopentag(name, attrs) {
+      if (name === 'main') main = true
+      if (name === 'title') inTitle = true
+      if (name === 'link' && attrs.rel === 'canonical') assert(!meta.has('canonical'), route)
       const key = attrs.property ?? attrs.name
       if (name === 'meta' && /^(og:|twitter:|description$)/.test(key)) {
         assert(!meta.has(key), `${route} duplicate ${key}`)
@@ -59,6 +80,11 @@ for (const file of filenames) {
   }).end(bytes.toString())
   // Inspect the static response, as a crawler with no JavaScript or cookies would.
   const canonical = new URL(route, target).href
+  textByRoute.set(route, text)
+  assert(title.trim() && !titles.has(title), `Missing or duplicate title on ${route}: ${title}`)
+  titles.add(title)
+  assert(!descriptions.has(meta.get('description')), `Duplicate description on ${route}`)
+  descriptions.add(meta.get('description'))
   assert.equal(meta.get('canonical'), canonical)
   assert.equal(meta.get('og:url'), canonical)
   assert.equal(meta.get('og:site_name'), 'Lifebase')
@@ -105,13 +131,21 @@ assert(install.includes('href="https://github.com/dillonbrowne/lifebase/releases
 const release = install.match(
   /href="https:\/\/github\.com\/dillonbrowne\/lifebase\/releases\/tag\/(v\d+\.\d+\.\d+(?:-rc\.\d+)?)"/,
 )?.[1]
-assert(release, 'Install guide must link to a versioned download')
+assert.equal(release, `v${version}`, 'Install guide must link to the published release')
+for (const suffix of ['', 'index.md']) {
+  const guideText = (slug) => assets.get(`${base}docs/${slug}/${suffix}`).bytes.toString()
+  for (const slug of ['overview', 'install']) {
+    const tags = [...guideText(slug).matchAll(/\/releases\/tag\/(v[\d.rc-]+)/g)]
+    assert(tags.length && tags.every(([, tag]) => tag === release), `${slug}/${suffix} release`)
+  }
+  assert(guideText('upgrades').includes(`TAG=${release}\n`), `Compose tag in ${suffix}`)
+  const pins = [...guideText('helm').matchAll(/\bhelm (?:upgrade|install|template) .*?--version (\S+)/g)]
+  assert(pins.length >= 5 && pins.every(([, pin]) => pin === version), `Helm versions in ${suffix}`)
+}
 assert(
   assets
-    .get(base + 'docs/upgrades/index.md')
-    .bytes.toString()
-    .includes(`TAG=${release}\n`),
-  'Verification example must use the same tag as the download',
+    .get(base + 'samples/trip.zip')
+    .bytes.equals(tripArchive(readFileSync('../../docs/images/kyoto-filter.webp'))),
 )
 assert(install.includes(`href="${base}docs/upgrades/#install-a-published-release"`))
 const notices = readFileSync('dist/third-party.txt', 'utf8')
@@ -132,7 +166,7 @@ const starred = Number(process.env.SITE_STARS) > 0
 const origins = (text) => [...text.matchAll(/\]\((https?:[^)\s]+)\)/g)].map((match) => new URL(match[1]))
 for (const [route, ids] of routes) {
   const html = assets.get(route).bytes.toString()
-  assert(html.includes(`aria-label="v${manifest.version}, latest version and release notes"`), route)
+  assert(html.includes(`aria-label="v${version}, latest version and release notes"`), route)
   assert(
     html.includes('nav__star" href="https://github.com/dillonbrowne/lifebase"'),
     `${route} star button`,
@@ -146,8 +180,33 @@ for (const [route, ids] of routes) {
       .startsWith('# '),
     `${route}index.md missing`,
   )
-  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs))
-    assert.equal(JSON.parse(json)['@context'], 'https://schema.org')
+  const graph = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].flatMap(
+    ([, json]) => {
+      const data = JSON.parse(json)
+      assert.equal(data['@context'], 'https://schema.org')
+      return data['@graph']
+    },
+  )
+  const node = (type) => graph.find((entry) => entry['@type'] === type)
+  if (route === base) {
+    assert.equal(node('WebSite').url, target.href)
+    assert.equal(node('WebSite').name, 'Lifebase')
+    assert.equal(node('WebSite').about['@id'], node('SoftwareApplication')['@id'])
+    assert.equal(node('SoftwareApplication').softwareVersion, version)
+  }
+  const detail = /^(?:alternatives|use-cases)\/[^/]+\/$/.test(route.slice(base.length))
+  if (detail || /^docs\/[^/]+\/$/.test(route.slice(base.length))) {
+    const crumbs = node('BreadcrumbList').itemListElement
+    assert.equal(crumbs.at(-1).item, new URL(route, target).href)
+    for (const crumb of crumbs) assert(routes.has(new URL(crumb.item).pathname), crumb.item)
+  }
+  if (detail) assert(node('FAQPage')?.mainEntity.length, route)
+  const markdown = assets.get(route + 'index.md').bytes.toString()
+  for (const question of node('FAQPage')?.mainEntity ?? [])
+    for (const value of [question.name, question.acceptedAnswer.text]) {
+      assert(textByRoute.get(route).includes(value), `Invisible FAQ on ${route}: ${value}`)
+      assert(markdown.includes(value), `Missing FAQ in Markdown: ${route}: ${value}`)
+    }
   assert(ids)
 }
 for (const file of [
@@ -162,6 +221,38 @@ for (const file of [
       if (url.hash) assert(page?.has(decodeURIComponent(url.hash.slice(1))), `${file} → ${url.href}`)
     }
 const guide = readFileSync('dist/llms.txt', 'utf8')
+const full = readFileSync('dist/llms-full.txt', 'utf8')
+for (const item of [...useCases, ...alternatives]) {
+  const hub = base + ('topic' in item ? 'use-cases/' : 'alternatives/')
+  const route = `${hub}${item.slug}/`
+  const markdown = assets.get(route + 'index.md').bytes.toString()
+  assert(
+    links.some((link) => link.route === hub && link.url.pathname === route),
+    `Missing hub link: ${route}`,
+  )
+  assert(textByRoute.get(route).includes(item.answer), `Missing answer: ${route}`)
+  assert(markdown.includes(item.answer) && full.includes(markdown), `Missing Markdown: ${route}`)
+  if ('topic' in item)
+    for (const slug of item.related) {
+      const peer = `${base}alternatives/${slug}/`
+      for (const [from, to] of [
+        [route, peer],
+        [peer, route],
+      ]) {
+        assert(
+          links.some((link) => link.route === from && link.url.pathname === to),
+          `${from} → ${to}`,
+        )
+        assert(
+          assets
+            .get(from + 'index.md')
+            .bytes.toString()
+            .includes(new URL(to + 'index.md', target).href),
+          `${from} → ${to} Markdown`,
+        )
+      }
+    }
+}
 for (const route of routes.keys())
   if (route !== base + 'docs/')
     assert(guide.includes(new URL(route + 'index.md', target).href), `${route} missing from llms.txt`)
@@ -252,7 +343,11 @@ try {
           'compare/',
           'alternatives/',
           'alternatives/notion/',
+          'alternatives/fibery/',
           'use-cases/',
+          'use-cases/self-hosting/',
+          'use-cases/import-data/',
+          'use-cases/calorie-tracker/',
           'use-cases/iphone-sync/',
           'use-cases/home-inventory/',
         ].includes(slug)
@@ -284,7 +379,11 @@ try {
           'compare/',
           'alternatives/',
           'alternatives/notion/',
+          'alternatives/fibery/',
           'use-cases/',
+          'use-cases/self-hosting/',
+          'use-cases/import-data/',
+          'use-cases/calorie-tracker/',
           'use-cases/iphone-sync/',
           'use-cases/home-inventory/',
         ].includes(slug)

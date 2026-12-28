@@ -1,7 +1,8 @@
 ---
 import Site from '../../layouts/Site.astro'
 import Intro from '../../components/Intro.astro'
-import { alternatives } from '../../lib/alternatives'
+import { screenshot } from '../../lib/docs'
+import { relatedTo } from '../../lib/related'
 import { answers, breadcrumbs } from '../../lib/schema'
 import { doc, url } from '../../lib/product'
 import { useCases } from '../../lib/useCases'
@@ -10,19 +11,9 @@ export function getStaticPaths() {
   return useCases.map((item) => ({ params: { slug: item.slug }, props: { item } }))
 }
 const { item } = Astro.props
-const files = import.meta.glob<{ default: ImageMetadata }>('../../../../../docs/images/*.webp', {
-  eager: true,
-})
-const images = item.images.map(([file, alt]) => {
-  const image = files[`../../../../../docs/images/${file}`]
-  if (!image) throw new Error(`Missing image: ${file}`)
-  return { ...image.default, alt }
-})
-const related = item.related.map((slug) => {
-  const match = alternatives.find((other) => other.slug === slug)
-  if (!match) throw new Error(`Unknown alternative: ${slug}`)
-  return match
-})
+const images = item.images.map(([file, alt]) => ({ ...screenshot(file), alt }))
+const phone = images.length === 1 && images.some(({ height, width }) => height > width * 1.5)
+const related = relatedTo(item)
 ---
 
 <Site
@@ -38,25 +29,41 @@ const related = item.related.map((slug) => {
   ]}
 >
   <div class="wrap compare versus">
-    <Intro
-      title={item.heading}
-      description={item.answer}
-      href={doc(item.guide[1])}
-      label={item.guide[0]}
-    />
-    {images.length > 1 ? (
-      <div class="shots several" role="region" aria-label="Screenshots" tabindex="0">
-        {images.map(({ src, width, height, alt }) => (
-          <img src={src} width={width} height={height} alt={alt} />
-        ))}
-      </div>
-    ) : (
-      images.map(({ src, width, height, alt }) => (
-        <div class="shots">
-          <img src={src} width={width} height={height} alt={alt} />
+    <div class:list={{ 'phone-example': phone }}>
+      <Intro
+        title={item.heading}
+        description={item.answer}
+        href={item.guide[1] === 'install' ? '#setup' : doc(item.guide[1])}
+        label={item.guide[1] === 'install' ? 'See setup steps' : item.guide[0]}
+      />
+      {item.slug === 'import-data' && (
+        <nav class="jump" aria-label="Import example">
+          <a download href={url('samples/trip.zip')}>
+            Download sample trip (ZIP)
+          </a>
+        </nav>
+      )}
+      {item.slug === 'self-hosting' && (
+        <nav class="jump" aria-label="Other installation guides">
+          <a href={doc('cluster')}>Split Compose</a>
+          <a href={doc('helm')}>Helm on Kubernetes</a>
+          <a href={doc('upgrades')}>Verify a release</a>
+        </nav>
+      )}
+      {images.length > 1 ? (
+        <div class="shots several" role="region" aria-label="Screenshots" tabindex="0">
+          {images.map(({ src, width, height, alt }) => (
+            <img src={src} width={width} height={height} alt={alt} loading="lazy" />
+          ))}
         </div>
-      ))
-    )}
+      ) : (
+        images.map(({ src, width, height, alt }) => (
+          <div class="shots">
+            <img src={src} width={width} height={height} alt={alt} loading={phone ? 'eager' : 'lazy'} />
+          </div>
+        ))
+      )}
+    </div>
     <section>
       <h2>{item.why}</h2>
       <div class="choices">
@@ -102,7 +109,7 @@ const related = item.related.map((slug) => {
         </div>
       </section>
     )}
-    <section class="pair">
+    <section class="pair" id="setup">
       <div>
         <h2>{item.start}</h2>
         <ol>
@@ -133,13 +140,8 @@ const related = item.related.map((slug) => {
       </div>
     </section>
     <nav class="jump" aria-label="Related pages">
-      {useCases
-        .filter((other) => other !== item)
-        .map((other) => (
-          <a href={url(`use-cases/${other.slug}/`)}>{other.name}</a>
-        ))}
-      {related.map((other) => (
-        <a href={url(`alternatives/${other.slug}/`)}>{other.name} alternative</a>
+      {related.map(([label, href]) => (
+        <a href={href}>{label}</a>
       ))}
     </nav>
   </div>

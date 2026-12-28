@@ -8,7 +8,63 @@ Use recent Docker Compose and BuildKit (Dockerfile 1.20 or later for `COPY --par
 
 Set `LIFEBASE_PASSWORD` to a private bootstrap password and `POSTGRES_PASSWORD` to a separate URL-safe database password. Set `TZ` to your timezone and `LIFEBASE_URL` to the exact external origin for a proxy or custom hostname. `LIFEBASE_SAMPLE=true` adds an example workspace **on first initialization only**; the default Compose workspace is empty.
 
-Open **http://127.0.0.1:4310**. The application port binds to loopback. PostgreSQL has no published port. `docker compose down` preserves the `data`, `attachments`, `secrets` and `backups` volumes. `/health` checks liveness; `/ready` checks the workspace database and pgvector. Versioned migrations run at startup. Changing a Postgres container's environment does not change an already-initialized password.
+Open **http://127.0.0.1:4310** on RC5 or **http://localhost:4310** for new installations after RC5. Passkeys require a hostname, not a numeric IP. Use HTTPS for a non-local domain. Upgrades retain the bound origin. The application port binds to loopback. PostgreSQL has no published port. `docker compose down` preserves the `data`, `attachments`, `secrets` and `backups` volumes. `/health` checks liveness; `/ready` checks the workspace database and pgvector. Versioned migrations run at startup. Changing a Postgres container's environment does not change an already-initialized password.
+
+## Sign-in configuration
+
+On builds after RC5, each field uses **environment → configuration file → Studio → default**. An omitted or blank environment variable inherits. `false` is explicit. Lists and maps replace lower values, including `[]` or `{}` to clear them. A managed field is read-only in **Settings → Security** and through the API. Removing an override reveals the saved value. The instance owner can edit other fields within ten minutes of signing in. Reload before retrying a stale edit.
+
+Point `LIFEBASE_CONFIG_FILE` at a read-only YAML or JSON file **inside** the container. Use version 1. See the [two-provider example](https://github.com/dillonbrowne/lifebase/blob/main/deploy/config.example.yaml) and [JSON Schema](https://github.com/dillonbrowne/lifebase/blob/main/deploy/config.schema.json). For example:
+
+```yaml
+version: 1
+auth:
+  passwordLogin: false
+  registration: invite
+  oidc:
+    providers:
+      work:
+        issuer: https://id.example.org
+        clientId: lifebase
+        clientSecretFile: /run/lifebase-auth/work
+        domains: [example.org]
+        roleMapping: {writers: editor}
+```
+
+For Compose, set `LIFEBASE_CONFIG_FILE=/etc/lifebase/config.yaml` in `.env` and add this `compose.override.yaml` beside `compose.yaml`. Store the real files outside the repository, readable by the container user.
+
+```yaml
+services:
+  lifebase:
+    volumes:
+      - /srv/lifebase/config.yaml:/etc/lifebase/config.yaml:ro
+      - /srv/lifebase/auth:/run/lifebase-auth:ro
+```
+
+For an environment-only setup, use single-quoted JSON in `.env`:
+
+```dotenv
+LIFEBASE_OIDC_PROVIDERS='{"work":{"issuer":"https://id.example.org","clientId":"lifebase","clientSecretFile":"/run/lifebase-auth/work"},"lab":{"enabled":false}}'
+LIFEBASE_OIDC_ALLOWED_PROVIDERS=work,lab
+```
+
+| Environment (prefix `LIFEBASE_`) | Version 1 file under `auth` |
+| --- | --- |
+| `PASSWORD_LOGIN`, `PASSKEY_LOGIN`, `MAGIC_LINK`, `SSO_ONLY` | `passwordLogin`, `passkeyLogin`, `magicLink`, `ssoOnly` (booleans) |
+| `REGISTRATION` | `registration`: `invite`, `open` or `disabled` |
+| `OIDC_OWNER_EMAIL`, `OIDC_OWNER_PROVIDER` | `oidc.owner.email`, `oidc.owner.provider` (default `oidc`) |
+| `OIDC_ALLOWED_PROVIDERS` | `oidc.allowedProviders`: only listed IDs may sign in or be edited |
+| `OIDC_PROVIDERS` | `oidc.providers`: object keyed by permanent provider ID |
+| `OIDC_ENABLED`, `OIDC_NAME`, `OIDC_ISSUER`, `OIDC_CLIENT_ID` | `enabled`, `name`, `issuer`, `clientId` under `oidc.providers.oidc` |
+| `OIDC_CLIENT_SECRET`, `OIDC_CLIENT_SECRET_FILE` | `clientSecret` or `clientSecretFile`, never both in one source |
+| `OIDC_DOMAINS`, `OIDC_SCOPES`, `OIDC_GROUPS_CLAIM` | `domains`, `scopes` (additional scopes), `groupsClaim` (default `groups`) |
+| `OIDC_ROLE_MAPPING`, `OIDC_GROUP_MAPPING` | `roleMapping`, `groupMapping`: JSON objects keyed by exact claim value |
+
+Flat variables configure provider `oidc`. Do not set the same field twice at one level. Lists accept comma-separated values or JSON arrays. Use a separate mounted secret per client. Environment and file secrets stay out of PostgreSQL; Studio secrets are encrypted. Register `<LIFEBASE_URL>/api/auth/callback/work` for the example. Use **Test discovery** to check the issuer metadata, then sign in separately to verify credentials and claims.
+
+The highest matching role wins: admin, editor, viewer, guest. Map claims to existing group UUIDs in the original workspace for those managed members. Disabling a provider, excluding it or changing its access rules suspends mapped access until a new qualifying sign-in. Removing a Studio provider permanently deletes its managed memberships and associated workspace credentials. Manual memberships and personal workspaces remain separate.
+
+Back up the deployment configuration separately. Apply changes with a controlled restart: run migration with the new configuration, then replace all APIs with matching inputs. A mismatch fails readiness. Studio edits take effect through PostgreSQL without a restart or Valkey. For SSO-only, [link and test the owner first](ACCOUNTS.md). When a change leaves the owner dependent on SSO, at least one eligible issuer must pass discovery from the process applying the change. To recover, restore the previous working configuration and secrets and repeat the rollout. Enabling passwords alone cannot restore an account that never set one.
 
 ## Replicas and Kubernetes
 

@@ -26,6 +26,7 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     process.env['LIFEBASE_SAMPLE'] = 'false'
     // Browser credentials and optional production providers must not affect the in-process fixture.
     delete process.env['LIFEBASE_PASSWORD']
+    vi.stubEnv('LIFEBASE_PASSWORD_LOGIN', 'true')
     delete process.env['LIFEBASE_CHAT_URL']
     delete process.env['LIFEBASE_EMBED_URL']
     for (const key of [

@@ -27,11 +27,11 @@ import { Pool } from 'pg'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createTransport } from 'nodemailer'
-import { connection, rootDB, primaryTenant, type Tx } from '../../packages/db'
+import { connection, rootDB, primaryTenant } from '../../packages/db'
 import { member, provision, scopes } from '../../packages/permissions'
 import { authorize, freeze } from '../../packages/permissions/policy'
 import { credentialOptions } from '../../packages/contracts/permissions'
-import { unseal } from '../../packages/ai/credentials'
+import { authentication, checkRevision } from './authentication-settings'
 import { Problem } from '../../packages/core/service'
 import { clientAddress, ipAddress } from './client'
 import { app, fail } from './http'
@@ -43,9 +43,7 @@ export const origin = runtime.origin
 export const resource = origin + '/api/v1/mcp'
 const issuer = origin + '/api/auth'
 export const digest = (v: string) => createHash('sha256').update(v).digest('hex')
-export const registration = z
-  .enum(['open', 'invite', 'disabled'])
-  .parse(env['LIFEBASE_REGISTRATION'] || 'invite')
+type Settings = Awaited<ReturnType<typeof authentication>>
 const database = new Pool({
   connectionString: connection,
   max: runtime.auth,
@@ -54,21 +52,12 @@ const database = new Pool({
 })
 database.on('error', () => log('error', 'auth.connection_error'))
 export const closeIdentity = () => database.end()
-const ssoOnly =
-  env['LIFEBASE_SSO_ONLY'] === 'true' ||
-  (env['LIFEBASE_PASSWORD_LOGIN'] === 'false' &&
-    !!env['LIFEBASE_OIDC_OWNER_EMAIL'] &&
-    env['LIFEBASE_SSO_ONLY'] !== 'false')
-export const pwd = !ssoOnly && env['LIFEBASE_PASSWORD_LOGIN'] !== 'false'
-export const passkeys = !ssoOnly && env['LIFEBASE_PASSKEY_LOGIN'] !== 'false'
-const ownerEmail = env['LIFEBASE_OIDC_OWNER_EMAIL']?.trim().toLowerCase()
 const smtp = env['LIFEBASE_SMTP_URL']
-export const magic = !!smtp && !ssoOnly && env['LIFEBASE_MAGIC_LINK'] !== 'false'
 const context = new AsyncLocalStorage<{
   claim?: { id: string; email: string; name: string }
   grant?: string
   email?: string
-  federation?: { provider: string; role?: string; groups: string[] }
+  federation?: { provider: string; email: string; role?: string; groups: string[] }
 }>()
 export const registering = <T>(email: string, work: () => Promise<T>) =>
   context.run({ email: email.toLowerCase() }, work)
@@ -84,7 +73,7 @@ const linkData = z.object({
 const opaque = () => randomBytes(32).toString('base64url')
 async function invited(email: string, hash: string) {
   return (
-    registration !== 'disabled' &&
+    (await authentication()).registration !== 'disabled' &&
     !!hash &&
     !!(
       await rootDB.execute(
@@ -102,7 +91,7 @@ async function localLogin(id: string) {
       or (u."emailVerified" and not exists(select from account where "userId"=u.id)))`)
   return !!row
 }
-function passwordless() {
+function passwordless({ ssoOnly, passkeys, magic }: Settings) {
   return {
     id: 'lifebase-passwordless',
     rateLimit: [{ pathMatcher: (path: string) => path.startsWith('/lifebase/'), window: 60, max: 10 }],
@@ -261,11 +250,21 @@ async function claimLocal({ id, email, name }: { id: string; email: string; name
     await tx.execute(sql`delete from sessions`)
   })
 }
-async function federate(user: { id: string; email: string; name: string }) {
+async function federate(user: { id: string; email: string; name: string }, settings: Settings) {
   const federation = context.getStore()?.federation
   if (!federation) return
-  if (!pwd && ownerEmail && federation.provider === 'oidc' && user.email.toLowerCase() === ownerEmail) {
+  const { pwd, ownerEmail, ownerProvider, revision } = settings
+  const provider = settings.active.find((p) => p.id === federation.provider)
+  if (!provider) throw new Problem('Unavailable provider', 403)
+  if (
+    !pwd &&
+    ownerEmail &&
+    federation.provider === ownerProvider &&
+    federation.email === ownerEmail &&
+    user.email.toLowerCase() === ownerEmail
+  ) {
     await rootDB.transaction(async (tx) => {
+      await checkRevision(tx, revision)
       const claimed =
         await tx.execute(sql`update principals set account_id=${user.id},email=${ownerEmail},name=${user.name},active=${primaryTenant}
         where id='local' and account_id is null and not exists(select 1 from principals where account_id=${user.id}) returning id`)
@@ -275,21 +274,19 @@ async function federate(user: { id: string; email: string; name: string }) {
   const id = await provision(user)
   if (id === 'local') return
   await rootDB.transaction(async (tx) => {
-    if (federation.provider !== 'oidc') {
-      const enabled = await tx.execute(
-        sql`select 1 from identity_sources where id=${federation.provider} for share`,
-      )
-      if (!enabled.length) return
-    }
+    await checkRevision(tx, revision)
     const [managed] = await tx.execute(
       sql`select 1 from oidc_members where principal=${id} and provider=${federation.provider} for update`,
     )
     if (federation.role) {
-      if (managed)
+      if (managed) {
+        await tx.execute(
+          sql`update oidc_members set suspended=false where principal=${id} and provider=${provider.id}`,
+        )
         await tx.execute(
           sql`update members set role=${federation.role} where principal=${id} and tenant=${primaryTenant} and role<>'owner'`,
         )
-      else {
+      } else {
         const created = await tx.execute(
           sql`insert into members values(${primaryTenant},${id},${federation.role}) on conflict do nothing returning tenant`,
         )
@@ -306,49 +303,22 @@ async function federate(user: { id: string; email: string; name: string }) {
     await tx.execute(
       sql`delete from group_users where tenant=${primaryTenant} and principal=${id} and provider=${federation.provider}`,
     )
-    if (federation.role)
+    if (federation.role) {
+      const teams = Object.entries(provider.groupMapping)
+        .filter(([claim]) => federation.groups.includes(claim))
+        .map(([, team]) => team)
       await tx.execute(sql`insert into group_users(tenant,team,principal,provider)
-      select t.tenant,t.team,${id},t.provider from oidc_teams t join oidc_members m on m.tenant=t.tenant and m.provider=t.provider
-      where m.principal=${id} and t.tenant=${primaryTenant} and t.provider=${federation.provider} and ${JSON.stringify(federation.groups)}::jsonb ? t.claim
+      select m.tenant,d.id,${id},m.provider from directory d join oidc_members m on m.tenant=d.tenant
+      where m.principal=${id} and m.tenant=${primaryTenant} and m.provider=${federation.provider} and d.kind='group' and ${JSON.stringify(teams)}::jsonb ? d.id::text
       on conflict do nothing`)
+    }
     if (federation.role || managed)
       await tx.execute(
         sql`update workspace set generation=gen_random_uuid() where tenant=${primaryTenant}`,
       )
   })
 }
-export async function bindIssuer(tx: Tx, id: string, issuer: string) {
-  await tx.execute(sql`insert into identity_issuers values(${id},${issuer}) on conflict do nothing`)
-  const match = await tx.execute(sql`select 1 from identity_issuers where id=${id} and issuer=${issuer}`)
-  if (!match.length)
-    throw new Problem('This provider ID belongs to a different issuer. Choose another ID.', 409)
-}
 export { accountSecret }
-export async function sources() {
-  const list = await rootDB.execute<{
-    id: string
-    name: string
-    issuer: string
-    client: string
-    secret: string
-    domains: string[]
-    mapping: Record<string, string>
-  }>(sql`select * from identity_sources`)
-  const out = await Promise.all(
-    list.map(async (row) => ({ ...row, secret: await unseal(row.secret, 'oidc:' + row.id) })),
-  )
-  if (env['LIFEBASE_OIDC_ISSUER'] && env['LIFEBASE_OIDC_ENABLED'] !== 'false')
-    out.push({
-      id: 'oidc',
-      name: env['LIFEBASE_OIDC_NAME'] || 'Single sign-on',
-      issuer: env['LIFEBASE_OIDC_ISSUER'],
-      client: env['LIFEBASE_OIDC_CLIENT_ID'] || '',
-      secret: env['LIFEBASE_OIDC_CLIENT_SECRET'] || '',
-      domains: (env['LIFEBASE_OIDC_DOMAINS'] || '').split(',').filter(Boolean),
-      mapping: {},
-    })
-  return out
-}
 async function selected(account: string) {
   const [row] = await rootDB.execute<{ active: string }>(
     sql`select coalesce(active,lb_tenant()) active from principals where account_id=${account} and not disabled`,
@@ -356,8 +326,8 @@ async function selected(account: string) {
   if (!row) throw new Problem('Open the workspace before connecting an application.', 403)
   return row.active
 }
-async function initialize() {
-  const providers = await sources()
+async function initialize(settings: Settings) {
+  const { active: providers, pwd, passkeys, registration, ownerEmail, ownerProvider } = settings
   const secret = await accountSecret()
   const options = {
     appName: 'Lifebase',
@@ -382,7 +352,7 @@ async function initialize() {
             const [user] = await rootDB.execute<{ id: string; name: string; email: string }>(
               sql`select id,name,email from "user" where id=${session.userId}`,
             )
-            if (user) await federate(user)
+            if (user) await federate(user, settings)
           },
         },
       },
@@ -424,13 +394,21 @@ async function initialize() {
       genericOAuth({
         config: providers.map((p) => ({
           providerId: p.id,
-          clientId: p.client,
+          clientId: p.clientId,
           clientSecret: p.secret,
           issuer: p.issuer,
           discoveryUrl: p.issuer.replace(/\/$/, '') + '/.well-known/openid-configuration',
           requireIdTokenVerification: true,
           pkce: true,
-          scopes: ['openid', 'profile', 'email', ...(Object.keys(p.mapping).length ? ['groups'] : [])],
+          scopes: [
+            ...new Set([
+              'openid',
+              'profile',
+              'email',
+              ...p.scopes,
+              ...(Object.keys(p.roleMapping).length && p.groupsClaim === 'groups' ? ['groups'] : []),
+            ]),
+          ],
           async mapProfileToUser(profile: Record<string, unknown>) {
             const email = z.email().parse(profile['email']).toLowerCase()
             if (
@@ -440,14 +418,16 @@ async function initialize() {
               throw new Problem('Verified email on an allowed domain required', 403)
             if (profile['iss'] && profile['iss'] !== p.issuer)
               throw new Problem('Unexpected issuer', 403)
-            const groups = z.array(z.string()).catch([]).parse(profile['groups'])
+            if ((await authentication()).revision !== settings.revision)
+              throw new Problem('Sign in again', 403)
+            const groups = z.array(z.string()).catch([]).parse(profile[p.groupsClaim])
             const role = ['admin', 'editor', 'viewer', 'guest'].find((r) =>
-              groups.some((g) => p.mapping[g] === r),
+              groups.some((g) => p.roleMapping[g] === r),
             )
             const state = context.getStore()
             if (state) {
-              state.federation = { provider: p.id, groups, ...(role ? { role } : {}) }
-              if (!pwd && p.id === 'oidc' && email === ownerEmail && !(await claimed()))
+              state.federation = { provider: p.id, email, groups, ...(role ? { role } : {}) }
+              if (!pwd && p.id === ownerProvider && email === ownerEmail && !(await claimed()))
                 state.email = email
               else if (
                 registration === 'invite' &&
@@ -469,7 +449,7 @@ async function initialize() {
         })),
       }),
       twoFactor({ issuer: 'Lifebase' }),
-      passwordless(),
+      passwordless(settings),
       passkey({
         rpName: 'Lifebase',
         rpID: new URL(origin).hostname,
@@ -572,7 +552,6 @@ async function initialize() {
   if (runtime.migrate)
     await rootDB.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(27414822)`)
-      for (const provider of providers) await bindIssuer(tx, provider.id, provider.issuer)
       const migrations = await getMigrations(options)
       await migrations.runMigrations()
     })
@@ -582,18 +561,13 @@ async function initialize() {
 }
 let instance: ReturnType<typeof initialize> | undefined
 let providerVersion = ''
-export function resetIdentity() {
-  instance = undefined
-}
-export async function identity() {
-  const [row] = await rootDB.$client<
-    { version: string }[]
-  >`select coalesce(string_agg(id||':'||xmin::text,',' order by id),'') as version from identity_sources`
-  if (row && row.version !== providerVersion) {
-    providerVersion = row.version
-    resetIdentity()
+export async function identity(input?: Settings) {
+  const settings = input ?? (await authentication())
+  if (settings.revision !== providerVersion) {
+    providerVersion = settings.revision
+    instance = undefined
   }
-  return (instance ??= initialize().catch((err) => {
+  return (instance ??= initialize(settings).catch((err) => {
     instance = undefined
     throw err
   }))
@@ -691,7 +665,11 @@ export function identityEndpoints() {
     clientAddress(c)
     c.header('Cache-Control', 'no-store')
     const path = c.req.path.slice('/api/auth'.length).replace(/\/+$/, '')
-    const auth = await identity()
+    const settings = await authentication()
+    const { passkeys, pwd, magic, registration } = settings
+    const auth = await identity(settings)
+    if (path === '/unlink-account') return fail(c, 403, 'Manage provider access in Security.')
+    if (settings.ssoOnly && path.startsWith('/two-factor/')) return fail(c, 403, 'Use single sign-on.')
     if (!passkeys && path.startsWith('/passkey/')) return fail(c, 403, 'Passkeys are disabled.')
     if (
       !pwd &&
@@ -710,6 +688,7 @@ export function identityEndpoints() {
       if (!session) return fail(c, 401, 'Sign in first')
       return rootDB.transaction(async (tx) => {
         const id = session.user.id
+        await checkRevision(tx, settings.revision)
         await tx.execute(sql`select pg_advisory_xact_lock(27414836,hashtext(${id}))`)
         const [fallback] =
           await tx.execute(sql`select 1 where (select count(*) from passkey where "userId"=${id})>1

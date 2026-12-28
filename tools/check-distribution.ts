@@ -69,6 +69,9 @@ for (const kind of ['client', 'source']) {
 for (const name of assets.filter((path) => path.endsWith('.tar.gz'))) {
   const entries = list(join(out, name))
   checkPaths(entries)
+  if (name === 'cluster.tar.gz')
+    for (const file of ['cluster-auth.compose.yaml', 'config.example.yaml', 'config.schema.json'])
+      assert(entries.includes(file))
   if (name.endsWith('-source.tar.gz')) {
     const files = entries
       .filter((path) => !path.endsWith('/'))

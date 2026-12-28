@@ -65,6 +65,14 @@ server (component values), waitForDatabase, env, volumes and mounts.
 */}}
 {{- define "lifebase.pod" -}}
 {{- $values := .root.Values }}
+{{- $auth := and (or (eq .role "api") (eq .role "migrate")) $values.authentication }}
+{{- $authConfig := and $auth $auth.configMap.name }}
+{{- if $authConfig }}
+{{- if hasKey $values.config "LIFEBASE_CONFIG_FILE" }}{{ fail "Use authentication.configMap or config.LIFEBASE_CONFIG_FILE, not both" }}{{ end }}
+{{- range $values.extraEnv }}
+{{- if eq .name "LIFEBASE_CONFIG_FILE" }}{{ fail "LIFEBASE_CONFIG_FILE conflicts with authentication.configMap" }}{{ end }}
+{{- end }}
+{{- end }}
 {{- $metrics := and .server $values.metrics.enabled }}
 {{- $_ := include "lifebase.host" .root -}}
 {{- $ca := $values.database.ca }}
@@ -160,6 +168,9 @@ spec:
         - { name: LIFEBASE_URL, value: {{ $values.url | quote }} }
         - { name: LIFEBASE_STORAGE, value: {{ $values.storage }} }
         - { name: PORT, value: '4310' }
+        {{- if $authConfig }}
+        - { name: LIFEBASE_CONFIG_FILE, value: /etc/lifebase/auth/config.yaml }
+        {{- end }}
         {{- if $hasCa }}
         - { name: LIFEBASE_DATABASE_CA, value: /etc/lifebase/database-ca/ca.pem }
         {{- end }}
@@ -216,10 +227,37 @@ spec:
         {{- include "lifebase.securityContext" . | nindent 8 }}
       volumeMounts:
         - { name: tmp, mountPath: /tmp }
+        {{- if $authConfig }}
+        - { name: auth-config, mountPath: /etc/lifebase/auth, readOnly: true }
+        {{- end }}
+        {{- if and $auth $auth.secrets }}
+        - { name: auth-secrets, mountPath: /run/lifebase-auth, readOnly: true }
+        {{- end }}
         {{- with concat $values.extraVolumeMounts $caMounts (.mounts | default list) }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
   volumes:
+    {{- if $authConfig }}
+    - name: auth-config
+      configMap:
+        name: {{ $auth.configMap.name | quote }}
+        items:
+          - { key: {{ $auth.configMap.key | quote }}, path: config.yaml }
+    {{- end }}
+    {{- if and $auth $auth.secrets }}
+    - name: auth-secrets
+      projected:
+        sources:
+          {{- $seen := dict }}
+          {{- range $auth.secrets }}
+          {{- if hasKey $seen .name }}{{ fail "Duplicate authentication secret name" }}{{ end }}
+          {{- $_ := set $seen .name true }}
+          - secret:
+              name: {{ .existingSecret | quote }}
+              items:
+                - { key: {{ .key | quote }}, path: {{ .name | quote }} }
+          {{- end }}
+    {{- end }}
     - name: tmp
       {{- if $values.tmp.sizeLimit }}
       emptyDir: { sizeLimit: {{ $values.tmp.sizeLimit }} }

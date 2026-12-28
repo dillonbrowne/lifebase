@@ -170,11 +170,17 @@ export async function openControl(migrate = runtime.migrate) {
     { value: string }[]
   >`select value from lb_control.settings where key='signature'`
   const keys = await deploymentKeys(migrate && !row)
-  const signature = await deploymentBinding(
-    keys.wrapping,
-    [keys.account, env['LIFEBASE_PASSWORD'] ?? '', runtime.origin],
-    row?.value,
-  )
+  const binding = (origin: string) =>
+    deploymentBinding(keys.wrapping, [keys.account, env['LIFEBASE_PASSWORD'] ?? '', origin], row?.value)
+  let signature = await binding(runtime.origin)
+  // WebAuthn needs a domain. Keep the exact prior loopback origin only when
+  // it is already bound and the operator hasn't specified an origin.
+  if (!signature && row && runtime.implicitOrigin) {
+    const prior = new URL(runtime.origin)
+    prior.hostname = '127.0.0.1'
+    signature = await binding(prior.origin)
+    if (signature) runtime.origin = prior.origin
+  }
   if (!signature || (!row && !migrate))
     throw Object.assign(Error('Inconsistent deployment secrets or public origin'), {
       code: 'DEPLOYMENT_SETTINGS_CHANGED',

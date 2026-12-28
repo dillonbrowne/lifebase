@@ -49,6 +49,8 @@ The migration service must exit successfully. The loopback gateway listens on `L
 
 For Code Mode on a single Docker host, append `-f deploy/cluster-code.compose.yaml` after `-f deploy/cluster.compose.yaml` on every command. The isolated runner receives neither the shared environment nor network access. The only shared volume holds a disposable Unix socket. A PostgreSQL transaction holds one of three execution slots per credential across API replicas. Losing the API connection releases its slots. Do not attach a sandbox to the API network.
 
+For post-RC5 declarative sign-in, copy `config.example.yaml` from the cluster archive to a private location, edit it, and mount it with the referenced secrets. Set `LIFEBASE_AUTH_CONFIG` and `LIFEBASE_AUTH_DIRECTORY` to absolute host paths in the Compose shell. Add `-f cluster-auth.compose.yaml` after `-f cluster.compose.yaml` for both migration and service startup. The overlay mounts only on `migrate` and `api`. Shared environment settings override individual file fields. Roll out new files by recreating the migration job and APIs together.
+
 ## Kubernetes
 
 Use the [Helm chart](../deploy/helm/lifebase/README.md). It runs the migration as a pre-install and pre-upgrade hook, then starts the API and worker Deployments from the same settings. Supply an external PostgreSQL server and an existing Secret with the credentials above. Code Mode and direct IMAP Notes sync are unavailable: the sandbox needs a pod without network access, and Notes needs separate TCP routing.

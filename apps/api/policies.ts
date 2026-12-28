@@ -33,6 +33,7 @@ import {
   credentialOptions,
 } from '../../packages/contracts/permissions'
 import { Problem } from '@lifebase/core/service'
+import { authentication, changeAuthentication } from './authentication-settings'
 
 const path = `${base}/permissions`
 const manager = () => administrator() && !principal().policy && !principal().credential
@@ -75,7 +76,12 @@ app.openapi(
             )
           : [],
         code: !!process.env['LIFEBASE_SANDBOX'],
-        mappings: manage ? await db.execute(sql`select provider,claim,team from oidc_teams`) : [],
+        mappings:
+          manage && principal().tenant === primaryTenant && principal().id === 'local'
+            ? (await authentication()).entries.flatMap((p) =>
+                Object.entries(p.groupMapping).map(([claim, team]) => ({ provider: p.id, claim, team })),
+              )
+            : [],
         services: manage
           ? await rootDB.execute(
               sql`select s.principal,k.suspended from service_accounts s join api_keys k on k.tenant=s.tenant and k.owner_id=s.principal where s.tenant=${principal().tenant}`,
@@ -97,20 +103,16 @@ app.openapi(
     if (!manager() || principal().tenant !== primaryTenant || principal().id !== 'local')
       throw new Problem('Instance owner required', 403)
     const input = c.req.valid('json')
-    await db.execute(
-      sql`delete from oidc_teams where provider=${input.provider} and claim=${input.claim}`,
+    const config = await authentication()
+    const provider = config.entries.find((p) => p.id === input.provider)
+    if (!provider) throw new Problem('Unknown provider')
+    const groupMapping = { ...provider.groupMapping }
+    if (input.team) groupMapping[input.claim] = input.team
+    else delete groupMapping[input.claim]
+    await changeAuthentication(
+      { action: 'save', id: input.provider, revision: config.revision, values: { groupMapping } },
+      c.var.verifiedAt,
     )
-    if (input.team) {
-      if (
-        !(await db.execute(sql`select 1 from directory where kind='group' and id=${input.team}`)).length
-      )
-        throw new Problem('Unknown group')
-      if (!(await rootDB.execute(sql`select 1 from identity_sources where id=${input.provider}`)).length)
-        throw new Problem('Unknown provider')
-      await db.execute(
-        sql`insert into oidc_teams(provider,claim,team) values(${input.provider},${input.claim},${input.team})`,
-      )
-    }
     await changed('OIDC mapping')
     return c.json({ ok: true as const }, 200)
   },

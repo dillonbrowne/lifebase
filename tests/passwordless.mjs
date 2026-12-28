@@ -49,7 +49,7 @@ await isolated(
       await inspect('setup')
       await label('Full name').fill('Alice')
       await label('Email').fill(email)
-      await label('Current workspace password').fill('initial-secret')
+      await label('Owner setup code').fill('initial-secret')
       await button('Create a passkey').click()
       await home()
       assert.equal(
@@ -185,5 +185,5 @@ await isolated(
       await browser.close()
     }
   },
-  { LIFEBASE_PASSWORD_LOGIN: 'false' },
+  { LIFEBASE_PASSWORD_LOGIN: '' },
 )

@@ -45,6 +45,7 @@ try {
     DATABASE_URL: admin.href,
     TEST_DATABASE_URL: admin.href,
     LIFEBASE_SAMPLE: 'true',
+    LIFEBASE_PASSWORD_LOGIN: 'true',
     LIFEBASE_UPDATE_CHECK: 'false',
     LIFEBASE_STORAGE: 'postgres',
     LIFEBASE_SECRETS_DIR: join(dir, 'secrets'),
@@ -120,7 +121,7 @@ exec docker exec -i "$TEST_PG_CONTAINER" pg_restore -U postgres -d "$db" --exit-
     const listener = createServer().listen(0, '127.0.0.1')
     await once(listener, 'listening')
     env.PORT = String(listener.address().port)
-    env.LIFEBASE_TEST_URL = `http://127.0.0.1:${env.PORT}`
+    env.LIFEBASE_TEST_URL = `http://localhost:${env.PORT}`
     env.LIFEBASE_BROWSER_TELEMETRY = String(suite === 'feedback')
     await new Promise((resolve) => listener.close(resolve))
     if (suite !== 'replicas')

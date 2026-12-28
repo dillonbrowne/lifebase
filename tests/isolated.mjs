@@ -28,6 +28,7 @@ export async function isolated(run, options = {}) {
     LIFEBASE_SAMPLE: 'true',
     LIFEBASE_UPDATE_CHECK: 'false',
     LIFEBASE_PASSWORD: 'initial-secret',
+    LIFEBASE_PASSWORD_LOGIN: 'true',
     LIFEBASE_STORAGE: 'postgres',
     LIFEBASE_SMTP_URL: mail.url,
     ...options,

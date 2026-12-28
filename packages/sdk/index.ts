@@ -30,6 +30,7 @@ import {
   type PhotoMode,
 } from '../contracts/inventory'
 import { oidcTeam, serviceStatus } from '../contracts/permissions'
+import { authSettings, type AuthChange } from '../contracts/authentication'
 import {
   keyInfo,
   keyInput,
@@ -156,6 +157,12 @@ export class Lifebase {
   }
   loginOptions() {
     return this.request('/account/options', loginOptions)
+  }
+  authentication() {
+    return this.request('/account/auth-settings', authSettings)
+  }
+  changeAuthentication(change: AuthChange) {
+    return this.request('/account/auth-settings', authSettings, 'POST', change)
   }
   backups() {
     return this.request('/backups', backupStatus)

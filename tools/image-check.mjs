@@ -353,6 +353,14 @@ try {
   })
   assert.equal(bookmark.status, previous ? 200 : 302)
   if (!previous) assert.equal(bookmark.headers.get('location'), origin + '/')
+  const alternate = previous ? origin.replace('127.0.0.1', 'localhost') : origin
+  const navigation = await fetch(alternate + '/sign-in?next=studio', {
+    headers: { accept: 'text/html' },
+    redirect: 'manual',
+  })
+  assert.equal(navigation.status, previous ? 302 : 200)
+  if (previous) assert.equal(navigation.headers.get('location'), origin + '/sign-in?next=studio')
+  console.log('Verified Studio bookmarks and canonical local origin:', new URL(origin).hostname)
   compose(
     'exec',
     '-T',

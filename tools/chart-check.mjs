@@ -51,7 +51,13 @@ const settings = {
   url: origin,
   existingSecret: 'lifebase',
   image: locate(args.image),
-  ...(!previous && { database: { ca: { configMap: 'database-ca' } } }),
+  ...(!previous && {
+    database: { ca: { configMap: 'database-ca' } },
+    authentication: {
+      configMap: { name: 'auth-config' },
+      secrets: [{ name: 'work', existingSecret: 'auth-client', key: 'secret' }],
+    },
+  }),
 }
 function certificates() {
   const dir = mkdtempSync(join(tmpdir(), 'lifebase-chart-'))
@@ -214,10 +220,38 @@ try {
       metadata: { name: 'lifebase' },
       stringData: {
         LIFEBASE_PASSWORD: password,
+        LIFEBASE_PASSWORD_LOGIN: 'true',
         BETTER_AUTH_SECRET: secret(),
         LIFEBASE_WRAPPING_KEY: secret(),
         DATABASE_URL: `postgres://lifebase:${database}@postgres/lifebase`,
       },
+    },
+    {
+      apiVersion: 'v1',
+      kind: 'ConfigMap',
+      metadata: { name: 'auth-config' },
+      data: {
+        'config.yaml': JSON.stringify({
+          version: 1,
+          auth: {
+            oidc: {
+              providers: {
+                work: {
+                  issuer: 'https://id.example.org',
+                  clientId: 'lifebase',
+                  clientSecretFile: '/run/lifebase-auth/work',
+                },
+              },
+            },
+          },
+        }),
+      },
+    },
+    {
+      apiVersion: 'v1',
+      kind: 'Secret',
+      metadata: { name: 'auth-client' },
+      stringData: { secret: secret() },
     },
     {
       apiVersion: 'v1',
@@ -288,6 +322,8 @@ try {
   run('helm', ['test', 'lifebase', '--kube-context', args.context, '-n', namespace, '--timeout', '60s'])
   await connect()
   await call('login', { password })
+  if (!previous)
+    assert.deepEqual((await api('account/options')).providers, [{ id: 'work', name: 'work' }])
   const file = new FormData()
   file.set('file', new File(['chart fixture'], 'fixture.txt'))
   const { id } = await api('files', file)

@@ -271,6 +271,7 @@ try {
               code_challenge_method: 'S256',
             }),
         )
+        await button('Use a password').click()
         await label('Email').fill(email)
         await label('Password').fill(password)
         await button('Sign in').click()

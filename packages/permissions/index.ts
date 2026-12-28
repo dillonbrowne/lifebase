@@ -79,7 +79,7 @@ export async function cursor(client: Tx) {
 }
 export async function member(id: string, tenant?: string): Promise<Principal> {
   const [p] = await rootDB.execute<Principal>(
-    sql`select m.principal as id,m.tenant,m.role from members m join principals u on u.id=m.principal where u.id=${id} and not u.disabled and m.tenant=coalesce(${tenant ?? null}::uuid,u.active,lb_tenant())`,
+    sql`select m.principal as id,m.tenant,m.role from active_members m join principals u on u.id=m.principal where u.id=${id} and not u.disabled and m.tenant=coalesce(${tenant ?? null}::uuid,u.active,lb_tenant())`,
   )
   if (!p) throw new Problem('Workspace unavailable', 403)
   return p

@@ -12,7 +12,7 @@ FROM base AS production
 RUN --mount=type=cache,id=lifebase-pnpm,target=/store pnpm install --store-dir=/store --frozen-lockfile --prod
 # Keep the same Node binary and glibc ABI as the build. Install signed OS
 # packages into a separate root, without a package manager or setuid helpers.
-FROM cgr.dev/chainguard/wolfi-base@sha256:2784fca8e78c1f0625487a63bc01b0c86c5fe66c1f3f67ed6bbed48aa6f16200 AS wolfi
+FROM cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS wolfi
 FROM wolfi AS filesystem
 RUN apk --root /runtime --initdb --no-cache --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories add \
     wolfi-baselayout busybox glibc libstdc++ libatomic tzdata ca-certificates-bundle \

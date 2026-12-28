@@ -26,6 +26,17 @@ Object.assign(process.env, {
   LIFEBASE_URL: origin,
   LIFEBASE_SAMPLE: 'true',
   LIFEBASE_PASSWORD: 'initial-secret',
+  LIFEBASE_PASSWORD_LOGIN: 'true',
+  LIFEBASE_OIDC_PROVIDERS: JSON.stringify({
+    managed: {
+      enabled: false,
+      name: 'Company',
+      issuer: 'https://id.example.org',
+      clientId: 'external',
+      clientSecret: 'mounted-only',
+      groupMapping: {},
+    },
+  }),
   LIFEBASE_STORAGE: 'postgres',
   LIFEBASE_SMTP_URL: mail.url,
   ...(oidcOnly
@@ -93,12 +104,12 @@ try {
   await migrate()
   await bind()
   if (oidcOnly) {
+    await oidcFixture(null, origin)
     await alice.call('/api/auth/lifebase/passwordless', { action: 'email', email: owner.email }, 403)
     await alice.call('/api/auth/lifebase/passwordless', { action: 'recover', code: '0'.repeat(32) }, 403)
     await alice.call('/api/auth/passkey/generate-authenticate-options', undefined, 403)
     await alice('account/setup', { ...owner, bootstrap: 'initial-secret' }, 403)
     await alice.call('/api/auth/sign-up/email', owner, 403)
-    await oidcFixture(null, origin)
     const spec = await client.call('/.well-known/oauth-authorization-server/api/auth')
     const denied = await fetch(spec.registration_endpoint, {
       method: 'POST',
@@ -114,6 +125,32 @@ try {
   } else {
     await alice('account/setup', { ...owner, bootstrap: 'initial-secret' })
     await alice.call('/api/auth/sign-in/email', owner)
+    const settings = await alice('account/auth-settings')
+    assert(!JSON.stringify(settings).includes('mounted-only'))
+    assert.equal((await rootDB.$client`select from identity_sources where id='managed'`).length, 0)
+    await alice(
+      'account/auth-settings',
+      { action: 'policy', revision: settings.revision, values: { passwordLogin: false } },
+      403,
+    )
+    await alice(
+      'account/auth-settings',
+      { action: 'save', revision: settings.revision, id: 'managed', values: { enabled: true } },
+      403,
+    )
+    await alice('collaboration', { action: 'deleteProvider', id: 'managed' }, 403)
+    await alice('permissions/oidc', { provider: 'managed', claim: 'staff', team: null }, 403, {}, 'PUT')
+    const edited = await alice('account/auth-settings', {
+      action: 'save',
+      revision: settings.revision,
+      id: 'managed',
+      values: { scopes: ['groups'] },
+    })
+    assert.equal(edited.providers[0].sources.scopes, 'studio')
+    assert.equal(
+      (await rootDB.$client`select secret from identity_sources where id='managed'`)[0].secret,
+      null,
+    )
     await alice.call('/api/login', { password: 'initial-secret' }, 401)
     const a = await alice('collaboration')
     const invitation = await alice('collaboration', {

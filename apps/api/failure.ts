@@ -2,6 +2,11 @@ const certificate =
   'A server certificate could not be verified. For the database, set LIFEBASE_DATABASE_CA to its CA file.'
 const signIn = 'PostgreSQL refused the connection. Check the account, password and TLS requirement.'
 const hints: Record<string, string> = {
+  INVALID_AUTH_SETTINGS: 'Check the sign-in configuration, identity providers and mounted secrets.',
+  AUTH_DEPLOYMENT_CHANGED:
+    'Use the same authentication configuration and secret mounts as the migration job.',
+  OWNER_LOGIN_REQUIRED:
+    'Keep a working owner login. Check HTTPS, linked providers and owner provisioning settings.',
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: certificate,
   UNABLE_TO_GET_ISSUER_CERT: certificate,
   UNABLE_TO_GET_ISSUER_CERT_LOCALLY: certificate,

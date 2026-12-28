@@ -53,6 +53,8 @@ While the owner uses Studio, each API process checks public releases at `api.git
 
 ## Upgrade an installation
 
+**Declarative sign-in (after RC5):** schema 37 preserves existing login defaults, provider IDs, encrypted credentials and lower-priority Studio settings. Back up the database, deployment keys, authentication file and referenced secrets before upgrading. Remove any unwanted explicit `true` values from older Compose templates so they do not override Studio. Run migration with the same authentication inputs as the APIs. Verify `/ready`, then sign in as the original owner in a separate browser. To return to RC5, restore the pre-upgrade database, original configuration and matching image together.
+
 **Rollback (RC5):** the migration adds a snapshots table and records which credential made each change. Existing pages are not rewritten. Finish rolling out every API and worker before letting agents make changes, because earlier versions do not take [rollback snapshots](https://www.lifebase.dev/docs/rollback/). Changes made before the upgrade cannot be undone with Rollback. RC4 and earlier cannot start on the migrated database. To go back, restore the matching pre-upgrade database and application together.
 
 **Macro tracking (RC4):** upgrading from RC3 keeps the existing PostgreSQL schema and module selections. Finish rolling out every API and worker before installing **Macro tracking** from **Settings → Modules** or adding a nutrition property to a custom collection. Earlier versions cannot read these definitions, even if you disable the module. To roll back, restore the matching pre-upgrade database and application together.

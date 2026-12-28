@@ -19,6 +19,7 @@ const env = {
   HOME: process.env.HOME,
   POSTGRES_PASSWORD: randomBytes(20).toString('hex'),
   LIFEBASE_PASSWORD: randomBytes(20).toString('hex'),
+  LIFEBASE_PASSWORD_LOGIN: previous ? '' : 'true',
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
   LIFEBASE_WRAPPING_KEY: randomBytes(32).toString('hex'),
   LIFEBASE_SAMPLE: 'true',
@@ -28,7 +29,9 @@ const env = {
   LIFEBASE_CACHE_PASSWORD: randomBytes(32).toString('hex'),
 }
 let caching = false
-const origin = `http://127.0.0.1:${env.LIFEBASE_PORT}`
+const origin = `http://${previous ? '127.0.0.1' : 'localhost'}:${env.LIFEBASE_PORT}`
+// Older Compose supplied the published loopback URL to the previous binary.
+if (previous) env.LIFEBASE_URL = origin
 const compose = (...args) =>
   execFileSync(
     'docker',
@@ -91,6 +94,7 @@ async function clusterCheck(id, checkDevice, cursor) {
       `LIFEBASE_URL=${origin}`,
       `BETTER_AUTH_SECRET=${env.BETTER_AUTH_SECRET}`,
       `LIFEBASE_PASSWORD=${env.LIFEBASE_PASSWORD}`,
+      'LIFEBASE_PASSWORD_LOGIN=true',
       `LIFEBASE_WRAPPING_KEY=${env.LIFEBASE_WRAPPING_KEY}`,
       'LIFEBASE_STORAGE=postgres',
       'LIFEBASE_CACHE_MODE=off',
@@ -335,11 +339,28 @@ try {
   )
   compose('stop', 'lifebase', 'sandbox')
   env.LIFEBASE_IMAGE = image
+  delete env.LIFEBASE_URL
   if (!previous) {
     caching = true
     compose('pull', '--quiet', 'valkey')
   }
   await start(true)
+  assert.equal(sql('select legacy from authentication_settings'), previous ? 't' : 'f')
+  assert.equal((await api('account/options')).password, true)
+  const bookmark = await fetch(origin.replace('localhost', '127.0.0.1'), {
+    headers: { accept: 'text/html' },
+    redirect: 'manual',
+  })
+  assert.equal(bookmark.status, previous ? 200 : 302)
+  if (!previous) assert.equal(bookmark.headers.get('location'), origin + '/')
+  const alternate = previous ? origin.replace('127.0.0.1', 'localhost') : origin
+  const navigation = await fetch(alternate + '/sign-in?next=studio', {
+    headers: { accept: 'text/html' },
+    redirect: 'manual',
+  })
+  assert.equal(navigation.status, previous ? 302 : 200)
+  if (previous) assert.equal(navigation.headers.get('location'), origin + '/sign-in?next=studio')
+  console.log('Verified Studio bookmarks and canonical local origin:', new URL(origin).hostname)
   compose(
     'exec',
     '-T',
@@ -409,6 +430,7 @@ try {
   else {
     compose('stop', 'lifebase', 'sandbox')
     env.LIFEBASE_IMAGE = previous
+    env.LIFEBASE_URL = origin
     compose(
       'run',
       '--rm',

@@ -94,7 +94,18 @@ Replace the host and password first. If your server uses TLS, also follow [Conne
 
 > **These values are permanent.** The first migration binds `url`, `LIFEBASE_PASSWORD`, `BETTER_AUTH_SECRET` and `LIFEBASE_WRAPPING_KEY` together. If any of them changes later, Lifebase refuses to start. Choose the final hostname before installing.
 
-Every key in the Secret reaches the application, so add optional credentials there too, such as `LIFEBASE_SMTP_URL`, `LIFEBASE_OIDC_CLIENT_SECRET`, `OPENROUTER_API_KEY` or `AWS_SECRET_ACCESS_KEY`. After editing it, restart the pods with `kubectl -n lifebase rollout restart deployment/lifebase-api deployment/lifebase-worker`.
+Every key in the shared Secret reaches the application. Add optional credentials such as `LIFEBASE_SMTP_URL`, `OPENROUTER_API_KEY` or `AWS_SECRET_ACCESS_KEY` there. For authentication changes, run the migration job with matching inputs before replacing the API pods.
+
+Charts after RC5 support dedicated read-only authentication mounts on the migration and API containers. Create a ConfigMap containing the version 1 configuration with `clientSecretFile: /run/lifebase-auth/work` and a separate Secret containing the client secret. Reference them in your values:
+
+```yaml
+authentication:
+  configMap: {name: lifebase-auth, key: config.yaml}
+  secrets:
+    - {name: work, existingSecret: lifebase-oidc, key: client-secret}
+```
+
+This sets `LIFEBASE_CONFIG_FILE` automatically. Keep secret values out of Helm values, ConfigMaps and the database readiness container. Use new resource names on rotation so the pod template changes. Environment fields override the file and both take precedence over Studio.
 
 If a database operator already provides a connection URL, point `database.existingSecret` and `database.key` at it and leave `DATABASE_URL` out. For CloudNativePG the key is `uri` in the `<cluster>-app` Secret; the database preparation above still applies.
 

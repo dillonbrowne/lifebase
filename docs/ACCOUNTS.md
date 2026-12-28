@@ -4,7 +4,9 @@ Set up the owner account, invite people, choose how they sign in and control who
 
 ## Set up the owner
 
-Choose **Set up owner account** or visit `/setup`. Enter the bootstrap password, your name and email. Create a passkey, confirm an email link if SMTP is configured, or choose a password of at least 12 characters if enabled. This claims the original workspace once and invalidates legacy browser sessions. Changing `LIFEBASE_PASSWORD` afterward does not reset the account. Keep the `secrets` volume: `accounts.key` secures Better Auth and `ai.key` protects saved provider credentials. If setting `BETTER_AUTH_SECRET` yourself, use a persistent random secret of at least 32 characters.
+Choose **Set up owner account** or visit `/setup`. Enter the owner setup code (`LIFEBASE_PASSWORD`), your name and email. Create a passkey, confirm an email link if SMTP is configured, or choose a password of at least 12 characters if enabled. This claims the original workspace once and invalidates legacy browser sessions. Keep `LIFEBASE_PASSWORD` unchanged and retain the `secrets` volume: `accounts.key` secures Better Auth and `ai.key` protects saved provider credentials. If setting `BETTER_AUTH_SECRET` yourself, use a persistent random secret of at least 32 characters.
+
+**After RC5:** new databases default to passkeys. Upgrades retain password sign-in unless explicitly disabled. If multiple methods are available, choose **Use a password** to show the email and password fields. A password-only account installation shows them directly. To opt in on a new deployment set `LIFEBASE_PASSWORD_LOGIN=true`. See [declarative sign-in settings](CONFIGURATION.md#sign-in-configuration) for managed fields and provider examples.
 
 ## Invite people
 
@@ -32,7 +34,7 @@ Each provider ID is bound to one issuer URL, including after removal. Use a diff
 
 ### Fresh SSO-only installation
 
-For a fresh OIDC-only install, set `LIFEBASE_SSO_ONLY=true` and `LIFEBASE_OIDC_OWNER_EMAIL` to the exact verified address expected from the environment-managed `oidc` issuer. Only that identity can bootstrap the unclaimed original workspace through SSO. Remove the owner email variable after setup and keep SSO-only enabled. Existing `LIFEBASE_PASSWORD_LOGIN=false` deployments with an OIDC owner address also default to SSO-only. Link an existing owner and test sign-in before making this change.
+For a fresh OIDC-only install, set `LIFEBASE_SSO_ONLY=true` and `LIFEBASE_OIDC_OWNER_EMAIL` to the exact verified address. The provider ID defaults to `oidc`. For a named provider on builds after RC5, specify `LIFEBASE_OIDC_OWNER_PROVIDER` too. Only that identity can bootstrap the unclaimed original workspace through SSO. Remove the owner email variable after setup and keep SSO-only enabled. Existing `LIFEBASE_PASSWORD_LOGIN=false` deployments with an OIDC owner address also default to SSO-only. Link an existing owner and test sign-in before making this change. Changing the address or provider never transfers ownership.
 
 ## Behind a reverse proxy
 

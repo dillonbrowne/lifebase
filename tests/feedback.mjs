@@ -3,7 +3,7 @@ import { chromium, firefox, webkit } from 'playwright'
 import { auditPage } from './accessibility.ts'
 import { studioControls } from './studio-controls.ts'
 const url = process.env.LIFEBASE_TEST_URL
-assert(url && new URL(url).hostname === '127.0.0.1')
+assert(url && ['localhost', '127.0.0.1'].includes(new URL(url).hostname))
 const cross = process.argv.includes('--cross')
 for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
   const browser = await engine.launch(engine === chromium ? { channel: 'chrome' } : {})

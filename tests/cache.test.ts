@@ -38,6 +38,12 @@ it('uses the same storage, pool limits and configuration validation for every ro
     LIFEBASE_WRAPPING_KEY: 'e'.repeat(64),
   }
   const defaults = runtimeConfig({})
+  expect(defaults.origin).toBe('http://localhost:4310')
+  expect(runtimeConfig({ LIFEBASE_LOCAL_PORT: '54321' }).origin).toBe('http://localhost:54321')
+  expect(runtimeConfig({ LIFEBASE_URL: 'http://127.0.0.1:4310' })).toMatchObject({
+    origin: 'http://127.0.0.1:4310',
+    implicitOrigin: false,
+  })
   expect(defaults).toMatchObject({ migrate: true, api: true, background: true, storage: 'postgres' })
   expect(runtimeConfig({ LIFEBASE_CLUSTER: 'false', LIFEBASE_STORAGE: 'local' })).toEqual(defaults)
   expect(runtimeConfig({ LIFEBASE_CLUSTER: 'true' })).toEqual(defaults)

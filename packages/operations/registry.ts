@@ -117,7 +117,7 @@ for (const [capability, ids] of Object.entries(groups))
     registry.set(id, capability as Requirement)
   }
 export const operationIds = [...registry.keys()]
-export const toolNames: Record<string, string> = {
+export const toolNames = {
   runModule: 'run_module',
   resolveCodex: 'resolve_codex',
   listObjects: 'list_objects',
@@ -127,8 +127,8 @@ export const toolNames: Record<string, string> = {
   createRecord: 'create_record',
   updateRecord: 'update_record',
   defineObject: 'define_object',
-}
-export const codeNames: Record<string, string> = {
+} as const satisfies Partial<Record<MethodId, string>>
+export const codeNames = {
   resolveCodex: 'codex.resolve',
   runModule: 'modules.run',
   listObjects: 'objects.list',
@@ -148,6 +148,12 @@ export const codeNames: Record<string, string> = {
   archiveRecord: 'records.archive',
   restoreRecord: 'records.restore',
 }
+export type MethodId = keyof typeof codeNames
+export type ToolName = (typeof toolNames)[keyof typeof toolNames] | 'search' | 'execute'
+function lookup<T extends string>(names: Record<string, T>, id: string) {
+  return Object.hasOwn(names, id) ? names[id] : undefined
+}
+export const toolFor = (id: string) => lookup(toolNames, id)
 const reading = new Set<Requirement>([
   'filtered',
   'records.read',
@@ -164,6 +170,8 @@ export const changesContent = (id: string) => !reading.has(registry.get(id) ?? '
 export function operation(id: string, method: string) {
   const capability = registry.get(id)
   if (!capability) throw Error(`Missing authorization classification: ${id}`)
+  const tool = toolFor(id)
+  const code = lookup(codeNames, id)
   const effect =
     method === 'get' ||
     [
@@ -183,12 +191,8 @@ export function operation(id: string, method: string) {
   return {
     capability,
     effect,
-    interfaces: [
-      'rest',
-      ...(Object.hasOwn(toolNames, id) ? ['mcp'] : []),
-      ...(Object.hasOwn(codeNames, id) ? ['code'] : []),
-    ],
-    ...(toolNames[id] ? { tool: toolNames[id] } : {}),
-    ...(codeNames[id] ? { method: codeNames[id] } : {}),
+    interfaces: ['rest', ...(tool ? ['mcp'] : []), ...(code ? ['code'] : [])],
+    ...(tool ? { tool } : {}),
+    ...(code ? { method: code } : {}),
   }
 }

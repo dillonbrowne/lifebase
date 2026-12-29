@@ -15,7 +15,7 @@ import {
   changed,
   requireLevel,
 } from '../permissions'
-import { define, Problem } from './service'
+import { define, MissingScope, Problem } from './service'
 import { settings, enabledLayouts } from '../contracts'
 
 type Blueprint = z.infer<typeof blueprint>
@@ -39,8 +39,10 @@ async function baseline(input: Blueprint) {
 }
 export async function validateBlueprint(input: Blueprint) {
   if (!principal().policy && !administrator()) throw new Problem('Schema permission required', 403)
-  if (input.objects.length && !allowed('objects:write')) throw new Problem('Schema scope required', 403)
-  if (input.views.length && !allowed('views:write')) throw new Problem('View scope required', 403)
+  if (input.objects.length && !allowed('objects:write'))
+    throw new MissingScope('Schema scope required', 'objects:write')
+  if (input.views.length && !allowed('views:write'))
+    throw new MissingScope('View scope required', 'views:write')
   const before = await baseline(input)
   const creating = new Set(input.objects.filter((d) => !before.objects[d.slug]).map((d) => d.slug))
   for (const d of input.objects) {
@@ -50,11 +52,9 @@ export async function validateBlueprint(input: Blueprint) {
         throw new Problem('Unknown relation target')
   }
   if (input.migrations.length) {
-    if (
-      !allowed('records:update') ||
-      !allowed('records:read') ||
-      input.migrations.length > (principal().bulk ?? 100)
-    )
+    for (const scope of ['records:read', 'records:update'] as const)
+      if (!allowed(scope)) throw new MissingScope('Migration outside grant', scope)
+    if (input.migrations.length > (principal().bulk ?? 100))
       throw new Problem('Migration outside grant', 403)
     for (const m of input.migrations) {
       await requireLevel(m.id, 3)

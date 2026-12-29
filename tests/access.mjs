@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { registerHooks } from 'node:module'
-import { clientID } from './cimd-transport.mjs'
+import { clientID, connector, signedClient } from './cimd-transport.mjs'
 import { serve } from '@hono/node-server'
 import postgres from 'postgres'
 import { oidcFixture } from './oidc.mjs'
@@ -111,6 +111,7 @@ try {
     await alice('account/setup', { ...owner, bootstrap: 'initial-secret' }, 403)
     await alice.call('/api/auth/sign-up/email', owner, 403)
     const spec = await client.call('/.well-known/oauth-authorization-server/api/auth')
+    assert(spec.client_id_metadata_document_supported)
     const denied = await fetch(spec.registration_endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -860,8 +861,32 @@ try {
       /resource_metadata="([^"]+)"/.exec(challenge.headers.get('www-authenticate'))[1],
     )
     const spec = await client.call('/.well-known/oauth-authorization-server/api/auth')
+    assert.equal(metadata.resource, origin + '/api/v1/mcp')
     assert.equal(metadata.authorization_servers[0], spec.issuer)
     assert(spec.client_id_metadata_document_supported)
+    assert.equal(spec.registration_endpoint, origin + '/api/auth/oauth2/register')
+    assert(spec.code_challenge_methods_supported.includes('S256'))
+    assert(spec.token_endpoint_auth_methods_supported.includes('none'))
+    assert(spec.token_endpoint_auth_methods_supported.includes('private_key_jwt'))
+    assert(spec.authorization_response_iss_parameter_supported)
+    const mcp = async (token, params, status = 200) =>
+      (
+        await client(
+          'mcp',
+          {
+            jsonrpc: '2.0',
+            id: 1,
+            method: params ? 'tools/call' : 'tools/list',
+            params: params ?? {},
+          },
+          status,
+          {
+            authorization: 'Bearer ' + token,
+            accept: 'application/json, text/event-stream',
+          },
+        )
+      ).result
+    const tools = (token, status) => mcp(token, undefined, status)
     const redirect_uri = 'http://127.0.0.1:35100/callback',
       scope = 'records:read search:read offline_access'
     const preset = {
@@ -930,6 +955,110 @@ try {
     )
     const identified = await alice('account/consent', { query: discovered.search.slice(1) })
     assert.equal(identified.client, clientID)
+
+    // A signed CIMD client supplies a URL, not a DCR-issued client ID.
+    const web = {
+      ...params,
+      client_id: connector.client_id,
+      redirect_uri: connector.redirect_uris[0],
+      scope: 'records:read records:write schema:read search:read offline_access',
+      state: crypto.randomUUID(),
+    }
+    const approval = await alice.call(
+      spec.authorization_endpoint + '?' + new URLSearchParams(web),
+      undefined,
+      302,
+      { accept: 'text/html' },
+    )
+    assert.equal(approval.pathname, '/consent', approval.searchParams.get('error_description'))
+    const approved = await alice.call('/api/auth/oauth2/consent', {
+      oauth_query: approval.search.slice(1),
+      accept: true,
+      scope: web.scope,
+      permissions: {
+        policy: {
+          objects: [
+            {
+              kind: 'notes',
+              allow: [
+                'schema.read',
+                'search.read',
+                'records.read',
+                'records.create',
+                'records.update',
+                'records.archive',
+              ],
+            },
+          ],
+        },
+        interfaces: ['mcp'],
+      },
+    })
+    const redirect = new URL(approved.url ?? approved.redirect_uri)
+    assert.equal(redirect.origin + redirect.pathname, web.redirect_uri)
+    assert.equal(redirect.searchParams.get('iss'), spec.issuer)
+    assert.equal(redirect.searchParams.get('state'), web.state)
+    const signed = await client.call(
+      spec.token_endpoint,
+      new URLSearchParams({
+        ...(await signedClient(spec.token_endpoint)),
+        grant_type: 'authorization_code',
+        code: redirect.searchParams.get('code'),
+        redirect_uri: web.redirect_uri,
+        resource,
+        code_verifier,
+      }),
+    )
+    const listed = (await tools(signed.access_token)).tools
+    const lookup = (name) => listed.find((t) => t.name === name)
+    assert(lookup('get_record').annotations.readOnlyHint)
+    assert(!lookup('create_record').annotations.destructiveHint)
+    assert(lookup('update_record').annotations.destructiveHint)
+    assert(!lookup('define_object'))
+    assert.deepEqual(lookup('list_objects').securitySchemes[0].scopes, ['schema:read'])
+    assert.deepEqual(lookup('update_record').securitySchemes[0].scopes, [
+      'records:read',
+      'records:write',
+    ])
+    const created = await mcp(signed.access_token, {
+      name: 'create_record',
+      arguments: { record: { kind: 'notes', title: 'Connector note' } },
+    })
+    const note = JSON.parse(created.content[0].text)
+    assert.equal(note.title, 'Connector note')
+    const updated = await mcp(signed.access_token, {
+      name: 'update_record',
+      arguments: { id: note.id, changes: { version: note.version, title: 'Updated note' } },
+    })
+    assert.equal(JSON.parse(updated.content[0].text).title, 'Updated note')
+    const archive = await mcp(signed.access_token, {
+      name: 'update_record',
+      arguments: { id: note.id, changes: { trashed: true } },
+    })
+    assert(archive.isError)
+    const [reauthorize] = archive._meta['mcp/www_authenticate']
+    assert(reauthorize.includes('error="insufficient_scope"'))
+    assert(reauthorize.includes('records:delete'))
+    assert(reauthorize.includes('records:write'))
+    assert(reauthorize.includes('/.well-known/oauth-protected-resource/api/v1/mcp'))
+    assert.equal((await alice('records/' + note.id)).trashed, false)
+    const renewed = await client.call(
+      spec.token_endpoint,
+      new URLSearchParams({
+        ...(await signedClient(spec.token_endpoint)),
+        grant_type: 'refresh_token',
+        refresh_token: signed.refresh_token,
+        resource,
+      }),
+    )
+    assert.notEqual(renewed.refresh_token, signed.refresh_token)
+    await tools(renewed.access_token)
+    await alice('collaboration', { action: 'disconnect', client: web.client_id })
+    await tools(renewed.access_token, 401)
+    console.log(
+      'ChatGPT-style CIMD, private_key_jwt, scoped writes, reauthorization, refresh and disconnect passed',
+    )
+
     const consent = await alice.call(
       spec.authorization_endpoint + '?' + new URLSearchParams(params),
       undefined,
@@ -960,6 +1089,7 @@ try {
     })
     const callback = new URL(accepted.url ?? accepted.redirect_uri)
     assert.equal(callback.searchParams.get('state'), params.state)
+    assert.equal(callback.searchParams.get('iss'), spec.issuer)
     const exchange = new URLSearchParams({
       client_id,
       redirect_uri,
@@ -970,40 +1100,23 @@ try {
     })
     const issued = await client.call(spec.token_endpoint, exchange)
     assert(issued.refresh_token)
-    const tools = (token, status = 200) =>
-      client('mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, status, {
-        authorization: 'Bearer ' + token,
-        accept: 'application/json, text/event-stream',
-      })
-    const available = (await tools(issued.access_token)).result.tools.map((t) => t.name)
+    const readTools = (await tools(issued.access_token)).tools
+    assert(readTools.every((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint))
+    const available = readTools.map((t) => t.name)
     assert(available.includes('get_record') && !available.includes('create_record'))
     assert(!available.includes('search_records'))
     await setClient(null)
-    assert(!(await tools(issued.access_token)).result.tools.some((t) => t.name === 'search_records'))
+    assert(!(await tools(issued.access_token)).tools.some((t) => t.name === 'search_records'))
     await setClient(null, true)
     await tools(issued.access_token, 403)
     await setClient(null)
     console.log('OAuth client ceiling survived expansion; immediate blocking and resumption passed')
-    const getRecord = async (id) =>
-      (
-        await client(
-          'mcp',
-          {
-            jsonrpc: '2.0',
-            id: 2,
-            method: 'tools/call',
-            params: { name: 'get_record', arguments: { id } },
-          },
-          200,
-          {
-            authorization: 'Bearer ' + issued.access_token,
-            accept: 'application/json, text/event-stream',
-          },
-        )
-      ).result
+    const getRecord = (id) => mcp(issued.access_token, { name: 'get_record', arguments: { id } })
     assert.equal(JSON.parse((await getRecord(r.id)).content[0].text).title, edit.title)
     assert.equal(JSON.parse((await getRecord(r.id)).content[0].text).body, '')
-    assert.equal((await getRecord(hidden.id)).isError, true)
+    const denied = await getRecord(hidden.id)
+    assert.equal(denied.isError, true)
+    assert(!denied._meta?.['mcp/www_authenticate'])
     const task = await alice('records', { kind: 'tasks', title: 'Outside kind' })
     await alice('collaboration/' + task.id, { action: 'move', space: space.id, inherit: true })
     assert.equal((await getRecord(task.id)).isError, true)

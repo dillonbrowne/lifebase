@@ -42,7 +42,7 @@ pnpm build
 pnpm test:unit
 ```
 
-The database suite runs only with a separate database whose name ends in `_integration`. Use a test database role with `CREATEDB`: the account suite creates and drops isolated databases for account and OIDC-only runs. It uses a signed loopback OIDC issuer, SMTP capture and a fixture for the CIMD network response. The browser suite edits and restores a **disposable seeded workspace**. It uses installed Google Chrome through Playwright.
+The database suite runs only with a separate database whose name ends in `_integration`. Use a test database role with `CREATEDB`: the account suite creates and drops isolated databases for account and OIDC-only runs. It uses a signed loopback OIDC issuer, SMTP capture and fixtures for CIMD and client signing keys. `pnpm test:access` exercises DCR and a ChatGPT-style signed CIMD connection through consent, MCP calls, refresh and revocation. The browser suite edits and restores a **disposable seeded workspace**. It uses installed Google Chrome through Playwright.
 
 ```sh
 docker exec lifebase-dev-pg createdb -U postgres lifebase_integration

@@ -42,6 +42,14 @@ const env = process.env
 export const origin = runtime.origin
 export const resource = origin + '/api/v1/mcp'
 const issuer = origin + '/api/auth'
+const resourceMetadata = '/.well-known/oauth-protected-resource/api/v1/mcp'
+export function mcpChallenge(
+  error?: 'invalid_token' | 'insufficient_scope',
+  requested: string[] = ['records:read'],
+) {
+  const scope = scopes.filter((s) => requested.includes(s)).join(' ')
+  return `Bearer resource_metadata="${origin}${resourceMetadata}", scope="${scope}"${error ? `, error="${error}"` : ''}`
+}
 export const digest = (v: string) => createHash('sha256').update(v).digest('hex')
 type Settings = Awaited<ReturnType<typeof authentication>>
 const database = new Pool({
@@ -512,13 +520,13 @@ async function initialize(settings: Settings) {
       oauthProvider({
         loginPage: '/sign-in',
         consentPage: '/consent',
-        scopes,
+        scopes: [...scopes],
         requireOpenId: false,
         resources: [resource],
         clientRegistrationDefaultResources: [resource],
         clientRegistrationAllowedResources: [resource],
         clientRegistrationDefaultScopes: ['records:read', 'objects:read', 'search:read'],
-        clientRegistrationAllowedScopes: scopes,
+        clientRegistrationAllowedScopes: [...scopes],
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: env['LIFEBASE_MCP_DCR'] !== 'false',
         clientRegistrationRequirePKCE: true,
@@ -645,7 +653,7 @@ const consent = z.object({
   permissions: credentialOptions.optional(),
 })
 export function identityEndpoints() {
-  app.all('/.well-known/oauth-protected-resource/api/v1/mcp', (c) =>
+  app.all(resourceMetadata, (c) =>
     c.json({
       resource,
       authorization_servers: [issuer],

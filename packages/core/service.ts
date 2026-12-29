@@ -72,6 +72,7 @@ import { valueText } from '../contracts/structured'
 import { moduleSchema, planModule, ModuleConflict } from '../module-sdk'
 import type { z } from 'zod'
 import type { query } from '../contracts'
+import type { Scope } from '../permissions/scopes'
 
 import { validatePosting } from './finance'
 import { refs } from '../contracts/finance'
@@ -83,6 +84,14 @@ export class Problem extends Error {
     readonly status: 400 | 401 | 404 | 409 | 403 | 429 | 503 = 400,
   ) {
     super(message)
+  }
+}
+export class MissingScope extends Problem {
+  constructor(
+    message: string,
+    readonly scope: Scope,
+  ) {
+    super(message, 403)
   }
 }
 export async function metadata(client: Tx | typeof db = db, internal = false) {
@@ -468,7 +477,7 @@ async function write(
     throw new Problem('This page changed elsewhere. Reload before saving.', 409)
   if (old && !principal().job) {
     if (p.trashed !== undefined && !allowed('records:delete'))
-      throw new Problem('Deletion scope required', 403)
+      throw new MissingScope('Deletion scope required', 'records:delete')
     if (p.favorite !== undefined) {
       if (p.favorite)
         await tx.execute(sql`insert into stars(record) values(${old.id}) on conflict do nothing`)
@@ -560,7 +569,8 @@ async function write(
   changes?.push(r.id)
   w.records = [r, ...w.records.filter((x) => x.id !== id)]
   for (const { title, kind, status, due } of tasks) {
-    if (!allowed('records:create')) throw new Problem('Task creation scope required', 403)
+    if (!allowed('records:create'))
+      throw new MissingScope('Task creation scope required', 'records:create')
     requireAction('records.create', kind)
     const task = fresh({
       title,
@@ -584,7 +594,8 @@ async function write(
     old.data[status] !== 'Done' &&
     r.data[status] === 'Done'
   ) {
-    if (!allowed('records:create')) throw new Problem('Task creation scope required', 403)
+    if (!allowed('records:create'))
+      throw new MissingScope('Task creation scope required', 'records:create')
     requireAction('records.create', r.kind)
     if (rule(r.kind)?.readFields || rule(r.kind)?.writeFields || guardFor(def))
       throw new Problem('Recurrence requires full task fields', 403)

@@ -5,33 +5,13 @@ import { initial } from '../core/seed'
 import { type Entry, type Definition, type Settings, settings, viewEnabled } from '../contracts'
 import { Problem } from '../core/service'
 import { permits, project, globalPermission, fieldAllowed } from './policy'
+import { scopeFor, type Scope } from './scopes'
 
 export const grants = ['none', 'view', 'comment', 'edit', 'manage', 'owner'] as const
-export const scopes = [
-  'records:read',
-  'records:write',
-  'records:create',
-  'records:update',
-  'records:archive',
-  'mcp:code',
-  'views:write',
-  'schema:read',
-  'schema:write',
-  'records:delete',
-  'objects:read',
-  'objects:write',
-  'search:read',
-  'offline_access',
-]
-export function allowed(scope: string) {
-  const p = principal()
-  return (
-    !p.scopes ||
-    p.scopes.includes(scope) ||
-    (['records:create', 'records:update'].includes(scope) && p.scopes.includes('records:write')) ||
-    (scope === 'records:delete' && p.scopes.includes('records:archive')) ||
-    (scope.startsWith('objects:') && p.scopes.includes(scope.replace('objects:', 'schema:')))
-  )
+export { scopes } from './scopes'
+export function allowed(scope: Scope) {
+  const { scopes } = principal()
+  return !scopes || scopes.includes(scopeFor(scope, scopes))
 }
 export function administrator() {
   return ['owner', 'admin'].includes(principal().role)

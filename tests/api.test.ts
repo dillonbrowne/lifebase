@@ -4,6 +4,8 @@ import { definition, record, workspace, hit, day } from '../packages/contracts'
 import { property, object, copyModule } from '../packages/module-sdk'
 import { routine } from '../packages/module-sdk/training'
 import { rowsOf } from '../packages/contracts/training'
+import { codeNames, toolNames } from '../packages/operations/registry'
+import { scopes } from '../packages/permissions/scopes'
 
 // Use an isolated database; never clear the operator's live workspace.
 const url = process.env['TEST_DATABASE_URL']
@@ -386,6 +388,167 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
     expect(res.status).toBe(200)
     return z.object({ secret: z.string() }).parse(await res.json()).secret
   }
+  async function mcp(token: string, params?: { name: string; arguments: unknown }) {
+    const response = await app.request('http://localhost/api/v1/mcp', {
+      method: 'POST',
+      headers: {
+        ...headers,
+        accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: params ? 'tools/call' : 'tools/list',
+        params: params ?? {},
+      }),
+    })
+    expect(response.status).toBe(200)
+    return z.object({ result: z.unknown() }).parse(await response.json()).result
+  }
+  const summary = z.object({
+    name: z.string(),
+    title: z.string().trim().min(1),
+    description: z.string().trim().min(1),
+    annotations: z.object({
+      readOnlyHint: z.boolean(),
+      destructiveHint: z.boolean(),
+      idempotentHint: z.boolean(),
+      openWorldHint: z.literal(false),
+    }),
+  })
+  const schemes = z
+    .array(z.object({ type: z.literal('oauth2'), scopes: z.array(z.enum(scopes)).min(1) }))
+    .length(1)
+  const status = z.string().trim().min(1).max(64)
+  const descriptor = summary.extend({
+    inputSchema: z.object({
+      type: z.literal('object'),
+      properties: z.record(z.string(), z.object({ description: z.string().trim().min(1) })),
+    }),
+    securitySchemes: schemes,
+    _meta: z.object({
+      securitySchemes: schemes,
+      'openai/toolInvocation/invoking': status,
+      'openai/toolInvocation/invoked': status,
+    }),
+  })
+  async function listTools(token: string) {
+    const { tools } = z.object({ tools: z.array(descriptor) }).parse(await mcp(token))
+    for (const tool of tools) expect(tool._meta.securitySchemes).toEqual(tool.securitySchemes)
+    return tools
+  }
+  async function callTool(token: string, name: string, args: unknown) {
+    return z
+      .object({
+        isError: z.boolean().optional(),
+        content: z.array(z.object({ text: z.string() })),
+      })
+      .parse(await mcp(token, { name, arguments: args }))
+  }
+  it('publishes complete connector metadata and distinguishes reads, additions and replacements', async () => {
+    const { secret } = z
+      .object({ secret: z.string() })
+      .parse(await (await call('keys', { label: 'Schema ' + sample, scope: 'schema' })).json())
+    const tools = await listTools(secret)
+    expect(tools.map((t) => t.name).sort()).toEqual(Object.values(toolNames).sort())
+    expect(
+      tools
+        .filter((t) => !t.annotations.readOnlyHint)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(['create_record', 'define_object', 'run_module', 'update_record'])
+    expect(
+      tools
+        .filter((t) => t.annotations.destructiveHint)
+        .map((t) => t.name)
+        .sort(),
+    ).toEqual(['define_object', 'update_record'])
+    for (const tool of tools) expect(tool.annotations.idempotentHint).toBe(tool.annotations.readOnlyHint)
+    expect(tools.find((t) => t.name === 'run_module')?.securitySchemes[0]?.scopes).toEqual([
+      'records:read',
+      'objects:read',
+      'records:create',
+    ])
+  })
+  it.runIf(process.env['LIFEBASE_SANDBOX'])(
+    'derives execute risk from the permitted methods and describes every Code Mode method',
+    async () => {
+      const code = (allow: string[], global: string[] = []) =>
+        issue({
+          interfaces: ['code'],
+          policy: {
+            global: ['mcp.code', ...global],
+            objects: ['notes', 'standards', 'checklist_templates', 'checklists'].map((kind) => ({
+              kind,
+              allow: ['schema.read', 'records.read', ...allow],
+            })),
+          },
+        })
+      const check = async (token: string, readOnlyHint: boolean, destructiveHint: boolean) => {
+        const tools = await listTools(token)
+        expect(tools.map((t) => t.name).sort()).toEqual(['execute', 'search'])
+        for (const tool of tools) expect(tool.securitySchemes[0]?.scopes).toEqual(['mcp:code'])
+        expect(tools.find((t) => t.name === 'search')?.annotations).toMatchObject({
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+        })
+        expect(tools.find((t) => t.name === 'execute')?.annotations).toMatchObject({
+          readOnlyHint,
+          destructiveHint,
+          idempotentHint: readOnlyHint,
+        })
+      }
+      await check(await code([]), true, false)
+      await check(await code(['records.create']), false, false)
+      const full = await code(
+        [
+          'records.create',
+          'records.update',
+          'records.archive',
+          'records.restore',
+          'search.read',
+          'views.read',
+          'views.create',
+          'views.delete',
+          'schema.fields.create',
+        ],
+        ['dashboards.manage'],
+      )
+      await check(full, false, true)
+      const found = await callTool(full, 'search', {})
+      const methods = z
+        .array(summary.extend({ changes: z.boolean() }))
+        .parse(JSON.parse(found.content[0]?.text ?? 'null'))
+      expect(methods.map((m) => m.name).sort()).toEqual(Object.values(codeNames).sort())
+      for (const m of methods) expect(m.changes).toBe(!m.annotations.readOnlyHint)
+      expect(
+        methods
+          .filter((m) => m.annotations.destructiveHint)
+          .map((m) => m.name)
+          .sort(),
+      ).toEqual([
+        'dashboard.save',
+        'objects.define',
+        'records.archive',
+        'records.update',
+        'views.delete',
+        'views.save',
+      ])
+      const exact = await callTool(full, 'search', { name: 'records.update' })
+      expect(JSON.parse(exact.content[0]?.text ?? 'null')).toMatchObject([
+        {
+          changes: true,
+          input: {
+            properties: {
+              changes: { properties: { version: { description: expect.stringMatching(/stale/) } } },
+            },
+          },
+        },
+      ])
+    },
+  )
   it('bounds grants, preserves hidden fields, enforces live reductions and rejects stale blueprints', async () => {
     const title = 'visible-' + sample
     const body = 'hidden-' + sample
@@ -573,35 +736,8 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
         },
         interfaces: ['code'],
       }
-      const { secret } = z
-        .object({ secret: z.string() })
-        .parse(
-          await (await call('keys', { scope: 'custom', label: 'Code ' + sample, permissions })).json(),
-        )
-      async function tool(name: string, args: unknown) {
-        const response = await app.request('http://localhost/api/v1/mcp', {
-          method: 'POST',
-          headers: {
-            ...headers,
-            accept: 'application/json, text/event-stream',
-            Authorization: `Bearer ${secret}`,
-          },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'tools/call',
-            params: { name, arguments: args },
-          }),
-        })
-        return z
-          .object({
-            result: z.object({
-              isError: z.boolean().optional(),
-              content: z.array(z.object({ text: z.string() })),
-            }),
-          })
-          .parse(await response.json()).result
-      }
+      const secret = await issue(permissions)
+      const tool = (name: string, args: unknown) => callTool(secret, name, args)
       const search = await tool('search', { query: 'records' })
       expect(search.content[0]?.text).toContain('records.create')
       expect(search.content[0]?.text).not.toContain('records.update')
@@ -1647,36 +1783,16 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       .parse(await (await call('keys', { label: sample, scope: 'read' })).json())
     expect((await call('records', { kind: 'notes', title: 'Denied' }, 'POST', secret)).status).toBe(403)
     expect((await call('ai/providers', undefined, 'GET', secret)).status).toBe(403)
-    const res = await app.request('http://localhost/api/v1/mcp', {
-      method: 'POST',
-      headers: {
-        ...headers,
-        Authorization: `Bearer ${secret}`,
-        Accept: 'application/json, text/event-stream',
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    const tools = await listTools(secret)
+    expect(tools.some((t) => t.name === 'search_records')).toBe(true)
+    expect(tools.every((t) => t.annotations.readOnlyHint)).toBe(true)
+    const result = await callTool(secret, 'query_records', {
+      kind,
+      sort: 'title',
+      desc: false,
+      filters: [],
     })
-    const text = await res.text()
-    expect(text).toContain('search_records')
-    expect(text).not.toContain('create_record')
-    const search = await app.request('http://localhost/api/v1/mcp', {
-      method: 'POST',
-      headers: {
-        ...headers,
-        Authorization: `Bearer ${secret}`,
-        Accept: 'application/json, text/event-stream',
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'tools/call',
-        params: { name: 'query_records', arguments: { kind, sort: 'title', desc: false, filters: [] } },
-      }),
-    })
-    const result = z
-      .object({ result: z.object({ content: z.array(z.object({ text: z.string() })) }) })
-      .parse(await search.json())
-    const rows = z.array(record).parse(JSON.parse(result.result.content[0]?.text ?? 'null'))
+    const rows = z.array(record).parse(JSON.parse(result.content[0]?.text ?? 'null'))
     expect(rows.map((x) => x.kind)).toEqual([kind])
     expect(rows[0]?.data['total']).toBe(50)
     const keys = z

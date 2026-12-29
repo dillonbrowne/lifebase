@@ -21,6 +21,7 @@ import {
   identity,
   identityEndpoints,
   mcpAccess,
+  mcpChallenge,
   origin,
 } from './identity'
 import { signedOut } from './access'
@@ -58,11 +59,7 @@ app.use('/api/*', async (c, next) => {
   const mcp = c.req.path === '/api/v1/mcp'
   const authorization = c.req.header('Authorization')
   const challenge = () => {
-    if (mcp)
-      c.header(
-        'WWW-Authenticate',
-        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/v1/mcp", scope="records:read"${authorization ? ', error="invalid_token"' : ''}`,
-      )
+    if (mcp) c.header('WWW-Authenticate', mcpChallenge(authorization ? 'invalid_token' : undefined))
   }
   if (
     (source &&

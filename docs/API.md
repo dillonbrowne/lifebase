@@ -39,11 +39,33 @@ Use authorization code with PKCE S256 and the full MCP URL as `resource` on auth
 
 Consent requires explicit object permissions. Offline access starts unchecked. Reconsent replaces the grant binding, so neither older access tokens nor tokens obtained via an older refresh grant can use the replacement.
 
+### Connect ChatGPT
+
+1. Set `LIFEBASE_URL` to the public HTTPS origin of your instance. In **Settings → Connected apps**, copy the full URL ending in `/api/v1/mcp`.
+2. Add a remote MCP app in ChatGPT with that URL and **OAuth**. Choose **Client ID Metadata Document (CIMD)** when offered. Lifebase discovers the HTTPS client document and supports both public clients and signed `private_key_jwt` assertions. **Dynamic Client Registration (DCR)** is also available by default. If `LIFEBASE_MCP_DCR=false`, use CIMD for a new connection without registration credentials.
+3. Sign in to Lifebase, check the workspace and choose both the requested scopes and the collections and fields the app can access. For read-only search, use `records:read` and `search:read` with read and search permission on the selected collections. Add `objects:read` and schema read permission to discover their fields.
+4. Check the tools ChatGPT discovers. If a tool is missing, check the requested scopes, object permissions and enabled modules. Reconnect to approve additional access, then refresh the tool list.
+
+`tools/list` includes a title, input help, OAuth scopes and ChatGPT progress messages for each permitted tool. Its `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` describe the possible effects of a call. Lifebase checks permissions again when running the tool.
+
+| Tools | Effect | OAuth scopes |
+| --- | --- | --- |
+| `list_objects` | Read collection definitions | `objects:read` |
+| `get_record`, `query_records` | Read records | `records:read` |
+| `search_records` | Search records | `records:read`, `search:read` |
+| `resolve_codex` | Read approved coding standards | `records:read`, `objects:read` |
+| `create_record` | Add a record | `records:create` |
+| `run_module` | Create a run, list, workout log or schedule | `records:read`, `objects:read`, `records:create` |
+| `update_record` | Can overwrite record content | `records:read`, `records:update` |
+| `define_object` | Can replace a collection definition | `objects:write` |
+
+`records:write` covers create and update. Changing `trashed` also needs `records:delete` or `records:archive` and the corresponding object permission. `schema:read` and `schema:write` are aliases for the object scopes. If a call needs another OAuth scope, the tool error includes `mcp/www_authenticate` for relinking. A workspace permission denial alone does not trigger a new OAuth prompt.
+
 ## Optional MCP Code Mode
 
 Set both `COMPOSE_PROFILES=code` and `LIFEBASE_SANDBOX=/run/lifebase/code.sock` in `.env`, then run `docker compose up -d --build --wait`. The runner uses a fresh QuickJS WASM context per execution, a read-only root filesystem, no network and a private Unix socket. The API holds credentials and performs database operations. For local development, run `LIFEBASE_SANDBOX="$PWD/.lifebase/code.sock" node apps/sandbox/runner.mjs` and start the API with the same socket setting.
 
-Grant `mcp.code` and the `code` interface; OAuth clients also require the `mcp:code` scope. Keep `mcp` enabled if the client needs classic tools too. `search` discovers permitted methods; `{"name":"records.query"}` returns the exact input schema. Example `execute` code with `records.read` on notes:
+Grant `mcp.code` and the `code` interface; OAuth clients also require the `mcp:code` scope. Keep `mcp` enabled if the client needs classic tools too. The read-only `search` tool lists permitted methods with their `changes` flag and annotations; `{"name":"records.query"}` also returns the exact input schema. `execute` is marked read-only only when all permitted methods are read-only, and potentially destructive if any method can overwrite or remove data. Example `execute` code with `records.read` on notes:
 
 ```js
 async () => {

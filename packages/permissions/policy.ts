@@ -218,7 +218,7 @@ async function latest(tenant: string, id: string) {
 }
 // Apply the same ceilings when issuing a credential and when authorizing
 // a request. A managed editor can receive explicit schema permissions.
-function roleLimits(role: string, managed: boolean, credential: boolean) {
+export function roleLimits(role: string, managed: boolean, credential: boolean) {
   const privileged = role === 'admin' || role === 'owner' || (role === 'editor' && managed)
   return {
     action: (cap: Action) => {

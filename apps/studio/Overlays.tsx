@@ -98,10 +98,12 @@ function SearchPanel() {
     { title: 'Help & feedback', fn: () => show('settings', 'Help & feedback') },
     { title: 'Report a bug', fn: () => show('bug') },
     { title: 'Request a feature', fn: () => show('feature') },
-    ...(can.instanceOwner
+    ...(can.studio && can.instanceOwner
       ? [{ title: 'System health', fn: () => show('settings', 'System health') }]
       : []),
-    ...(can.global('dashboards.manage') ? [{ title: 'Customize home', fn: () => show('layout') }] : []),
+    ...(can.studio && can.global('dashboards.manage')
+      ? [{ title: 'Customize home', fn: () => show('layout') }]
+      : []),
     { title: 'Open graph view', fn: () => go('graph') },
     ...w.objects
       .filter((d) => d.enabled)
@@ -247,14 +249,15 @@ function Assistant({ id }: { id: string }) {
       )}
       {!status?.chat && (
         <p>
-          Find related pages or extract tasks from checklists and “Todo:” lines. Connect a chat model in
-          Settings for generated answers.
+          Find related pages or extract tasks from checklists and “Todo:” lines.
+          {can.studio && can.admin && ' Connect a chat model in Settings for generated answers.'}
         </p>
       )}
       {answer && (
         <>
           <div className="response">{answer.text}</div>
-          {can.admin &&
+          {can.studio &&
+            can.admin &&
             answer.objects.map((d, i) => (
               <Button
                 key={d.slug}
@@ -407,7 +410,7 @@ export function Overlays() {
   if (!modal) return null
   if (
     (modal === 'assistant' && !can.global('ai.ask')) ||
-    (modal === 'layout' && !can.global('dashboards.manage'))
+    (modal === 'layout' && (!can.studio || !can.global('dashboards.manage')))
   )
     return null
   if (

@@ -15,6 +15,7 @@ import {
   ListChecks,
   Network,
   PanelLeftClose,
+  Plug,
   Plus,
   Search,
   Settings2,
@@ -104,6 +105,7 @@ function NavGroup({
   current,
   icon,
   add,
+  limit,
 }: {
   name: string
   items: Destination[]
@@ -111,8 +113,10 @@ function NavGroup({
   current: string
   icon?: ReactNode
   add?: boolean
+  limit?: number | undefined
 }) {
   const [open, setOpen] = useState(true)
+  const [all, setAll] = useState(false)
   if (!items.length && !add) return null
   if (compact && icon) {
     const selected = items.find((x) => x.key === current)
@@ -157,7 +161,15 @@ function NavGroup({
         </div>
       )}
       {(compact || open) &&
-        items.map((item) => <NavItem key={item.key} item={item} compact={compact} current={current} />)}
+        items
+          .filter((item, i) => !limit || all || compact || i < limit || item.key === current)
+          .map((item) => <NavItem key={item.key} item={item} compact={compact} current={current} />)}
+      {!compact && open && limit && items.length > limit && (
+        <Action className="nav" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? <ChevronDown /> : <ChevronRight />}
+          <span>{all ? 'Show fewer' : `All collections (${items.length})`}</span>
+        </Action>
+      )}
     </div>
   )
 }
@@ -276,7 +288,7 @@ export function Sidebar({
           {nav({ key: 'inbox', icon: <Inbox />, label: 'Inbox', count: inbox })}
           {can.dailyNote &&
             nav({ key: 'daily', icon: <CalendarDays />, label: 'Daily note', action: () => daily(w) })}
-          {nav({ key: 'graph', icon: <Network />, label: 'Graph view' })}
+          {can.studio && nav({ key: 'graph', icon: <Network />, label: 'Graph view' })}
           {directory &&
             nav({
               key: 'shared',
@@ -323,7 +335,8 @@ export function Sidebar({
             }))}
           />
           <NavGroup
-            name="Workspace"
+            name={can.studio ? 'Workspace' : 'Collections'}
+            limit={can.studio ? undefined : 6}
             compact={compact}
             current={current}
             add={can.design('')}
@@ -334,10 +347,21 @@ export function Sidebar({
             }))}
           />
         </div>
-        {can.instanceOwner && update && <UpdateNotice key={update} version={update} compact={compact} />}
+        {can.studio && can.instanceOwner && update && (
+          <UpdateNotice key={update} version={update} compact={compact} />
+        )}
         <div className="navFoot">
           {nav({ key: 'trash', icon: <Trash2 />, label: 'Trash' })}
-          {!compact &&
+          {!can.studio &&
+            directory &&
+            nav({
+              key: 'connections',
+              icon: <Plug />,
+              label: 'Connected apps',
+              action: () => show('settings', 'Connected apps'),
+            })}
+          {can.studio &&
+            !compact &&
             nav({
               key: 'help',
               icon: <CircleHelp />,
@@ -354,12 +378,15 @@ export function Sidebar({
             <Action
               aria-label={compact ? w.prefs.name : undefined}
               className="profile row"
-              onClick={() => show('settings')}
+              onClick={() => show('settings', 'General')}
             >
               <span className="avatar" aria-hidden data-initial={w.prefs.name[0]?.toUpperCase()} />
               {!compact && (
                 <>
-                  <strong>{w.prefs.name}</strong>
+                  <strong>
+                    {w.prefs.name}
+                    <small className="block">{can.studio ? 'Studio mode' : 'User mode'}</small>
+                  </strong>
                   <Ellipsis />
                 </>
               )}

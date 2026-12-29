@@ -27,7 +27,8 @@ import { api, client, run, refresh, useWorkspace } from './store'
 import { useDirectory } from './Sharing'
 import { useAuthentication, updateAuthentication } from './AuthenticationSettings'
 
-const useProfiles = () => useQuery({ queryKey: ['permissions'], queryFn: () => api.permissions() })
+export const useProfiles = () =>
+  useQuery({ queryKey: ['permissions'], queryFn: () => api.permissions() })
 async function reload() {
   await Promise.all(
     ['permissions', 'directory', 'agents', 'agentHistory', 'changes', 'audit'].map((key) =>
@@ -60,10 +61,12 @@ export function GrantEditor({
   value,
   onChange,
   scopes,
+  actions,
 }: {
   value: CredentialOptions
   onChange: (x: CredentialOptions) => void
   scopes?: string[] | undefined
+  actions?: readonly z.infer<typeof action>[] | undefined
 }) {
   const { data } = useProfiles()
   const directory = useDirectory()
@@ -86,6 +89,8 @@ export function GrantEditor({
           id={value.profile ?? ''}
           placeholder="Custom permissions"
           set={(profile) => {
+            // For app consent a profile is only a ceiling, never a bulk grant.
+            if (scopes) return onChange({ ...value, profile: profile || undefined })
             const policy = data.profiles.find((x) => x.id === profile)?.policy ?? blankPolicy()
             onChange({
               ...value,
@@ -101,11 +106,12 @@ export function GrantEditor({
       )}
       {selected && <small>The profile is the upper limit. You can narrow it below.</small>}
       <PermissionMatrix
-        objects={workspace.objects}
+        objects={scopes ? workspace.objects.filter((d) => d.enabled) : workspace.objects}
         spaces={directory.data?.spaces ?? []}
         value={current}
         onChange={change}
         scopes={scopes}
+        actions={actions}
       />
       {!scopes && (
         <Disclosure>

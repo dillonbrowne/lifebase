@@ -31,6 +31,7 @@ import { connection, rootDB, primaryTenant } from '../../packages/db'
 import { member, provision, scopes } from '../../packages/permissions'
 import { authorize, freeze } from '../../packages/permissions/policy'
 import { credentialOptions } from '../../packages/contracts/permissions'
+import { hasConsent, narrowConsent, scopeActions, scopeGlobals } from '../../packages/contracts/consent'
 import { authentication, checkRevision } from './authentication-settings'
 import { Problem } from '../../packages/core/service'
 import { clientAddress, ipAddress } from './client'
@@ -165,6 +166,11 @@ function passwordless({ ssoOnly, passkeys, magic }: Settings) {
           }
           if (input.action === 'email') {
             if (!magic || !smtp) throw denied()
+            const url = new URL('/sign-in', origin)
+            if (input.oauth_query && !input.invite && !input.owner) {
+              await consentQuery(input.oauth_query)
+              url.search = input.oauth_query
+            }
             const email = input.email
             const account = (await adapter.findUserByEmail(email))?.user.id ?? ''
             const inviteHash = input.invite ? digest(input.invite) : ''
@@ -185,7 +191,6 @@ function passwordless({ ssoOnly, passkeys, magic }: Settings) {
                 expiresAt: new Date(Date.now() + 600000),
                 value: JSON.stringify({ email, account, inviteHash, owner: input.owner?.name }),
               })
-              const url = new URL('/sign-in', origin)
               if (input.invite) url.searchParams.set('invite', input.invite)
               url.hash = 'confirm=' + token
               void createTransport(smtp)
@@ -760,6 +765,20 @@ export function identityEndpoints() {
       if (body.accept && !permissions) return fail(c, 403, 'Choose explicit permissions')
       if (body.accept && body.scope !== undefined && !body.scope.trim())
         return fail(c, 400, 'Select at least one permission.')
+      const accepted = request.scopes.filter((s) => !body.scope || body.scope.split(' ').includes(s))
+      if (body.accept && limits) {
+        const effective = await authorize(
+          { ...p, restrictions: limits, ...(kinds ? { kinds } : {}), ...(space ? { space } : {}) },
+          'mcp',
+        )
+        if (
+          !effective.policy ||
+          !hasConsent(
+            narrowConsent(effective.policy, scopeActions(accepted), scopeGlobals(accepted), []),
+          )
+        )
+          return fail(c, 400, 'Choose at least one permitted action.')
+      }
       if (
         space &&
         !(
@@ -780,7 +799,6 @@ export function identityEndpoints() {
         ),
       )
       if (response.ok && body.accept) {
-        const accepted = request.scopes.filter((s) => !body.scope || body.scope.split(' ').includes(s))
         await rootDB.execute(sql`insert into app_access(principal,client,tenant,space,kinds,scopes,restrictions,binding) values(${p.id},${request.client},${p.tenant},${space ?? null},${'{' + (kinds ?? []).join(',') + '}'}::text[],${'{' + accepted.join(',') + '}'}::text[],${limits ? JSON.stringify(limits) : null}::jsonb,${binding})
           on conflict(principal,client) do update set tenant=excluded.tenant,space=excluded.space,kinds=excluded.kinds,scopes=excluded.scopes,restrictions=excluded.restrictions,binding=excluded.binding,suspended=false,legacy_binding=false,created=now()`)
       }

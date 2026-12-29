@@ -1,13 +1,19 @@
 import { createContext, useContext } from 'react'
 import { isFinancial, selectFeature } from '../../packages/contracts/features'
 import type { Directory } from '../../packages/contracts/access'
-import type { Definition } from '../../packages/contracts'
+import type { Definition, StudioMode } from '../../packages/contracts'
 import type { Action, WorkspaceAction } from '../../packages/contracts/permissions'
 import { conversionChecks } from '../../packages/permissions/conversion'
 
 // A single snapshot for menus, drag targets, shortcuts, tables and the editor.
 // The server always rechecks the current grant on write.
-export function capabilities(account: boolean, d?: Directory, objects: Definition[] = []) {
+export function capabilities(
+  account: boolean,
+  d?: Directory,
+  objects: Definition[] = [],
+  mode: StudioMode = 'studio',
+) {
+  const studio = mode === 'studio'
   const owner = !account || d?.role === 'owner'
   const admin = owner || d?.administrator === true
   const writer = admin || d?.role === 'editor'
@@ -55,7 +61,8 @@ export function capabilities(account: boolean, d?: Directory, objects: Definitio
     rule(daily.slug)?.readFields?.includes(date) !== false
   )
   const design = (kind: string) =>
-    !d?.policy
+    studio &&
+    (!d?.policy
       ? admin
       : kind
         ? !!d.policy.objects
@@ -63,7 +70,7 @@ export function capabilities(account: boolean, d?: Directory, objects: Definitio
             ?.allow.some(
               (a) => (a.startsWith('schema.') && a !== 'schema.read') || a === 'layouts.manage',
             )
-        : d.policy.global.includes('schema.objects.create')
+        : d.policy.global.includes('schema.objects.create'))
   const owned = new Set(d?.editableOwned ?? (d?.policy ? [] : d?.owned))
   const writable = new Set(d?.editableShared)
   const managed = new Set(d?.manageableShared)
@@ -80,6 +87,7 @@ export function capabilities(account: boolean, d?: Directory, objects: Definitio
     admin && member.id !== d?.id && member.role !== 'owner' && (owner || member.role !== 'admin')
   const modify = (id: string) => edit(id) || (writer && !!d?.owned.includes(id))
   return {
+    studio,
     owner,
     admin,
     create,

@@ -236,7 +236,7 @@ try {
         const spec = (await app('/.well-known/oauth-authorization-server/api/auth')).data
         assert.equal(metadata.authorization_servers[0], spec.issuer)
         const redirect_uri = 'http://127.0.0.1:35100/callback'
-        const scope = 'records:read search:read offline_access'
+        const scope = 'records:read offline_access'
         const { client_id } = (
           await app(
             spec.registration_endpoint,
@@ -275,7 +275,10 @@ try {
         await label('Email').fill(email)
         await label('Password').fill(password)
         await button('Sign in').click()
-        await page.getByRole('checkbox', { name: 'Notes: Records read' }).check()
+        await button('Choose specific types').click()
+        await page.getByRole('heading', { name: 'What can this app read?' }).waitFor()
+        assert.equal(await page.getByRole('checkbox', { name: 'Search' }).count(), 0)
+        await page.getByRole('checkbox', { name: 'Notes', exact: true }).check()
         await button('Allow access').click()
         await page.waitForURL(redirect_uri + '**')
         const code = new URL(page.url()).searchParams.get('code')
@@ -296,7 +299,11 @@ try {
           authorization: 'Bearer ' + issued.access_token,
           accept: 'application/json, text/event-stream',
         })
-        assert(data.result.tools.some((tool) => tool.name === 'get_record'))
+        assert.deepEqual(data.result.tools.map((tool) => tool.name).sort(), [
+          'get_record',
+          'query_records',
+        ])
+        assert(!issued.refresh_token)
         await app('/api/v1/mcp', tools, 401, { authorization: 'Bearer oauth:opaque' })
         console.log(
           'MCP discovery, registration, browser approval, token and tools passed behind Access',

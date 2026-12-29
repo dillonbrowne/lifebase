@@ -4,8 +4,8 @@ Pages start private. Try sharing a single project before granting access to a wh
 
 ## Invite a collaborator
 
-1. In **Settings → Members**, invite the person to the right workspace. Choose a guest for someone who only needs selected pages.
-2. Send the invitation privately. It lasts seven days and the email address must match. Ask the recipient to select the shared workspace in the sidebar.
+1. In Studio mode, open **Settings → Members** and invite the person to the right workspace. Choose a guest for someone who only needs selected pages. The installation owner can also choose [shared-only access](ACCOUNTS.md#use-shared-workspaces-only).
+2. Send the invitation privately. It lasts seven days and the email address must match. Ask the recipient to sign in and select **Join workspace**.
 3. Open the project and choose **Share and discuss**. Give **Comment** access for feedback or **View** for reading. To edit, the person also needs a role that permits writing.
 4. Ask them to open the project. A linked note stays private unless they can access it separately. Check descendant access before sharing a parent.
 

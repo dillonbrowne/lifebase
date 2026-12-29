@@ -4,13 +4,17 @@ import { z } from '@hono/zod-openapi'
 import { db, rootDB, principal, primaryTenant } from '../../packages/db'
 import { conversionChecks } from '../../packages/permissions/conversion'
 import {
+  authorize,
+  roleLimits,
   canReadAllFields,
   permits,
   recordManagementActions,
   requireAction,
   rule,
 } from '../../packages/permissions/policy'
-import { Problem } from '../../packages/core/service'
+import { Problem, metadata } from '../../packages/core/service'
+import { scopeActions, scopeGlobals } from '../../packages/contracts/consent'
+import { policy } from '../../packages/contracts/permissions'
 import {
   createTenant,
   administrator,
@@ -24,6 +28,7 @@ import {
   consentInfo,
   directory,
   directoryCommand,
+  joinWorkspace,
   loginOptions,
   result,
   setup,
@@ -80,7 +85,9 @@ async function ensureTarget(target: string) {
 }
 async function list() {
   const p = principal()
-  const [me] = await db.execute(sql`select email,account_id from principals where id=lb_user()`)
+  const [me] = await db.execute(
+    sql`select email,account_id,personal_enabled from principals where id=lb_user()`,
+  )
   const manager = administrator() && !p.policy
   const account = !!me?.['account_id']
   const guest = p.role === 'guest'
@@ -88,7 +95,10 @@ async function list() {
     sql`select t.id,t.name,m.role from tenants t join active_members m on m.tenant=t.id where m.principal=lb_user() order by t.created`,
   )
   const members = await db.execute(
-    sql`select p.id,p.name,m.role,case when ${manager} then p.email else '' end email from members m join principals p on m.principal=p.id where m.tenant=lb_tenant() and (not ${guest} or p.id=lb_user()) order by p.name`,
+    sql`select p.id,p.name,m.role,case when ${manager} then p.email else '' end email,
+      case when ${p.id === 'local' && p.tenant === primaryTenant && manager && account} and p.account_id is not null
+        then p.personal_enabled end as "personalEnabled"
+      from members m join principals p on m.principal=p.id where m.tenant=lb_tenant() and (not ${guest} or p.id=lb_user()) order by p.name`,
   )
   const spaces = await db.execute(
     sql`select id,name from directory where kind='space' and (${manager} or exists(select 1 from grants g where g.resource=directory.id and g.target in(select lb_targets()) and (g.expires is null or g.expires>now()))) order by name`,
@@ -112,7 +122,7 @@ async function list() {
   )
   const invites = manager
     ? await rootDB.execute(
-        sql`select email,role,expires::text from invitations where tenant=${p.tenant} and expires>now()`,
+        sql`select email,role,expires::text,shared_only as "sharedOnly" from invitations where tenant=${p.tenant} and expires>now()`,
       )
     : []
   const audit = manager
@@ -131,18 +141,19 @@ async function list() {
     guest || p.policy
       ? []
       : await rootDB.execute(
-          sql`select r.id,r.value->>'title' title,t.name as source from grants g join records r on g.resource=r.id and g.tenant=r.tenant join tenants t on t.id=r.tenant where g.target=${'workspace:' + p.tenant} and (g.expires is null or g.expires>now()) and r.value->>'trashed'='false'`,
+          sql`select r.id,r.value->>'title' title,t.name as source from grants g join records r on g.resource=r.id and g.tenant=r.tenant join tenants t on t.id=r.tenant join available_workspaces w on w.id=r.tenant where g.target=${'workspace:' + p.tenant} and (g.expires is null or g.expires>now()) and r.value->>'trashed'='false'`,
         )
   return directory.parse({
     ...p,
     account,
+    personalEnabled: me?.['personal_enabled'],
     administrator: manager,
     invitationsEnabled: (await authentication()).registration !== 'disabled',
     instanceOwner: p.id === 'local' && p.tenant === primaryTenant,
     email: me?.['email'],
     mcp: resource,
     workspaces,
-    members,
+    members: members.map((m) => ({ ...m, personalEnabled: m['personalEnabled'] ?? undefined })),
     spaces: spaces.filter((x) => !p.policy?.spaces || p.policy.spaces.includes(String(x['id']))),
     groups,
     notices,
@@ -165,6 +176,65 @@ async function list() {
 }
 import { nextReminder } from '../../packages/core/reminders'
 import { repeatReminder } from '../../packages/contracts/access'
+async function acceptInvitation(id: string, token: string) {
+  await rootDB.transaction(async (tx) => {
+    const [user] = await tx.execute<{ email: string }>(
+      sql`select email from principals where id=${id} and account_id is not null and not disabled for update`,
+    )
+    if (!user) throw denied()
+    const [invite] = await tx.execute<{ tenant: string; role: string; shared_only: boolean }>(
+      sql`delete from invitations i where hash=${digest(token)} and email=${user.email} and expires>now()
+        and exists(select from active_members m where m.principal=i.creator and m.tenant=i.tenant and m.role in ('owner','admin'))
+        returning tenant,role,shared_only`,
+    )
+    if (!invite) throw new Problem('Invitation expired, already used, or addressed to another account.')
+    const added = await tx.execute(
+      sql`insert into members values(${invite.tenant},${id},${invite.role}) on conflict do nothing returning tenant`,
+    )
+    if (!added.length) throw new Problem('You are already a member of this workspace.')
+    await tx.execute(sql`update principals set active=${invite.tenant},
+      personal_enabled=personal_enabled and not ${invite.shared_only} where id=${id}`)
+    await tx.execute(
+      sql`update workspace set generation=gen_random_uuid() where tenant=${invite.tenant}`,
+    )
+    await tx.execute(
+      sql`insert into access_log(tenant,actor,event) values(${invite.tenant},${id},'accept')`,
+    )
+  })
+}
+
+function instanceOwner() {
+  const p = principal()
+  return (
+    p.id === 'local' && p.tenant === primaryTenant && p.role === 'owner' && !p.credential && !p.policy
+  )
+}
+
+async function changePersonal(input: Extract<DirectoryCommand, { action: 'personal' }>) {
+  if (!instanceOwner() || !(await claimed())) throw denied()
+  await rootDB.transaction(async (tx) => {
+    const [target] = await tx.execute<{ personal_enabled: boolean }>(
+      sql`select p.personal_enabled from principals p join members m on m.principal=p.id
+        where p.id=${input.user} and m.tenant=${primaryTenant} and p.account_id is not null for update of p,m`,
+    )
+    if (!target) throw denied()
+    if (input.sharedName) {
+      if (input.user !== 'local' || input.enabled) throw denied()
+      await tx.execute(sql`update tenants set name=${input.sharedName} where id=${primaryTenant}`)
+    }
+    if (target.personal_enabled === input.enabled) return
+    // Preserve private data and credentials. Disabling removes their active
+    // membership; restoring an invitee without a private tenant creates one.
+    if (input.enabled) {
+      const prior =
+        await tx.execute(sql`select 1 from members m where m.principal=${input.user} and m.role='owner'
+        and not exists(select from shared_workspaces t where t.id=m.tenant) limit 1`)
+      if (!prior.length) await createTenant(input.user, 'Personal', tx)
+    }
+    await tx.execute(sql`update principals set personal_enabled=${input.enabled} where id=${input.user}`)
+  })
+}
+
 async function command(input: DirectoryCommand, at?: number) {
   const p = principal()
   if (p.policy && !['switch', 'accept', 'disconnect', 'seen', 'create'].includes(input.action))
@@ -190,14 +260,17 @@ async function command(input: DirectoryCommand, at?: number) {
       }
     })
   } else if (input.action === 'accept') {
-    const [joined] =
-      await rootDB.execute(sql`with invitation as (delete from invitations where hash=${digest(input.token)} and expires>now() and email=(select email from principals where id=${p.id}) returning tenant,role)
-    insert into members select tenant,${p.id},role from invitation on conflict do nothing returning tenant`)
-    if (!joined) throw new Problem('Invitation expired, already used, or addressed to another account.')
-    await rootDB.execute(sql`update principals set active=${joined['tenant']} where id=${p.id}`)
+    await acceptInvitation(p.id, input.token)
+    return { ok: true as const }
+  } else if (input.action === 'personal') {
+    await changePersonal(input)
   } else if (input.action === 'create' || input.action === 'switch') {
     if (!(await claimed()) && p.id === 'local') throw new Problem('Create an owner account first.')
     await rootDB.transaction(async (tx) => {
+      const [user] = await tx.execute<{ personal_enabled: boolean }>(
+        sql`select personal_enabled from principals where id=${p.id} for update`,
+      )
+      if (input.action === 'create' && !user?.personal_enabled) throw denied()
       const tenant = input.action === 'create' ? await createTenant(p.id, input.name, tx) : input.tenant
       const rows = await tx.execute(
         sql`update principals set active=${tenant} where id=${p.id} and exists(select 1 from active_members where principal=${p.id} and tenant=${tenant}) returning id`,
@@ -208,12 +281,14 @@ async function command(input: DirectoryCommand, at?: number) {
     admin()
     switch (input.action) {
       case 'invite': {
+        if (input.sharedOnly && !instanceOwner()) throw denied()
         if ((await authentication()).registration === 'disabled')
           throw new Problem('Invitations disabled')
         if (p.role !== 'owner' && input.role === 'admin') throw denied()
         const token = secret()
         await rootDB.execute(
-          sql`insert into invitations values(${digest(token)},${p.tenant},${input.email.toLowerCase()},${input.role},now()+interval '7 days',${p.id})`,
+          sql`insert into invitations(hash,tenant,email,role,expires,creator,shared_only)
+            values(${digest(token)},${p.tenant},${input.email.toLowerCase()},${input.role},now()+interval '7 days',${p.id},${input.sharedOnly ?? false})`,
         )
         url = origin + '/?invite=' + token
         break
@@ -569,6 +644,19 @@ app.openapi(
   },
 )
 app.openapi(
+  route('joinWorkspace', 'Accounts', 'Accept an invitation using a signed-in account', 'owner', {
+    method: 'post',
+    path: base + '/account/join',
+    request: body(joinWorkspace),
+    responses: ok(success),
+  }),
+  async (c) => {
+    if (!c.var.joining) throw denied()
+    await acceptInvitation(c.var.joining, c.req.valid('json').token)
+    return c.json({ ok: true as const }, 200)
+  },
+)
+app.openapi(
   route('collaboration', 'Sharing', 'Read my workspaces, groups, spaces and notifications', 'owner', {
     method: 'get',
     path,
@@ -610,7 +698,38 @@ app.openapi(
     request: body(z.object({ query: z.string() })),
     responses: ok(consentInfo),
   }),
-  async (c) => c.json(await consentQuery(c.req.valid('json').query), 200),
+  async (c) => {
+    const request = await consentQuery(c.req.valid('json').query)
+    const [client] = await rootDB.execute<{ name: string | null }>(
+      sql`select name from "oauthClient" where "clientId"=${request.client}`,
+    )
+    const p = principal()
+    const limits = roleLimits(p.role, !!p.policy, true)
+    const app = await authorize({ ...p, client: request.client })
+    const actions = scopeActions(request.scopes).filter(limits.action)
+    const ceiling = policy.parse({
+      records: app.policy?.records,
+      spaces: app.policy?.spaces,
+      objects: (await metadata()).objects
+        .filter((d) => d.enabled)
+        .map(({ slug }) => {
+          const rule = app.policy?.objects.find((row) => row.kind === slug)
+          return {
+            kind: slug,
+            allow: actions.filter((a) => permits(a, slug, app)),
+            readFields: rule?.readFields,
+            writeFields: rule?.writeFields,
+          }
+        }),
+      global: scopeGlobals(request.scopes).filter(
+        (a) =>
+          limits.global(a) &&
+          (!app.policy || app.policy.global.includes(a)) &&
+          (a !== 'mcp.code' || !!process.env['LIFEBASE_SANDBOX']),
+      ),
+    })
+    return c.json({ ...request, name: client?.name ?? undefined, ceiling }, 200)
+  },
 )
 app.openapi(
   route('readShared', 'Sharing', 'Read an expiring link without following related pages', 'public', {
@@ -621,7 +740,7 @@ app.openapi(
   }),
   async (c) => {
     const [row] = await rootDB.execute(
-      sql`select value from share_links s join records r on r.id=s.record and s.tenant=r.tenant where hash=${digest(c.req.valid('json').token)} and expires>now() and value->>'trashed'='false'`,
+      sql`select value from share_links s join records r on r.id=s.record and s.tenant=r.tenant join available_workspaces w on w.id=r.tenant where hash=${digest(c.req.valid('json').token)} and expires>now() and value->>'trashed'='false'`,
     )
     if (!row) throw new Problem('Link unavailable', 404)
     return c.json(sharedPage.parse(row['value']), 200)
@@ -636,7 +755,7 @@ app.openapi(
   }),
   async (c) => {
     const [row] = await rootDB.execute(
-      sql`select r.value,coalesce(g.level=3 and g.mapping->>'source'=r.kind and exists(select from object_types where tenant=${principal().tenant} and slug=g.mapping->>'destination'),false) editable from grants g join records r on g.resource=r.id and g.tenant=r.tenant where r.id=${c.req.valid('param').id} and g.target=${'workspace:' + principal().tenant} and (g.expires is null or g.expires>now()) and r.value->>'trashed'='false'`,
+      sql`select r.value,coalesce(g.level=3 and g.mapping->>'source'=r.kind and exists(select from object_types where tenant=${principal().tenant} and slug=g.mapping->>'destination'),false) editable from grants g join records r on g.resource=r.id and g.tenant=r.tenant join available_workspaces w on w.id=r.tenant where r.id=${c.req.valid('param').id} and g.target=${'workspace:' + principal().tenant} and (g.expires is null or g.expires>now()) and r.value->>'trashed'='false'`,
     )
     if (!row || principal().role === 'guest') throw new Problem('Page unavailable', 404)
     return c.json(
@@ -663,6 +782,7 @@ app.openapi(
     await rootDB.transaction(async (tx) => {
       const [grant] = await tx.execute<{ tenant: string; version: number }>(sql`
       select r.tenant,(r.value->>'version')::int as version from grants g join records r on r.id=g.resource and r.tenant=g.tenant
+       join available_workspaces w on w.id=r.tenant
       join object_types t on t.tenant=${p.tenant} and t.slug=g.mapping->>'destination'
       join active_members m on m.tenant=t.tenant and m.principal=${p.id} and m.role in ('owner','admin','editor')
       where g.target=${'workspace:' + p.tenant} and g.level=3 and (g.expires is null or g.expires>now()) and r.id=${id}

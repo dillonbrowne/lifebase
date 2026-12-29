@@ -2,7 +2,14 @@ import { sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { db, rootDB, principal, scoped, primaryTenant, type Principal, type Tx } from '../db'
 import { initial } from '../core/seed'
-import { type Entry, type Definition, type Settings, settings, viewEnabled } from '../contracts'
+import {
+  type Entry,
+  type Definition,
+  type Settings,
+  type StudioMode,
+  settings,
+  viewEnabled,
+} from '../contracts'
 import { Problem } from '../core/service'
 import { permits, project, globalPermission, fieldAllowed } from './policy'
 import { scopeFor, type Scope } from './scopes'
@@ -86,9 +93,14 @@ export async function provision(account: { id: string; name: string; email: stri
       sql`select id from principals where account_id=${account.id}`,
     )
     if (prior) return prior.id
-    await tx.execute(
-      sql`insert into principals(id,account_id,name,email) values(${account.id},${account.id},${account.name},${account.email.toLowerCase()})`,
+    const email = account.email.toLowerCase()
+    const [created] = await tx.execute<{ personal_enabled: boolean }>(
+      sql`insert into principals(id,account_id,name,email,personal_enabled)
+        values(${account.id},${account.id},${account.name},${email},not exists(
+          select from invitations where email=${email} and expires>now() and shared_only and creator='local'))
+        returning personal_enabled`,
     )
+    if (!created?.personal_enabled) return account.id
     const tenant = await createTenant(account.id, 'Personal', tx)
     await tx.execute(sql`update principals set active=${tenant} where id=${account.id}`)
     return account.id
@@ -96,7 +108,7 @@ export async function provision(account: { id: string; name: string; email: stri
 }
 export async function eachTenant<T>(work: () => Promise<T>, job = true) {
   const tenants = await rootDB.execute<{ id: string; tenant: string }>(
-    sql`select distinct on(tenant) principal as id,tenant from members where role='owner' order by tenant,principal`,
+    sql`select distinct on(tenant) principal as id,tenant from active_members where role='owner' order by tenant,principal`,
   )
   const out: T[] = []
   for (const p of tenants) out.push(await scoped({ ...p, role: 'owner', job }, work))
@@ -151,9 +163,18 @@ export async function personalSettings(
       administrator() && globalPermission('automations.manage') && !principal().policy ? base.rules : [],
   })
 }
+// Change only the mode, even if another tab saved appearance or a dashboard meanwhile.
+export async function setDesktopMode(mode: StudioMode, defaults: Settings['prefs']) {
+  await db.execute(sql`insert into personal(prefs) values(${JSON.stringify({ ...defaults, desktopMode: mode })}::jsonb)
+    on conflict(tenant,principal) do update set prefs=coalesce(personal.prefs,excluded.prefs) || jsonb_build_object('desktopMode',${mode}::text)`)
+  await db.execute(sql`update workspace set generation=gen_random_uuid()`)
+}
 export async function setPersonal(patch: Partial<Settings>) {
   await db.execute(sql`insert into personal(prefs,views) values(${JSON.stringify(patch.prefs) ?? null}::jsonb,${JSON.stringify(patch.views) ?? null}::jsonb)
-  on conflict(tenant,principal) do update set prefs=coalesce(excluded.prefs,personal.prefs),views=coalesce(excluded.views,personal.views)`)
+  on conflict(tenant,principal) do update set prefs=case
+    when excluded.prefs is null then personal.prefs
+    when personal.prefs ? 'desktopMode' then excluded.prefs || jsonb_build_object('desktopMode',personal.prefs->'desktopMode')
+    else excluded.prefs end,views=coalesce(excluded.views,personal.views)`)
   await db.execute(sql`update workspace set generation=gen_random_uuid()`)
 }
 export async function present(rows: Entry[], client: Tx | typeof db = db, defs?: Definition[]) {

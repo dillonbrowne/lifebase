@@ -790,7 +790,7 @@ export function Sync() {
         )
       })}
       {connections(data?.filter((x) => !x.device) ?? [])}
-      {can.admin && groups.data && (
+      {can.studio && can.admin && groups.data && (
         <Disclosure>
           <DisclosureTitle>Workspace sync policy</DisclosureTitle>
           <Button

@@ -925,6 +925,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation using a signed-in account
+         * @description Minimum access: owner.
+         */
+        post: operations["joinWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/collaboration": {
         parameters: {
             query?: never;
@@ -3558,6 +3578,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         prefs: {
+                            /** @enum {string} */
+                            desktopMode?: "user" | "studio";
                             name: string;
                             /** @enum {string} */
                             theme: "Light" | "Dark" | "System";
@@ -6889,6 +6911,8 @@ export interface operations {
             content: {
                 "application/json": {
                     prefs: {
+                        /** @enum {string} */
+                        desktopMode?: "user" | "studio";
                         name: string;
                         /** @enum {string} */
                         theme: "Light" | "Dark" | "System";
@@ -7089,6 +7113,8 @@ export interface operations {
             content: {
                 "application/json": {
                     prefs?: {
+                        /** @enum {string} */
+                        desktopMode?: "user" | "studio";
                         name: string;
                         /** @enum {string} */
                         theme: "Light" | "Dark" | "System";
@@ -7179,6 +7205,8 @@ export interface operations {
                         field: string;
                         enabled: boolean;
                     }[];
+                    /** @enum {string} */
+                    desktopMode?: "user" | "studio";
                 };
             };
         };
@@ -8214,6 +8242,8 @@ export interface operations {
                 "application/json": {
                     workspace: {
                         prefs: {
+                            /** @enum {string} */
+                            desktopMode?: "user" | "studio";
                             name: string;
                             /** @enum {string} */
                             theme: "Light" | "Dark" | "System";
@@ -8528,6 +8558,8 @@ export interface operations {
                 "application/json": {
                     workspace: {
                         prefs: {
+                            /** @enum {string} */
+                            desktopMode?: "user" | "studio";
                             name: string;
                             /** @enum {string} */
                             theme: "Light" | "Dark" | "System";
@@ -10407,6 +10439,116 @@ export interface operations {
             };
         };
     };
+    joinWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     collaboration: {
         parameters: {
             query?: never;
@@ -10429,6 +10571,7 @@ export interface operations {
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "guest";
                         account: boolean;
+                        personalEnabled?: boolean;
                         administrator: boolean;
                         instanceOwner: boolean;
                         invitationsEnabled: boolean;
@@ -10447,6 +10590,7 @@ export interface operations {
                             /** @enum {string} */
                             role: "owner" | "admin" | "editor" | "viewer" | "guest";
                             email: string;
+                            personalEnabled?: boolean;
                         }[];
                         spaces: {
                             /** Format: uuid */
@@ -10522,6 +10666,7 @@ export interface operations {
                             /** @enum {string} */
                             role: "owner" | "admin" | "editor" | "viewer" | "guest";
                             expires: string;
+                            sharedOnly?: boolean;
                         }[];
                         external: {
                             /** Format: uuid */
@@ -10640,6 +10785,13 @@ export interface operations {
                     email: string;
                     /** @enum {string} */
                     role: "admin" | "editor" | "viewer" | "guest";
+                    sharedOnly?: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "personal";
+                    user: string;
+                    enabled: boolean;
+                    sharedName?: string;
                 } | {
                     /** @enum {string} */
                     action: "cancel";
@@ -11138,6 +11290,29 @@ export interface operations {
                 content: {
                     "application/json": {
                         client: string;
+                        name?: string;
+                        ceiling?: {
+                            objects: {
+                                kind: string;
+                                allow: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                /** @default [] */
+                                deny?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                readFields?: string[];
+                                writeFields?: string[];
+                            }[];
+                            /** @default [] */
+                            global?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            /** @default [] */
+                            deny?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            spaces?: string[];
+                            /**
+                             * @default accessible
+                             * @enum {string}
+                             */
+                            records?: "accessible" | "owned" | "shared" | "assigned" | "created";
+                            /** @default [] */
+                            future?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                        };
                         redirect: string;
                         scopes: string[];
                     };

@@ -10,7 +10,21 @@ Choose **Set up owner account** or visit `/setup`. Enter the owner setup code (`
 
 ## Invite people
 
-In **Settings → Members**, create a workspace, group, space or invitation. Send the generated seven-day invitation link privately to the matching address. Registration defaults to `LIFEBASE_REGISTRATION=invite`; `open` allows self-registration and `disabled` blocks new sign-ups and invitations. New users have their own empty personal workspace. The sidebar switcher sets the account's active workspace; stale tabs must reload.
+In [Studio mode](STUDIO.md#user-mode-and-studio-mode), open **Settings → Members**. Enter the person's email, choose a role and select **Create invitation**. Send the seven-day link privately to that address. The recipient signs in or creates an account, checks the address and chooses **Join workspace**. The shared workspace opens immediately. Switching workspaces in the sidebar changes the account’s active workspace; reload older tabs.
+
+Registration defaults to `LIFEBASE_REGISTRATION=invite`; `open` allows self-registration and `disabled` blocks new sign-ups and invitations.
+
+### Use shared workspaces only
+
+For a household with one workspace, the **installation owner** can make these choices in the original workspace under **Settings → Members**:
+
+- **For yourself:** uncheck **Personal workspace** next to your name. If the original workspace is called “Personal”, give it a shared name such as “Household” and choose **Use shared only**. This renames the original workspace for everyone. It keeps its records, administration and page permissions.
+- **For a new account:** uncheck **Allow a personal workspace** before creating the invitation. Leave it checked to give a new member their own empty workspace too.
+- **For an existing member:** uncheck **Personal workspace** next to their name and confirm. Recheck it to restore private workspaces or create an empty one if needed. Another invitation alone won’t restore disabled access.
+
+The original workspace always counts as shared. Other workspaces count as shared while another person belongs to them. A shared-only account cannot create a workspace, switch to a private one or change its own policy. Private data stays in place; credentials and devices for those workspaces cannot connect while access is off. Removing someone from their last shared workspace leaves them without access until they join another. Previously downloaded copies stay on their devices.
+
+This choice is separate from User mode and from record sharing. For example, invite a household member as an editor, then [share](#share-pages) a shopping list with edit access. Your other private pages stay private.
 
 ## Share pages
 

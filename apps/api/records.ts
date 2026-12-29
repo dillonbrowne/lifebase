@@ -27,6 +27,7 @@ import {
   create,
   patch,
   settings,
+  settingsPatch,
   workspace,
   record,
   query,
@@ -38,7 +39,7 @@ import {
 } from '../../packages/contracts'
 import { moduleSchema } from '@lifebase/module-sdk'
 import { app, base, body, ok, params, route, success } from './http'
-import { present, one, administrator, cursor } from '../../packages/permissions'
+import { present, one, administrator, cursor, setDesktopMode } from '../../packages/permissions'
 import { metadata, savePersonalView, replacePersonalSettings } from '@lifebase/core/service'
 import { isDeepStrictEqual } from 'node:util'
 import {
@@ -403,7 +404,7 @@ app.openapi(
   route('updateSettings', 'Workspace', 'Update only modified settings sections', 'owner', {
     method: 'patch',
     path: `${base}/settings`,
-    request: body(settings.partial().strict()),
+    request: body(settingsPatch),
     responses: ok(success),
   }),
   async (c) => {
@@ -425,6 +426,7 @@ app.openapi(
     if (input.prefs || input.views)
       await replacePersonalSettings(settings.partial().parse(input) as Partial<z.infer<typeof settings>>)
     if (input.rules) await updateSettings({ rules: input.rules })
+    if (input.desktopMode) await setDesktopMode(input.desktopMode, (await metadata()).prefs)
     return c.json({ ok: true as const }, 200)
   },
 )

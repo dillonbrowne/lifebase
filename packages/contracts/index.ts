@@ -273,7 +273,10 @@ export const rule = z.object({
   enabled: z.boolean(),
 })
 export type Rule = z.infer<typeof rule>
+export const studioMode = z.enum(['user', 'studio'])
+export type StudioMode = z.infer<typeof studioMode>
 export const preferences = z.object({
+  desktopMode: studioMode.optional(),
   name,
   theme: z.enum(['Light', 'Dark', 'System']),
   density: z.enum(['Compact', 'Comfortable', 'Spacious']).default('Comfortable'),
@@ -296,6 +299,7 @@ export const preferences = z.object({
     .prefault({}),
 })
 export const settings = z.object({ prefs: preferences, views: z.array(view), rules: z.array(rule) })
+export const settingsPatch = settings.partial().extend({ desktopMode: studioMode.optional() }).strict()
 export type Settings = z.infer<typeof settings>
 export const workspace = settings.extend({ objects: z.array(definition), records: z.array(record) })
 export type Workspace = z.infer<typeof workspace>

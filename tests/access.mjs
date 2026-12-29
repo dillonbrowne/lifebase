@@ -211,13 +211,69 @@ try {
     await bob('import', { replace: true, workspace: { ...snapshotBefore, records: [], rules: [] } })
     console.log('Daily rule grant and fail-closed replacement import passed')
     await bob('collaboration', { action: 'accept', token })
-    await bob('collaboration', { action: 'switch', tenant: a.tenant })
+    const privateAccess = { action: 'personal', user: b.id, enabled: false }
+    await bob('collaboration', { action: 'switch', tenant: b.tenant })
+    const savedPrivate = await bob('records', { kind: 'notes', title: 'Private note' })
+    const privateLink = await bob('collaboration/' + savedPrivate.id, {
+      action: 'link',
+      expires: new Date(Date.now() + 3600000).toISOString(),
+    })
+    const privateToken = { token: new URL(privateLink.url).searchParams.get('shared') }
+    await client('shared', privateToken)
+    const privateKey = await bob('keys', { label: 'Private', scope: 'read' })
+    const privateAuth = { Authorization: 'Bearer ' + privateKey.secret }
+    await client('workspace', undefined, 200, privateAuth)
+    await bob(
+      'collaboration',
+      { action: 'invite', role: 'editor', email: 'member@example.com', sharedOnly: true },
+      403,
+    )
+    await alice('collaboration', privateAccess)
+    const sharedOnly = await bob('collaboration')
+    assert.equal(sharedOnly.tenant, a.tenant)
+    assert.equal(sharedOnly.personalEnabled, false)
+    assert.equal(sharedOnly.workspaces.length, 1)
+    assert(sharedOnly.members.every((m) => m.personalEnabled === undefined))
+    await bob('collaboration', { ...privateAccess, enabled: true }, 403)
+    await bob('collaboration', { action: 'switch', tenant: b.tenant }, 403)
+    await client('workspace', undefined, 403, privateAuth)
+    await client('shared', privateToken, 404)
+    await alice('collaboration', { ...privateAccess, enabled: true })
+    await bob('collaboration', { action: 'switch', tenant: b.tenant })
+    assert.equal((await bob('records/' + savedPrivate.id)).title, savedPrivate.title)
+    await client('workspace', undefined, 200, privateAuth)
+    await client('shared', privateToken)
+    console.log('Owner-only shared access, fallback, private key suspension and restoration passed')
+    const secondPerson = await bob('collaboration', {
+      action: 'invite',
+      email: owner.email,
+      role: 'viewer',
+    })
+    await alice('account/join', { token: new URL(secondPerson.url).searchParams.get('invite') })
+    await alice('collaboration', { action: 'switch', tenant: a.tenant })
+    await alice('collaboration', privateAccess)
+    assert.equal((await bob('collaboration')).tenant, b.tenant)
+    await client('workspace', undefined, 200, privateAuth)
+    await bob('collaboration', { action: 'member', user: a.id, role: null })
+    assert.equal((await bob('collaboration')).tenant, a.tenant)
+    await client('workspace', undefined, 403, privateAuth)
+    await client('shared', privateToken, 404)
+    await alice('collaboration', { ...privateAccess, enabled: true })
+    await client('workspace', undefined, 200, privateAuth)
+    console.log('Removing the last other person re-applied private workspace limits immediately')
     await bob('system-health', undefined, 403)
     const ownerPrefs = (await alice('workspace')).prefs
     const editorPrefs = (await bob('workspace')).prefs
     const custom = { ...editorPrefs, accentColor: '#7149db', theme: 'Dark' }
     await bob('settings', { prefs: custom }, 200, {}, 'PATCH')
     assert.deepEqual((await bob('workspace')).prefs, custom)
+    assert.deepEqual((await alice('workspace')).prefs, ownerPrefs)
+    await bob('settings', { prefs: editorPrefs }, 200, {}, 'PATCH')
+    await bob('settings', { desktopMode: 'studio' }, 200, {}, 'PATCH')
+    await bob('settings', { prefs: custom }, 200, {}, 'PATCH')
+    assert.deepEqual((await bob('workspace')).prefs, { ...custom, desktopMode: 'studio' })
+    await bob('settings', { desktopMode: 'user' }, 200, {}, 'PATCH')
+    assert.deepEqual((await bob('workspace')).prefs, { ...custom, desktopMode: 'user' })
     assert.deepEqual((await alice('workspace')).prefs, ownerPrefs)
     await bob('settings', { prefs: editorPrefs }, 200, {}, 'PATCH')
     console.log('Editor saved a personal accent and mode independently of the workspace owner')
@@ -890,13 +946,13 @@ try {
     const redirect_uri = 'http://127.0.0.1:35100/callback',
       scope = 'records:read search:read offline_access'
     const preset = {
-      client_name: 'Pre-registered desktop',
+      client_name: 'Desktop assistant',
       application_type: 'native',
       redirect_uris: [redirect_uri],
       token_endpoint_auth_method: 'none',
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
-      scope,
+      scope: scope + ' records:write records:archive',
     }
     const registered = await alice.call('/api/auth/oauth2/create-client', preset, 201)
     assert(registered.client_id)
@@ -1074,6 +1130,18 @@ try {
     const setClient = (policy, blocked = false) =>
       alice('permissions/clients', { client: client_id, policy, blocked }, 200, {}, 'PUT')
     await setClient({ objects: [{ kind: 'notes', allow: ['records.read'] }] })
+    for (const allow of [[], ['records.create']]) {
+      await alice.call(
+        '/api/auth/oauth2/consent',
+        {
+          oauth_query,
+          accept: true,
+          scope,
+          permissions: { policy: { objects: [{ kind: 'notes', allow }] }, interfaces: ['mcp'] },
+        },
+        400,
+      )
+    }
     const accepted = await alice.call('/api/auth/oauth2/consent', {
       oauth_query,
       accept: true,
@@ -1236,7 +1304,12 @@ try {
         owner,
         {
           endpoint: spec.authorization_endpoint,
-          params: { ...params, client_id: registered.client_id, state: crypto.randomUUID() },
+          params: {
+            ...params,
+            scope: preset.scope,
+            client_id: registered.client_id,
+            state: crypto.randomUUID(),
+          },
         },
         { ...invite, email },
         async (id, allow) => {
@@ -1249,12 +1322,13 @@ try {
               await alice('collaboration/' + r.id, { action: 'revoke', id: g.id })
           }
         },
-        { prepareSharedNote, enableConversion },
+        { prepareSharedNote, enableConversion, mail },
       )
     }
     await alice('collaboration', { action: 'member', user: b.id, role: null })
     await client('workspace', undefined, 401, bearer)
     assert.equal((await bob('collaboration')).tenant, b.tenant)
+    assert.equal((await bob('workspace')).prefs.desktopMode, undefined)
     // The browser and HTTP fixtures share the same loopback sign-in quota.
     // The integration pass tests email reset; Chrome tests recovery codes.
     if (process.env.ACCOUNT_BROWSER !== 'true') await mail.check(origin, bob, editor)

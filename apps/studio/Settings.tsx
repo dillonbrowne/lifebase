@@ -75,6 +75,7 @@ import { AIProviders } from './AIProviders'
 import { Members, Connected } from './Sharing'
 import { AccountSecurity } from './Accounts'
 import { useCapabilities } from './Capabilities'
+import { ModePreference } from './ModeSwitch'
 import { GrantEditor, emptyGrant, Permissions, Workflows } from './Access'
 
 function General() {
@@ -95,7 +96,8 @@ function General() {
         )
       }}
     >
-      <h3>Workspace</h3>
+      <ModePreference />
+      <h3>Personal preferences</h3>
       <label>
         Name
         <Input value={prefs.name} onChange={(e) => set({ ...prefs, name: e.target.value })} />
@@ -805,8 +807,18 @@ const tabs = {
 export default function Settings() {
   const arg = useStudio((s) => s.arg)
   const can = useCapabilities()
-  const available = (key: keyof typeof tabs) =>
-    key === 'Backups' || key === 'System health'
+  const available = (key: keyof typeof tabs) => {
+    if (!can.studio)
+      return [
+        'General',
+        'Appearance',
+        'Connected apps',
+        'Device sync',
+        'Offline',
+        'Security',
+        'Help & feedback',
+      ].includes(key)
+    return key === 'Backups' || key === 'System health'
       ? can.instanceOwner
       : key === 'Activity'
         ? can.any('records.history.read')
@@ -828,8 +840,13 @@ export default function Settings() {
                     'AI & search',
                     'Import & export',
                   ].includes(key)
+  }
   const [selected, set] = useState<keyof typeof tabs>(
-    arg === 'Members' || arg === 'Help & feedback' || arg === 'System health' || arg === 'Device sync'
+    arg === 'Members' ||
+      arg === 'Help & feedback' ||
+      arg === 'System health' ||
+      arg === 'Device sync' ||
+      arg === 'Connected apps'
       ? arg
       : 'General',
   )

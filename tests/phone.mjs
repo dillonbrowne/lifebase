@@ -97,6 +97,19 @@ await isolated(async ({ origin }) => {
     const drawer = async () => {
       if (await button('Menu').isVisible()) await button('Menu').click()
     }
+    const enterStudio = async () => {
+      await drawer()
+      await page.locator('aside .profile').tap()
+      await button('Switch to Studio mode').waitFor()
+      assert.equal(await button('Modules').count(), 0)
+      await inspect('user-settings')
+      await button('Switch to Studio mode').tap()
+      await page.locator('.app[data-mode="studio"]').waitFor()
+      await button('Close').tap()
+      await page.locator('.modal').waitFor({ state: 'detached' })
+      await button('Close sidebar').tap()
+      await page.waitForFunction(() => !history.state?.layer)
+    }
     const dismiss = async () => {
       await page.keyboard.press('Escape')
       await page.locator('.modal').waitFor({ state: 'detached' })
@@ -104,6 +117,7 @@ await isolated(async ({ origin }) => {
       await page.waitForFunction(() => !history.state?.layer)
     }
     await page.locator('.home').waitFor()
+    assert.equal(await page.locator('.app').getAttribute('data-mode'), 'user')
     for (const path of ['home', 'inbox', 'graph', 'recent', 'shared', 'trash'])
       await step(path, () => route(path))
     const compact = device !== 'tablet'
@@ -281,6 +295,7 @@ await isolated(async ({ origin }) => {
         await page.locator('.app.mobile').waitFor({ state: 'detached' })
       })
       await step('unsaved-changes', async () => {
+        await enterStudio()
         await open('Customize object')
         await modal.getByLabel('Object name').fill('Renamed')
         await page.goBack()
@@ -387,6 +402,7 @@ await isolated(async ({ origin }) => {
       await button('Hierarchy').click()
     })
     await route('home')
+    await enterStudio()
     for (const [name, open] of Object.entries({
       capture: () => button('Capture').first().click(),
       search: async () => {

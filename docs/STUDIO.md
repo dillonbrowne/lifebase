@@ -2,6 +2,17 @@
 
 Capture, write, organize and customize a workspace. See also [sharing](ACCOUNTS.md#share-pages), [AI and search](AI.md) and [iPhone sync](apple-sync.md).
 
+## User mode and Studio mode
+
+Open **Settings → General** and choose **Switch to User mode** or **Switch to Studio mode**. On a phone, open the menu and tap your profile to reach Settings.
+
+- **User mode** puts everyday tasks first. Open **All collections** to see the full list. Capture a thought, edit a record, share a page, sync a device or [connect ChatGPT or Claude](PERMISSIONS.md#what-am-i-sharing). Need a collection you don’t have? In **Settings → General → Need a new collection?**, describe it, choose **Copy request** and paste it into a message to your administrator.
+- **Studio mode** adds the full navigation and the design, automation, backup and administration tools your permissions allow. Switching modes never changes those permissions.
+
+Desktop remembers your last choice separately for each workspace. Administrators start in Studio mode and other members in User mode. Phones and tablets always open in User mode. Switching to Studio there lasts until you reload or leave the app and doesn’t change your desktop choice.
+
+If everyone in your household should open the same workspace, see [Use shared workspaces only](ACCOUNTS.md#use-shared-workspaces-only).
+
 ## Capture
 
 ⌘/Ctrl+J sends a thought or task to Inbox. ⌘/Ctrl+K finds pages by text, properties, tags and meaning. Start with `>` to run commands. ⌘/Ctrl+\\ toggles navigation. Shortcuts, appearance and owner name are in Settings.

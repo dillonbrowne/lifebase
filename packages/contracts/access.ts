@@ -27,13 +27,14 @@ export const directory = z.object({
   tenant: id,
   role,
   account: z.boolean(),
+  personalEnabled: z.boolean().optional(),
   administrator: z.boolean(),
   instanceOwner: z.boolean(),
   invitationsEnabled: z.boolean(),
   email: z.string(),
   mcp: z.string(),
   workspaces: z.array(z.object({ id, name, role })),
-  members: z.array(source.extend({ role, email: z.string() })),
+  members: z.array(source.extend({ role, email: z.string(), personalEnabled: z.boolean().optional() })),
   spaces: z.array(z.object({ id, name })),
   groups: z.array(z.object({ id, name, users: z.array(z.string()) })),
   notices: z.array(z.object({ id, record: id, message: z.string(), seen: z.boolean() })),
@@ -59,7 +60,9 @@ export const directory = z.object({
     }),
   ),
   audit: z.array(z.object({ actor: z.string(), event: z.string(), created: z.string() })),
-  invites: z.array(z.object({ email: z.string(), role, expires: z.string() })),
+  invites: z.array(
+    z.object({ email: z.string(), role, expires: z.string(), sharedOnly: z.boolean().optional() }),
+  ),
   external: z.array(z.object({ id, title: name, source: name })),
 })
 const oidc = z.object({
@@ -74,7 +77,18 @@ const oidc = z.object({
 export const directoryCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), name }),
   z.object({ action: z.literal('switch'), tenant: id }),
-  z.object({ action: z.literal('invite'), email: z.email(), role: roleInput }),
+  z.object({
+    action: z.literal('invite'),
+    email: z.email(),
+    role: roleInput,
+    sharedOnly: z.boolean().optional(),
+  }),
+  z.strictObject({
+    action: z.literal('personal'),
+    user: name,
+    enabled: z.boolean(),
+    sharedName: name.optional(),
+  }),
   z.object({ action: z.literal('cancel'), email: z.email() }),
   z.object({ action: z.literal('accept'), token: name }),
   z.object({ action: z.literal('member'), user: name, role: roleInput.nullable() }),
@@ -118,6 +132,7 @@ export const shareCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('unlink'), id }),
 ])
 export const result = z.object({ ok: z.literal(true), url: z.string().optional() })
+export const joinWorkspace = z.strictObject({ token: name })
 export const accessInfo = z.object({
   reminder: z.string().nullable(),
   repeat: repeatReminder.nullish(),
@@ -151,6 +166,8 @@ export const externalPage = sharedPage.extend({ version: record.shape.version, e
 export const externalEdit = record.pick({ title: true, body: true, version: true })
 export const consentInfo = z.object({
   client: z.string(),
+  name: z.string().optional(),
+  ceiling: policy.optional(),
   redirect: z.string(),
   scopes: z.array(z.string()),
 })

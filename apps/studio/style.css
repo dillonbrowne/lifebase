@@ -47,11 +47,76 @@
   font-size: 30px;
   line-height: 1.16;
 }
-.accountScreen .consentPanel,
 .login.consentPanel {
   width: min(680px, 94vw);
   margin: 20px auto;
-  max-height: none;
+  max-height: calc(100dvh - 40px);
+  gap: 12px;
+  padding: clamp(16px, 4vw, 24px);
+}
+.consentPanel h1 {
+  font-size: clamp(22px, 5vw, 28px);
+}
+.consentPanel h2 {
+  font-size: 18px;
+}
+.consentPanel > * {
+  flex-shrink: 0;
+}
+.consentPanel > details,
+.collaboration > details {
+  margin-block: 0;
+}
+.consentPanel .disclosure > summary {
+  min-height: 44px;
+}
+.consentTypes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  max-height: 178px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding-inline: 10px;
+  scroll-snap-type: y proximity;
+}
+.consentTypes > label {
+  scroll-snap-align: start;
+}
+.consentTypes > label:has(:checked) {
+  color: var(--accent);
+  font-weight: 500;
+}
+.consentPanel .consentActions {
+  column-gap: 20px;
+  row-gap: 0;
+}
+@media (max-width: 480px) {
+  .login.consentPanel {
+    margin: 0;
+    width: 100%;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .consentOptions .btn {
+    flex: 1 1 100%;
+  }
+}
+.consentPanel label.row {
+  min-height: 44px;
+  cursor: pointer;
+}
+.consentSummary,
+.consentPanel .outlineBtn[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--ink);
+}
+.consentSummary {
+  padding: 12px;
+  border-radius: 8px;
 }
 .permissionMatrix .selectTrigger {
   width: auto;
@@ -76,6 +141,28 @@
 }
 .collaboration .row > * {
   min-width: 0;
+}
+.memberRow > label {
+  margin-left: 40px;
+  margin-top: 4px;
+  width: fit-content;
+  min-height: 32px;
+  cursor: pointer;
+}
+.memberRow + .memberRow,
+.inviteForm {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.memberIdentity {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.inviteForm .selectTrigger {
+  flex: 1 1 104px;
+}
+.inviteForm .btn {
+  min-height: 36px;
 }
 .collaboration h3:not(:first-child) {
   margin-top: 12px;
@@ -443,6 +530,8 @@ aside {
   overscroll-behavior: contain;
   scroll-padding-block: 6px;
   padding-top: 4px;
+  mask-image: linear-gradient(black calc(100% - 14px), transparent);
+  padding-bottom: 14px;
 }
 .navFoot {
   flex: none;

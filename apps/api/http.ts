@@ -18,7 +18,14 @@ import { runtime } from '../../packages/db/runtime'
 import { requireAccess } from './access'
 
 type Env = {
-  Variables: { actor: string; scope: string; requestId: string; operation?: string; verifiedAt?: number }
+  Variables: {
+    actor: string
+    scope: string
+    requestId: string
+    operation?: string
+    verifiedAt?: number
+    joining?: string
+  }
 }
 const codes: Record<number, string> = {
   400: 'VALIDATION_ERROR',

@@ -70,6 +70,12 @@ import {
   externalPage,
   externalEdit,
   consentInfo,
+  connectionInfo as appConnection,
+  previewInput,
+  previewResult,
+  invitationInfo,
+  sharedCreation,
+  appLimits,
   type DirectoryCommand,
   type ShareCommand,
 } from '../contracts/access'
@@ -189,6 +195,44 @@ export class Lifebase {
   devices() {
     return this.request('/sync/devices', devices)
   }
+  async checkConnector(server: string) {
+    const url = new URL(server)
+    const check = async (path: string, schema: z.ZodType) => {
+      try {
+        const res = await fetch(new URL(path, url.origin), {
+          credentials: 'omit',
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(5000),
+        })
+        return res.ok && schema.safeParse(await res.json()).success
+      } catch {
+        return false
+      }
+    }
+    const issuer = url.origin + '/api/auth'
+    const [resource, authorization] = await Promise.all([
+      check(
+        '/.well-known/oauth-protected-resource' + url.pathname,
+        z.object({
+          resource: z.literal(server),
+          authorization_servers: z.array(z.string()).refine((values) => values.includes(issuer)),
+        }),
+      ),
+      check(
+        '/.well-known/oauth-authorization-server/api/auth',
+        z.object({
+          issuer: z.literal(issuer),
+          authorization_endpoint: z.url(),
+          token_endpoint: z.url(),
+          code_challenge_methods_supported: z
+            .array(z.string())
+            .refine((values) => values.includes('S256')),
+        }),
+      ),
+    ])
+    return { resource, authorization }
+  }
   async checkExchange(server: string) {
     const url = new URL(server)
     const check = async (path: string, header: string, expected: string) => {
@@ -263,6 +307,18 @@ export class Lifebase {
   joinWorkspace(token: string) {
     return this.request('/account/join', result, 'POST', joinWorkspace.parse({ token }))
   }
+  invitation(token: string) {
+    return this.request('/account/invitation', invitationInfo, 'POST', { token })
+  }
+  reviewApp(id: string) {
+    return this.request('/account/connections/' + id, appConnection)
+  }
+  previewConsent(input: z.input<typeof previewInput>) {
+    return this.request('/account/preview', previewResult, 'POST', previewInput.parse(input))
+  }
+  createShared(data: z.input<typeof sharedCreation>) {
+    return this.request('/account/shared-record', record, 'POST', sharedCreation.parse(data))
+  }
   collaborate(data: DirectoryCommand) {
     return this.request('/collaboration', result, 'POST', data)
   }
@@ -286,6 +342,7 @@ export class Lifebase {
   }
   async approve(input: {
     oauth_query: string
+    limits?: z.infer<typeof appLimits>
     accept: boolean
     scope: string
     space?: string
@@ -396,7 +453,7 @@ export class Lifebase {
       )
     }
     const parsed = shape.parse(value)
-    if (path === '/workspace') {
+    if (path === '/workspace' || path === '/account/consent') {
       this.tenant = res.headers.get('X-Lifebase-Workspace') ?? ''
       this.principal = res.headers.get('X-Lifebase-Principal') ?? ''
       this.account = res.headers.get('X-Lifebase-Account') === 'true'

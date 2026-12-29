@@ -1,4 +1,16 @@
-import { Action, Checkbox, Button, IconButton, Menu, Item, Select, Option } from '../../packages/ui'
+import {
+  Action,
+  Checkbox,
+  Button,
+  IconButton,
+  Menu,
+  Item,
+  Select,
+  Option,
+  Dialog,
+  SearchPicker,
+} from '../../packages/ui'
+import { useDirectory, CollectionRequests } from './Sharing'
 import { useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -259,6 +271,7 @@ function Recent() {
 }
 function Tasks({ kind }: { kind?: string } = {}) {
   const can = useCapabilities()
+  const { data: directory } = useDirectory()
   const w = useWorkspace(),
     today = day()
   const [tab, set] = useState('Upcoming')
@@ -266,6 +279,10 @@ function Tasks({ kind }: { kind?: string } = {}) {
   if (!d || !can.allow(d.slug, 'records.read')) return null
   const { status = 'status', due: deadline = 'due' } = d.instance?.fields ?? {}
   const tasks = active(w, d.slug)
+    .filter(
+      (r) =>
+        kind || !api.account || directory?.owned.includes(r.id) || directory?.assigned.includes(r.id),
+    )
     .filter(
       (x) =>
         (tab === 'Completed') === (x.data[status] === 'Done') &&
@@ -387,6 +404,102 @@ function Projects({ kind }: { kind?: string } = {}) {
     </section>
   )
 }
+export function savePins(pins: string[]) {
+  run(api.configure({ shortcutsHome: pins }).then(refresh))
+}
+function Shortcuts() {
+  const w = useWorkspace()
+  const can = useCapabilities()
+  const [edit, toggle] = useState(false)
+  const pins = w.prefs.shortcutsHome ?? []
+  const items = pins.flatMap((slug) => w.objects.filter((d) => d.enabled && d.slug === slug))
+  const [draft, set] = useState<string[]>([])
+  function move(i: number, by: number) {
+    const next = [...draft]
+    next.splice(i + by, 0, ...next.splice(i, 1))
+    set(next)
+  }
+  return (
+    <section className="homePins">
+      <div className="sectionHead">
+        <h2>My collections</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            set(items.map((d) => d.slug))
+            toggle(true)
+          }}
+        >
+          {items.length ? 'Edit shortcuts' : 'Pin collections'}
+        </Button>
+      </div>
+      <div className="row wrap">
+        {items.map((d) => (
+          <div key={d.slug} className="row pinPair">
+            <Action className="row" onClick={() => go('object/' + d.slug)}>
+              <Glyph def={d} />
+              <span className="truncate">{d.label}</span>
+            </Action>
+            {can.createKind(d.slug) && (
+              <IconButton title={'Quick add ' + d.singular} onClick={() => show('create', d.slug)}>
+                <Plus />
+              </IconButton>
+            )}
+          </div>
+        ))}
+        {!items.length && (
+          <small>Pin the collections you use most to open them or add a record here.</small>
+        )}
+      </div>
+      {edit && (
+        <Dialog title="My collections" close={() => toggle(false)}>
+          <div className="stack">
+            {draft.length < 12 && (
+              <SearchPicker
+                label="Pin a collection"
+                selected={[]}
+                items={w.objects
+                  .filter((d) => d.enabled && !draft.includes(d.slug))
+                  .map((d) => ({ id: d.slug, title: d.label }))}
+                onSelect={(id) => set([...draft, id])}
+              />
+            )}
+            {draft.map((slug, i) => {
+              const name = w.objects.find((d) => d.slug === slug)?.label ?? slug
+              return (
+                <div className="row" key={slug}>
+                  <span className="growText">{name}</span>
+                  <IconButton title={`Move ${name} up`} disabled={!i} onClick={() => move(i, -1)}>
+                    <ArrowUp />
+                  </IconButton>
+                  <IconButton
+                    title={`Move ${name} down`}
+                    disabled={i === draft.length - 1}
+                    onClick={() => move(i, 1)}
+                  >
+                    <ArrowDown />
+                  </IconButton>
+                  <Button variant="ghost" onClick={() => set(draft.filter((s) => s !== slug))}>
+                    Unpin
+                  </Button>
+                </div>
+              )
+            })}
+            <Button
+              onClick={() => {
+                savePins(draft)
+                toggle(false)
+              }}
+            >
+              Save shortcuts
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </section>
+  )
+}
 export function Home() {
   const can = useCapabilities()
   const w = useWorkspace(),
@@ -443,6 +556,8 @@ export function Home() {
           </Button>
         )}
       </header>
+      <CollectionRequests />
+      {!can.studio && !w.prefs.hideShortcuts && <Shortcuts />}
       {lines.map((line) => (
         <div key={line.join(':')} className="columns">
           {line.map((id) => {

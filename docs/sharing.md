@@ -2,6 +2,10 @@
 
 Pages start private. Try sharing a single project before granting access to a whole space.
 
+When creating a top-level page, check the workspace and leave **Only you** selected, or choose **Choose people** or **Everyone except guests**. Editing is optional and requires write permission. The page and its sharing choices save together. To share a local draft, first save it to Lifebase.
+
+On the page, check the audience near the title. Open **Share and discuss** to review grants and links. A child page can inherit access from a parent or primary space.
+
 ## Invite a collaborator
 
 1. In Studio mode, open **Settings → Members** and invite the person to the right workspace. Choose a guest for someone who only needs selected pages. The installation owner can also choose [shared-only access](ACCOUNTS.md#use-shared-workspaces-only).

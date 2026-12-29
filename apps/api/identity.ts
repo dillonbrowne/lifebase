@@ -27,11 +27,18 @@ import { Pool } from 'pg'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createTransport } from 'nodemailer'
-import { connection, rootDB, primaryTenant } from '../../packages/db'
+import { connection, rootDB, primaryTenant, scoped, db } from '../../packages/db'
+import { appLimits } from '../../packages/contracts/access'
 import { member, provision, scopes } from '../../packages/permissions'
-import { authorize, freeze } from '../../packages/permissions/policy'
+import { authorize, bind, freeze } from '../../packages/permissions/policy'
 import { credentialOptions } from '../../packages/contracts/permissions'
-import { hasConsent, narrowConsent, scopeActions, scopeGlobals } from '../../packages/contracts/consent'
+import {
+  hasConsent,
+  narrowConsent,
+  scopeActions,
+  scopeGlobals,
+  individualPolicy,
+} from '../../packages/contracts/consent'
 import { authentication, checkRevision } from './authentication-settings'
 import { Problem } from '../../packages/core/service'
 import { clientAddress, ipAddress } from './client'
@@ -616,6 +623,7 @@ export async function mcpAccess(token: string) {
     update app_access a set used=now() from principals p where a.principal=p.id and p.account_id=${z.string().parse(payload.sub)}
     and a.client=${client} and a.tenant=${tenant} and a.created<to_timestamp(${z.number().parse(payload.iat)}+1)
     and not exists(select from revoked_tokens where digest=${digest(token)})
+    and coalesce((a.restrictions#>>'{limits,until}')::timestamptz>now(),true)
     and (a.binding::text=${typeof payload['binding'] === 'string' ? payload['binding'] : null}
       or (a.legacy_binding and ${payload['binding'] === undefined}))
     and not a.suspended returning p.id,a.space,a.kinds,a.scopes,a.restrictions,a.binding`)
@@ -650,6 +658,7 @@ export async function consentQuery(query: string) {
   }
 }
 const consent = z.object({
+  limits: appLimits.optional(),
   oauth_query: z.string(),
   accept: z.boolean(),
   scope: z.string().optional(),
@@ -748,14 +757,20 @@ export function identityEndpoints() {
         return fail(c, 403, 'Invalid consent origin')
       const who = await account(c.req.raw.headers)
       if (!who) return fail(c, 401, 'Sign in first')
-      const { space, kinds, permissions, ...body } = consent.parse(await c.req.raw.json())
+      const {
+        space,
+        kinds,
+        permissions,
+        limits: bounds,
+        ...body
+      } = consent.parse(await c.req.raw.json())
       const request = await consentQuery(body.oauth_query)
       const p = await authorize(await member(who.principal))
       const [clientPolicy] = await rootDB.execute(
         sql`select blocked,policy from oauth_client_policies where tenant=${p.tenant} and client=${request.client}`,
       )
       if (body.accept && clientPolicy?.['blocked']) return fail(c, 403, 'Application is blocked')
-      const limits = permissions ? await freeze(permissions, p) : null
+      const limits = permissions ? { ...(await freeze(permissions, p)), limits: bounds } : null
       if (limits && clientPolicy?.['policy'])
         limits.ceilings.push(clientPolicy['policy'] as (typeof limits.ceilings)[number])
       const expected = c.req.header('x-lifebase-workspace')
@@ -771,13 +786,36 @@ export function identityEndpoints() {
           { ...p, restrictions: limits, ...(kinds ? { kinds } : {}), ...(space ? { space } : {}) },
           'mcp',
         )
-        if (
-          !effective.policy ||
-          !hasConsent(
-            narrowConsent(effective.policy, scopeActions(accepted), scopeGlobals(accepted), []),
-          )
+        const globals = scopeGlobals(accepted).filter(
+          (a) =>
+            a !== 'mcp.code' ||
+            (!!process.env['LIFEBASE_SANDBOX'] && permissions?.interfaces.includes('code')),
         )
+        const allowed =
+          effective.policy && narrowConsent(effective.policy, scopeActions(accepted), globals, [])
+        if (!allowed || !hasConsent(allowed))
           return fail(c, 400, 'Choose at least one permitted action.')
+        const permitted = bounds?.recordIds ? individualPolicy(allowed) : allowed
+        if (!permissions?.interfaces.includes('mcp') && !permitted.global.includes('mcp.code'))
+          return fail(c, 400, 'Choose an available app interface.')
+        // Keep policy and OAuth scope checks separate for the legacy update
+        // tool. It challenges for a missing deletion scope only when the
+        // workspace policy already permits archiving.
+        const ceiling =
+          effective.policy && !bounds?.recordIds
+            ? narrowConsent(effective.policy, scopeActions([...accepted, 'records:delete']), globals, [])
+            : permitted
+        if (bounds?.recordIds) {
+          if (!hasConsent(permitted)) return fail(c, 400, 'Choose readable records.')
+          const selected = await scoped({ ...effective, policy: permitted }, () =>
+            db.execute<{ kind: string }>(sql`select kind from records where value->>'trashed'='false'`),
+          )
+          if (selected.length !== bounds.recordIds.length)
+            return fail(c, 400, 'Review the selected records. Some are no longer available.')
+          const kinds = new Set(selected.map((r) => r.kind))
+          ceiling.objects = ceiling.objects.filter((row) => kinds.has(row.kind))
+        }
+        limits.ceilings.push(await bind(ceiling, p.tenant))
       }
       if (
         space &&
@@ -800,7 +838,7 @@ export function identityEndpoints() {
       )
       if (response.ok && body.accept) {
         await rootDB.execute(sql`insert into app_access(principal,client,tenant,space,kinds,scopes,restrictions,binding) values(${p.id},${request.client},${p.tenant},${space ?? null},${'{' + (kinds ?? []).join(',') + '}'}::text[],${'{' + accepted.join(',') + '}'}::text[],${limits ? JSON.stringify(limits) : null}::jsonb,${binding})
-          on conflict(principal,client) do update set tenant=excluded.tenant,space=excluded.space,kinds=excluded.kinds,scopes=excluded.scopes,restrictions=excluded.restrictions,binding=excluded.binding,suspended=false,legacy_binding=false,created=now()`)
+          on conflict(principal,client) do update set tenant=excluded.tenant,space=excluded.space,kinds=excluded.kinds,scopes=excluded.scopes,restrictions=excluded.restrictions,binding=excluded.binding,suspended=false,legacy_binding=false,created=now(),used=null`)
       }
       return response
     }

@@ -16,7 +16,6 @@ import {
   DisclosureTitle,
 } from '../../packages/ui'
 import { api, run } from './store'
-import { useDirectory } from './Sharing'
 import { useCapabilities } from './Capabilities'
 import { AccountScreen } from './AccountScreen'
 import {
@@ -27,6 +26,7 @@ import {
 } from './AuthenticationSettings'
 import { openStudio } from './navigation'
 import { ConsentChoices } from './ConsentChoices'
+import { ApiError } from '../../packages/sdk'
 
 const params = new URLSearchParams(location.search)
 export const invitation = params.get('invite')
@@ -495,29 +495,63 @@ export function WorkspaceUnavailable() {
 
 export function Join() {
   const session = useQuery({ queryKey: ['invitation-session'], queryFn: () => auth.getSession() })
+  const preview = useQuery({
+    queryKey: ['invitation', session.data?.data?.user.id],
+    queryFn: () => api.invitation(invitation ?? ''),
+    enabled: !!session.data?.data,
+    retry: false,
+  })
+  const info = preview.data
   if (session.isPending) return <AccountScreen>Checking invitation…</AccountScreen>
   if (!session.data?.data) return <SignIn />
   return (
-    <AccountScreen title="Workspace invitation">
-      <p>Accept this invitation as {session.data.data.user.email}?</p>
-      <Button onClick={() => run(api.joinWorkspace(invitation ?? '').then(() => location.assign('/')))}>
-        Join workspace
+    <AccountScreen title={info ? `Join ${info.workspace}` : 'Workspace invitation'}>
+      <p>Signed in as {session.data.data.user.email}</p>
+      {info ? (
+        <>
+          <p>
+            {info.inviter} invited you as {info.role === 'editor' || info.role === 'admin' ? 'an' : 'a'}{' '}
+            {info.role}.{' '}
+            {info.role === 'editor'
+              ? 'You can create pages and edit pages shared with edit access.'
+              : 'Page sharing controls what you can see.'}
+          </p>
+          {info.sharedOnly && (
+            <p>
+              <strong>Shared workspaces only.</strong> Joining makes private workspaces, their apps and
+              devices unavailable until the installation owner restores access. Your data stays in place.
+            </p>
+          )}
+          <Button
+            onClick={() => run(api.joinWorkspace(invitation ?? '').then(() => location.assign('/')))}
+          >
+            Join workspace
+          </Button>
+        </>
+      ) : (
+        <p role="status">{preview.error?.message ?? 'Checking invitation…'}</p>
+      )}
+      <Button
+        variant="outline"
+        onClick={() => run(unwrap(auth.signOut()).then(() => location.reload()))}
+      >
+        Use another account
       </Button>
       <TextLink href="/">Cancel</TextLink>
     </AccountScreen>
   )
 }
 export function Consent() {
-  const d = useDirectory()
   const query = location.search.slice(1)
   const { data, error } = useQuery({ queryKey: ['consent', query], queryFn: () => api.consent(query) })
+  if (error instanceof ApiError && error.status === 401) return <SignIn />
   return (
     <main className="login stack consentPanel">
       <h1>Connect to Lifebase</h1>
-      {error || d.error ? (
-        <p role="alert">{error?.message ?? d.error?.message}</p>
-      ) : data && d.data ? (
-        <ConsentChoices request={data} directory={d.data} query={query} />
+      {error ? (
+        <p role="alert">{error.message}</p>
+      ) : data ? (
+        <ConsentChoices request={data} query={query} />
       ) : (
         'Verifying application…'
       )}

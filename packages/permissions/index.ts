@@ -2,14 +2,7 @@ import { sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { db, rootDB, principal, scoped, primaryTenant, type Principal, type Tx } from '../db'
 import { initial } from '../core/seed'
-import {
-  type Entry,
-  type Definition,
-  type Settings,
-  type StudioMode,
-  settings,
-  viewEnabled,
-} from '../contracts'
+import { type Entry, type Definition, type Settings, settings, viewEnabled } from '../contracts'
 import { Problem } from '../core/service'
 import { permits, project, globalPermission, fieldAllowed } from './policy'
 import { scopeFor, type Scope } from './scopes'
@@ -163,18 +156,21 @@ export async function personalSettings(
       administrator() && globalPermission('automations.manage') && !principal().policy ? base.rules : [],
   })
 }
-// Change only the mode, even if another tab saved appearance or a dashboard meanwhile.
-export async function setDesktopMode(mode: StudioMode, defaults: Settings['prefs']) {
-  await db.execute(sql`insert into personal(prefs) values(${JSON.stringify({ ...defaults, desktopMode: mode })}::jsonb)
-    on conflict(tenant,principal) do update set prefs=coalesce(personal.prefs,excluded.prefs) || jsonb_build_object('desktopMode',${mode}::text)`)
+// Merge presentation changes without overwriting another tab’s appearance or dashboard edits.
+export async function setPresentation(
+  patch: Pick<Settings['prefs'], 'desktopMode' | 'shortcutsHome' | 'hideShortcuts'>,
+  defaults: Settings['prefs'],
+) {
+  const changes = JSON.stringify(patch)
+  await db.execute(sql`insert into personal(prefs) values(${JSON.stringify(defaults)}::jsonb || ${changes}::jsonb)
+    on conflict(tenant,principal) do update set prefs=coalesce(personal.prefs,excluded.prefs) || ${changes}::jsonb`)
   await db.execute(sql`update workspace set generation=gen_random_uuid()`)
 }
 export async function setPersonal(patch: Partial<Settings>) {
   await db.execute(sql`insert into personal(prefs,views) values(${JSON.stringify(patch.prefs) ?? null}::jsonb,${JSON.stringify(patch.views) ?? null}::jsonb)
   on conflict(tenant,principal) do update set prefs=case
     when excluded.prefs is null then personal.prefs
-    when personal.prefs ? 'desktopMode' then excluded.prefs || jsonb_build_object('desktopMode',personal.prefs->'desktopMode')
-    else excluded.prefs end,views=coalesce(excluded.views,personal.views)`)
+    else excluded.prefs || jsonb_strip_nulls(jsonb_build_object('desktopMode',personal.prefs->'desktopMode','shortcutsHome',personal.prefs->'shortcutsHome','hideShortcuts',personal.prefs->'hideShortcuts')) end,views=coalesce(excluded.views,personal.views)`)
   await db.execute(sql`update workspace set generation=gen_random_uuid()`)
 }
 export async function present(rows: Entry[], client: Tx | typeof db = db, defs?: Definition[]) {

@@ -52,7 +52,7 @@ import {
 } from './store'
 import { useKept } from './navigation'
 import { assign, fileUrl, photoShape } from './Fields'
-import { RecordList, TaskCheck } from './Home'
+import { RecordList, TaskCheck, savePins } from './Home'
 
 export function Collection({ d, saved }: { d: Definition; saved: View | undefined }) {
   const can = useCapabilities()
@@ -70,6 +70,8 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
   const showTree = hierarchical && tree
   const [saving, save] = useState(false)
   const rows = active(w, d.slug)
+  const pins = w.prefs.shortcutsHome ?? []
+  const pinned = pins.includes(d.slug)
   const result = viewRows(rows, d, v, w.records)
   const count = result.filtered.length
   const macros = findFeature(d, 'macros')
@@ -162,6 +164,15 @@ export function Collection({ d, saved }: { d: Definition; saved: View | undefine
           <BookmarkPlus />
           Save view
         </Button>
+        {!can.studio && !w.prefs.hideShortcuts && (
+          <Button
+            variant="ghost"
+            disabled={!pinned && pins.length >= 12}
+            onClick={() => savePins(pinned ? pins.filter((s) => s !== d.slug) : [...pins, d.slug])}
+          >
+            {pinned ? 'Unpin from Home' : 'Pin to Home'}
+          </Button>
+        )}
         <small className="ml-auto">
           {count !== rows.length ? `${count} of ` : ''}
           {rows.length} {rows.length === 1 ? 'record' : 'records'}
@@ -333,7 +344,11 @@ export function DataView({
   if (!rows.length)
     return (
       <div className="empty">
-        No matching records.
+        {active(w, d.slug).length
+          ? 'No matching records.'
+          : can.createKind(d.slug)
+            ? `Add your first ${d.singular.toLowerCase()} to get started.`
+            : `${d.label} shared with you will appear here.`}
         {can.createKind(d.slug) && (
           <Button size="sm" variant="outline" onClick={() => show('create', createKind)}>
             <Plus />

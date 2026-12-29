@@ -12,7 +12,9 @@ import {
   requireAction,
   rule,
 } from '../../packages/permissions/policy'
-import { Problem, metadata } from '../../packages/core/service'
+import { Problem, metadata, save } from '../../packages/core/service'
+import { record } from '../../packages/contracts'
+import { connectionSummary, householdCommand } from './connections'
 import { scopeActions, scopeGlobals } from '../../packages/contracts/consent'
 import { policy } from '../../packages/contracts/permissions'
 import {
@@ -25,6 +27,8 @@ import {
 } from '../../packages/permissions'
 import {
   accessInfo,
+  invitationInfo,
+  sharedCreation,
   consentInfo,
   directory,
   directoryCommand,
@@ -132,7 +136,11 @@ async function list() {
     : []
   const connections = account
     ? await rootDB.execute(
-        sql`select a.client,coalesce(c.name,a.client) as name,a.scopes,a.kinds,a.restrictions is not null granular,t.name as workspace,d.name as space,a.used::text,a.created::text
+        sql`select a.client,a.binding,a.tenant,coalesce(c.name,a.client) as name,a.scopes,a.kinds,a.restrictions is not null granular,t.name as workspace,d.name as space,a.used::text,a.created::text,
+          case when not exists(select from active_members m where m.tenant=a.tenant and m.principal=a.principal) then 'Workspace unavailable'
+          when exists(select from oauth_client_policies cp where cp.tenant=a.tenant and cp.client=a.client and cp.blocked) then 'Blocked'
+          when (a.restrictions#>>'{limits,until}')::timestamptz<=now() then 'Expired'
+          when a.suspended then 'Paused' else 'Available' end status
           from app_access a join tenants t on t.id=a.tenant left join directory d on d.tenant=a.tenant and d.id=a.space
           left join "oauthClient" c on c."clientId"=a.client where a.principal=${p.id}`,
       )
@@ -168,6 +176,12 @@ async function list() {
     editableOwned: ids.filter((x) => x.mine && x.level >= 3).map((x) => x.id),
     owned: ids.filter((x) => x.mine).map((x) => x.id),
     assigned: assigned.map((x) => x.record),
+    requests:
+      account && !p.credential
+        ? await db.execute(
+            sql`select id,author,description,collection,seen from collection_requests where not seen and (author=lb_user() or (${manager} and collection is null)) order by created`,
+          )
+        : [],
     connections,
     audit,
     invites,
@@ -237,6 +251,7 @@ async function changePersonal(input: Extract<DirectoryCommand, { action: 'person
 
 async function command(input: DirectoryCommand, at?: number) {
   const p = principal()
+  if (await householdCommand(input)) return { ok: true as const }
   if (p.policy && !['switch', 'accept', 'disconnect', 'seen', 'create'].includes(input.action))
     throw denied()
   let url: string | undefined
@@ -252,7 +267,10 @@ async function command(input: DirectoryCommand, at?: number) {
     const auth = await identity()
     await auth.$context
     await rootDB.transaction(async (tx) => {
-      await tx.execute(sql`delete from app_access where principal=${p.id} and client=${input.client}`)
+      const removed = await tx.execute(
+        sql`delete from app_access where principal=${p.id} and client=${input.client} and binding=coalesce(${input.binding ?? null}::uuid,binding) returning binding`,
+      )
+      if (input.binding && !removed.length) throw new Problem('Connection changed. Review again.', 409)
       for (const table of ['oauthConsent', 'oauthAccessToken', 'oauthRefreshToken']) {
         await tx.execute(
           sql`delete from ${sql.identifier(table)} where "clientId"=${input.client} and "userId"=(select account_id from principals where id=${p.id})`,
@@ -286,10 +304,22 @@ async function command(input: DirectoryCommand, at?: number) {
           throw new Problem('Invitations disabled')
         if (p.role !== 'owner' && input.role === 'admin') throw denied()
         const token = secret()
-        await rootDB.execute(
-          sql`insert into invitations(hash,tenant,email,role,expires,creator,shared_only)
+        await rootDB.transaction(async (tx) => {
+          const email = input.email.toLowerCase()
+          await tx.execute(sql`select pg_advisory_xact_lock(27414843,hashtext(${p.tenant + email}))`)
+          if (
+            (
+              await tx.execute(
+                sql`select 1 from invitations where tenant=${p.tenant} and email=${email} and expires>now()`,
+              )
+            ).length
+          )
+            throw new Problem('Cancel the existing invitation before replacing it.', 409)
+          await tx.execute(
+            sql`insert into invitations(hash,tenant,email,role,expires,creator,shared_only)
             values(${digest(token)},${p.tenant},${input.email.toLowerCase()},${input.role},now()+interval '7 days',${p.id},${input.sharedOnly ?? false})`,
-        )
+          )
+        })
         url = origin + '/?invite=' + token
         break
       }
@@ -424,7 +454,18 @@ async function info(id: string) {
         sql`select id,author,body,assigned,created::text from discussions where record=${id} order by created`,
       )
   const paths = p.policy ? [] : await db.execute(sql`select * from lb_paths(${id})`)
+  const audience =
+    page && !p.credential && manage && permits('sharing.manage', kind) && permits('sharing.links', kind)
+      ? (
+          await rootDB.execute<{ target: string }>(sql`with recursive tree as (
+        select id,space,inherit,(value->>'parent')::uuid parent from records where tenant=${p.tenant} and id=${id}
+        union select r.id,r.space,r.inherit,(r.value->>'parent')::uuid from records r join tree t on t.parent=r.id where t.inherit and r.tenant=${p.tenant})
+        select distinct g.target from grants g join tree t on ((g.resource=t.id and (t.id=${id} or g.children)) or (t.inherit and g.resource=t.space))
+        where g.tenant=${p.tenant} and (g.expires is null or g.expires>now())`)
+        ).map((r) => r.target)
+      : undefined
   return accessInfo.parse({
+    audience,
     space: null,
     inherit: false,
     owner: '',
@@ -644,6 +685,41 @@ app.openapi(
   },
 )
 app.openapi(
+  route('invitationInfo', 'Accounts', 'Preview my invitation', 'owner', {
+    method: 'post',
+    path: base + '/account/invitation',
+    request: body(joinWorkspace),
+    responses: ok(invitationInfo),
+  }),
+  async (c) => {
+    if (!c.var.joining) throw denied()
+    const [row] =
+      await rootDB.execute(sql`select t.name workspace,i.role,p.name inviter,i.shared_only as "sharedOnly"
+    from invitations i join tenants t on t.id=i.tenant join principals p on p.id=i.creator
+    join principals u on u.email=i.email where u.id=${c.var.joining} and not u.disabled
+    and exists(select from active_members m where m.principal=i.creator and m.tenant=i.tenant and m.role in ('owner','admin'))
+    and i.hash=${digest(c.req.valid('json').token)} and i.expires>now()`)
+    if (!row) throw new Problem('This invitation has expired, was used, or belongs to another account.')
+    return c.json(invitationInfo.parse(row), 200)
+  },
+)
+app.openapi(
+  route('createShared', 'Sharing', 'Create a page and grant access together', 'owner', {
+    method: 'post',
+    path: base + '/account/shared-record',
+    request: body(sharedCreation),
+    responses: ok(record),
+  }),
+  async (c) => {
+    const { input, targets, level } = c.req.valid('json')
+    if (!writer() || input.parent || targets.some((t) => t !== 'everyone' && !t.startsWith('user:')))
+      throw denied()
+    const created = await save(input, c.var.actor)
+    await share(created.id, { action: 'grant', targets, level, expires: null, children: false })
+    return c.json(created, 200)
+  },
+)
+app.openapi(
   route('joinWorkspace', 'Accounts', 'Accept an invitation using a signed-in account', 'owner', {
     method: 'post',
     path: base + '/account/join',
@@ -706,21 +782,20 @@ app.openapi(
     const p = principal()
     const limits = roleLimits(p.role, !!p.policy, true)
     const app = await authorize({ ...p, client: request.client })
+    const objects = (await metadata()).objects.filter((d) => d.enabled)
     const actions = scopeActions(request.scopes).filter(limits.action)
     const ceiling = policy.parse({
       records: app.policy?.records,
       spaces: app.policy?.spaces,
-      objects: (await metadata()).objects
-        .filter((d) => d.enabled)
-        .map(({ slug }) => {
-          const rule = app.policy?.objects.find((row) => row.kind === slug)
-          return {
-            kind: slug,
-            allow: actions.filter((a) => permits(a, slug, app)),
-            readFields: rule?.readFields,
-            writeFields: rule?.writeFields,
-          }
-        }),
+      objects: objects.map(({ slug }) => {
+        const rule = app.policy?.objects.find((row) => row.kind === slug)
+        return {
+          kind: slug,
+          allow: actions.filter((a) => permits(a, slug, app)),
+          readFields: rule?.readFields,
+          writeFields: rule?.writeFields,
+        }
+      }),
       global: scopeGlobals(request.scopes).filter(
         (a) =>
           limits.global(a) &&
@@ -728,7 +803,16 @@ app.openapi(
           (a !== 'mcp.code' || !!process.env['LIFEBASE_SANDBOX']),
       ),
     })
-    return c.json({ ...request, name: client?.name ?? undefined, ceiling }, 200)
+    return c.json(
+      consentInfo.parse({
+        ...(await connectionSummary(request.client, ceiling.spaces)),
+        ...request,
+        name: client?.name ?? undefined,
+        ceiling,
+        objects,
+      }),
+      200,
+    )
   },
 )
 app.openapi(

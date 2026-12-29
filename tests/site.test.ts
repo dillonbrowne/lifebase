@@ -153,7 +153,7 @@ describe('public feature inventory', () => {
   })
   it('describes exactly the MCP tools the server registers', () => {
     expect(tools.map(([name]) => String(name)).sort()).toEqual(Object.values(toolNames).sort())
-    expect(tools).toHaveLength(9)
+    expect(tools).toHaveLength(10)
   })
   it('states the real number of layouts and field types', () => {
     const labels = features.flatMap((group) => group.items.map(([label]) => String(label)))

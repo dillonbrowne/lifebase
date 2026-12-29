@@ -28,6 +28,10 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'revokeKey',
     'consentRequest',
     'joinWorkspace',
+    'invitationInfo',
+    'connectionInfo',
+    'previewConsent',
+    'createShared',
     'permissions',
     'profileHistory',
     'editCredential',
@@ -127,6 +131,7 @@ export const toolNames = {
   search: 'search_records',
   createRecord: 'create_record',
   updateRecord: 'update_record',
+  archiveRecord: 'archive_record',
   defineObject: 'define_object',
 } as const satisfies Partial<Record<MethodId, string>>
 export const codeNames = {

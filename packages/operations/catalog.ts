@@ -142,10 +142,10 @@ export async function catalog(scope: string, actor: string) {
         return { ok: true }
       })
   }
-  if (access.policy && read && write && allowed('records:delete')) {
+  if (read && write && allowed('records:delete')) {
     if (anyPermission('records.archive'))
       add('archiveRecord', (p) => save({ trashed: true }, actor, p.id))
-    if (anyPermission('records.restore'))
+    if (access.policy && anyPermission('records.restore'))
       add('restoreRecord', (p) => save({ trashed: false }, actor, p.id))
   }
   return entries

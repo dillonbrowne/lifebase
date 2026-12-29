@@ -57,20 +57,28 @@ function ProfilePicker({
     </Select>
   )
 }
-export function GrantEditor({
+type GrantProps = {
+  value: CredentialOptions
+  onChange: (x: CredentialOptions) => void
+}
+export function GrantEditor(props: GrantProps) {
+  const directory = useDirectory()
+  const workspace = useWorkspace()
+  return <GrantChoices {...props} objects={workspace.objects} spaces={directory.data?.spaces ?? []} />
+}
+export function GrantChoices({
   value,
   onChange,
   scopes,
   actions,
-}: {
-  value: CredentialOptions
-  onChange: (x: CredentialOptions) => void
-  scopes?: string[] | undefined
-  actions?: readonly z.infer<typeof action>[] | undefined
-}) {
+  objects,
+  spaces,
+}: GrantProps &
+  Pick<React.ComponentProps<typeof PermissionMatrix>, 'objects' | 'spaces'> & {
+    scopes?: string[] | undefined
+    actions?: readonly z.infer<typeof action>[] | undefined
+  }) {
   const { data } = useProfiles()
-  const directory = useDirectory()
-  const workspace = useWorkspace()
   const current = value.policy ?? blankPolicy()
   const selected = data?.profiles.find((p) => p.id === value.profile)
   const change = (policy: Policy) =>
@@ -106,8 +114,8 @@ export function GrantEditor({
       )}
       {selected && <small>The profile is the upper limit. You can narrow it below.</small>}
       <PermissionMatrix
-        objects={scopes ? workspace.objects.filter((d) => d.enabled) : workspace.objects}
-        spaces={directory.data?.spaces ?? []}
+        objects={objects}
+        spaces={spaces}
         value={current}
         onChange={change}
         scopes={scopes}

@@ -251,6 +251,35 @@ function Highlights({ r, d }: { r: Entry; d: Definition }) {
     </div>
   )
 }
+function Visibility({ r }: { r: Entry }) {
+  const { data: d } = useDirectory()
+  const { data: a } = useQuery({
+    queryKey: ['access', r.id, r.kind],
+    queryFn: () => api.access(r.id),
+    enabled: !!d,
+    refetchInterval: 10000,
+  })
+  if (!a || !d) return null
+  const targets = a.audience?.filter((t) => t !== 'user:' + a.owner)
+  const names = targets?.map(
+    (t) =>
+      d.members.find((m) => 'user:' + m.id === t)?.name ??
+      d.groups.find((g) => 'group:' + g.id === t)?.name ??
+      'another workspace',
+  )
+  const text = a.links.length
+    ? 'Anyone with the link'
+    : targets?.includes('everyone')
+      ? 'All workspace members except guests'
+      : names?.length
+        ? `Shared with ${names.length <= 2 ? names.join(' and ') : `${names.length} people or groups`}`
+        : a.owner !== d.id
+          ? 'Shared with you'
+          : targets
+            ? 'Only you'
+            : 'Check sharing details'
+  return <small>{text}</small>
+}
 export default function Page({ r }: { r: Entry }) {
   const w = useWorkspace()
   const can = useCapabilities()
@@ -283,6 +312,7 @@ export default function Page({ r }: { r: Entry }) {
       <article className="content page stack">
         <small>{access.data?.level === 2 ? 'Can comment' : 'Read only'}</small>
         <h1>{r.title}</h1>
+        {api.account && <Visibility r={r} />}
         {d && hierarchyEnabled(d) && <Location entry={r} />}
         {d && <Highlights r={r} d={d} />}
         {d && <Productivity r={r} d={d} />}
@@ -605,6 +635,7 @@ function EditablePage({ r, manage, draftKey: key }: { r: Entry; manage: boolean;
   return (
     <article className={'content page' + (d.page.wide || d.page.sidebar ? ' fullPage' : '')}>
       <h1 className="sr-only">{entry.title || 'Untitled'}</h1>
+      {api.account && <Visibility r={r} />}
       <div className="row wrap">
         <Menu
           align="start"

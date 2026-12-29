@@ -45,6 +45,7 @@ export type Principal = {
   bulk?: number
   interfaces?: string[]
   recordScopes?: string[]
+  recordIds?: string[]
 }
 export type Tx = Parameters<Parameters<typeof rootDB.transaction>[0]>[0]
 const context = new AsyncLocalStorage<{ tx: Tx; identity: Principal }>()
@@ -78,6 +79,7 @@ export function scoped<T>(identity: Principal, work: () => Promise<T>, snapshot 
             .join(',') ?? ''
         },true),
         set_config('lb.credential',${identity.credential ?? ''},true),
+        set_config('lb.records',${identity.recordIds?.join(',') ?? '*'},true),
         set_config('lb.spaces',${policy?.spaces?.join(',') ?? '*'},true),
         set_config('lb.owned',${limits.includes('owned') ? 'yes' : 'no'},true),
         set_config('lb.shared',${limits.includes('shared') ? 'yes' : 'no'},true),
@@ -599,6 +601,25 @@ const migrations = [
       return old;
     end $$;
   create trigger recheck_shared after delete on members for each row execute function lb_recheck_shared();`,
+  sql`create policy selected_records on records as restrictive for all
+    using (current_user <> 'lifebase_runtime' or current_setting('lb.records',true)='*'
+      or id=any(string_to_array(nullif(current_setting('lb.records',true),'*'),',')::uuid[]));
+    create table collection_requests(
+      tenant uuid not null default lb_tenant() references tenants on delete cascade,
+      id uuid primary key default gen_random_uuid(), author text not null default lb_user(),
+      description text not null, collection text, seen boolean not null default false,
+      created timestamptz not null default now(),
+      foreign key (tenant,author) references members(tenant,principal) on delete cascade);
+    create table sharing_selections(
+      tenant uuid not null default lb_tenant(), principal text not null default lb_user(),
+      name text not null, ids uuid[] not null, primary key(tenant,principal,name),
+      foreign key (tenant,principal) references members(tenant,principal) on delete cascade);
+    alter table sharing_selections enable row level security;
+    create policy selections on sharing_selections using(tenant=lb_tenant() and principal=lb_user());
+    alter table collection_requests enable row level security;
+    create policy requests on collection_requests using(tenant=lb_tenant() and (author=lb_user()
+      or exists(select from active_members where principal=lb_user() and tenant=lb_tenant() and role in ('admin','owner'))));
+    create index app_activity on audit_events(tenant,credential,created desc) where credential is not null;`,
 ]
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`

@@ -314,8 +314,15 @@ export async function update(r: Entry, changes: Patch) {
 export function change(r: Entry, changes: Patch) {
   run(update(r, changes))
 }
-export async function add(data: Input, open = true, idempotencyKey?: string) {
-  const r = await api.create(data, idempotencyKey)
+export async function add(
+  data: Input,
+  open = true,
+  idempotencyKey?: string,
+  share?: { targets: string[]; level: 'view' | 'edit' },
+) {
+  const r = share
+    ? await api.createShared({ input: data, ...share })
+    : await api.create(data, idempotencyKey)
   const policy = client.getQueryData<Directory>(['directory'])?.policy
   if (
     policy &&
@@ -390,6 +397,15 @@ export function recentRecords(rows: Entry[], limit = rows.length) {
     }
   }
   return recent.sort((a, b) => b.time - a.time).map((x) => x.row)
+}
+export function everydayObjects(w: Workspace) {
+  const weights = new Map<string, number>()
+  for (const r of recentRecords(active(w), 40)) weights.set(r.kind, (weights.get(r.kind) ?? 0) + 1)
+  const rank = (slug: string) => {
+    const pinned = w.prefs.shortcutsHome?.indexOf(slug) ?? -1
+    return pinned >= 0 ? 100 - pinned : (weights.get(slug) ?? 0)
+  }
+  return sortedObjects(w).sort((a, b) => rank(b.slug) - rank(a.slug))
 }
 export function sortedObjects(w: Workspace) {
   const order = [

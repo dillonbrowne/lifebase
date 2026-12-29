@@ -184,6 +184,11 @@ const connectors: Record<ToolName, { scopes: Scope[]; invoking: string; invoked:
     invoking: 'Updating record…',
     invoked: 'Record updated',
   },
+  archive_record: {
+    scopes: ['records:read', 'records:delete'],
+    invoking: 'Moving record to Trash…',
+    invoked: 'Record moved to Trash',
+  },
   define_object: {
     scopes: ['objects:write'],
     invoking: 'Saving collection definition…',

@@ -6,7 +6,7 @@ Capture, write, organize and customize a workspace. See also [sharing](ACCOUNTS.
 
 Open **Settings → General** and choose **Switch to User mode** or **Switch to Studio mode**. On a phone, open the menu and tap your profile to reach Settings.
 
-- **User mode** puts everyday tasks first. Open **All collections** to see the full list. Capture a thought, edit a record, share a page, sync a device or [connect ChatGPT or Claude](PERMISSIONS.md#what-am-i-sharing). Need a collection you don’t have? In **Settings → General → Need a new collection?**, describe it, choose **Copy request** and paste it into a message to your administrator.
+- **User mode** puts everyday tasks first. Open **All collections** to see the full list. Capture a thought, edit a record, share a page, sync a device or [connect ChatGPT or Claude](PERMISSIONS.md#what-am-i-sharing). Need a collection you don’t have? In **Settings → General → Need a new collection?**, describe it and choose **Request a collection**. Alternatively, **Copy request** to paste it into a message.
 - **Studio mode** adds the full navigation and the design, automation, backup and administration tools your permissions allow. Switching modes never changes those permissions.
 
 Desktop remembers your last choice separately for each workspace. Administrators start in Studio mode and other members in User mode. Phones and tablets always open in User mode. Switching to Studio there lasts until you reload or leave the app and doesn’t change your desktop choice.
@@ -64,6 +64,12 @@ Studio adapts to phones held upright or sideways, and to tablets. For a full-scr
 Diagrams, non-Latin fonts and the barcode decoder download the first time you use them, so open each one online once before relying on it offline.
 
 ## Home
+
+In User mode, choose **Pin collections** to put up to twelve shortcuts on Home. Choose **Edit shortcuts** to move or unpin them. These choices are yours in this workspace. Tap a shortcut to open the collection or **+** to add a record. **New** lets you search collections and puts pinned and frequently used ones first. **My tasks** includes tasks you own or that were assigned to you.
+
+To hide your shortcuts without losing the list, turn off **Show my collection shortcuts on Home** in **Settings → General**.
+
+**Collection requests** appear on Home and in notifications. In Studio mode an administrator can create a collection, browse modules or choose an existing collection with **Notify with collection**. The requester gets a link to open it. Sharing and role permissions still apply.
 
 Choose **Customize home** to arrange widgets, change widths and show or hide the cover. Resize the sidebar and split pane by dragging their separators or using the arrow keys.
 

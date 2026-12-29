@@ -39,7 +39,7 @@ import {
 } from '../../packages/contracts'
 import { moduleSchema } from '@lifebase/module-sdk'
 import { app, base, body, ok, params, route, success } from './http'
-import { present, one, administrator, cursor, setDesktopMode } from '../../packages/permissions'
+import { present, one, administrator, cursor, setPresentation } from '../../packages/permissions'
 import { metadata, savePersonalView, replacePersonalSettings } from '@lifebase/core/service'
 import { isDeepStrictEqual } from 'node:util'
 import {
@@ -426,7 +426,9 @@ app.openapi(
     if (input.prefs || input.views)
       await replacePersonalSettings(settings.partial().parse(input) as Partial<z.infer<typeof settings>>)
     if (input.rules) await updateSettings({ rules: input.rules })
-    if (input.desktopMode) await setDesktopMode(input.desktopMode, (await metadata()).prefs)
+    const { desktopMode, shortcutsHome, hideShortcuts } = input
+    if (desktopMode || shortcutsHome || hideShortcuts !== undefined)
+      await setPresentation({ desktopMode, shortcutsHome, hideShortcuts }, (await metadata()).prefs)
     return c.json({ ok: true as const }, 200)
   },
 )

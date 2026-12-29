@@ -294,7 +294,9 @@ export function Sidebar({
               key: 'shared',
               icon: <Users />,
               label: 'Shared with me',
-              count: directory.notices.filter((n) => !n.seen).length,
+              count:
+                directory.notices.filter((n) => !n.seen).length +
+                directory.requests.filter((r) => r.collection || directory.administrator).length,
             })}
           {!!directory?.assigned.length &&
             nav({ key: 'assigned', icon: <ListChecks />, label: 'Assigned to me' })}

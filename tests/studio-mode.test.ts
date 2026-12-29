@@ -5,6 +5,7 @@ import { settingsPatch } from '../packages/contracts'
 import { policy } from '../packages/contracts/permissions'
 import {
   hasConsent,
+  individualPolicy,
   narrowConsent,
   scopeActions,
   scopeGlobals,
@@ -47,6 +48,26 @@ describe('app sharing choices', () => {
   })
   const both = ['notes', 'tasks']
   const mixed = scopeActions(['records:read', 'records:write', 'search:read'])
+  it('keeps view changes behind explicit Code Mode and drops unrelated access for individual records', () => {
+    const requested = policy.parse({
+      objects: [
+        { kind: 'tasks', allow: ['views.create', 'records.read', 'records.create', 'records.archive'] },
+      ],
+      global: ['mcp.code', 'schema.objects.create'],
+      future: ['records.read'],
+    })
+    const actions = scopeActions(['views:write', 'records:read', 'records:write', 'records:archive'])
+    const views = policy.parse({ objects: [{ kind: 'tasks', allow: ['views.create'] }] })
+    expect(hasConsent(narrowConsent(views, actions, [], []))).toBe(false)
+    expect(narrowConsent(requested, actions, ['mcp.code'], []).objects[0]?.allow).toContain(
+      'views.create',
+    )
+    expect(individualPolicy(requested)).toMatchObject({
+      objects: [{ allow: ['records.read', 'records.archive'] }],
+      global: [],
+      future: [],
+    })
+  })
   it('limits bulk changes by request, profile, field and explicit denials', () => {
     const profile = policy.parse({
       objects: [

@@ -16,6 +16,13 @@ export const recordAccess = {
   'records.archive': 'Move to Trash',
 } as const
 export const recordActions = Object.keys(recordAccess) as (keyof typeof recordAccess)[]
+export function consentActions(actions: readonly Action[], code: boolean) {
+  return actions.filter((a) => code || !a.startsWith('views.'))
+}
+export const individualActions = recordActions.filter((a) => a !== 'records.create')
+export function individualPolicy(value: Policy) {
+  return narrowConsent(value, individualActions, [], [])
+}
 
 export function scopeActions(scopes: readonly string[]): Action[] {
   const has = (...names: string[]) => names.some((name) => scopes.includes(name))
@@ -61,21 +68,23 @@ export function narrowConsent(
   ceilings: Policy[],
 ): Policy {
   const limits = ceilings.map((p) => new Map(p.objects.map((row) => [row.kind, row])))
+  const global = value.global.filter(
+    (a) =>
+      globals.includes(a) &&
+      !value.deny.includes(a) &&
+      ceilings.every((p) => p.global.includes(a) && !p.deny.includes(a)),
+  )
+  const available = consentActions(actions, global.includes('mcp.code'))
   return {
     ...value,
     future: [],
     spaces: ceilings.reduce((spaces, p) => intersect(spaces, p.spaces), value.spaces),
-    global: value.global.filter(
-      (a) =>
-        globals.includes(a) &&
-        !value.deny.includes(a) &&
-        ceilings.every((p) => p.global.includes(a) && !p.deny.includes(a)),
-    ),
+    global,
     objects: value.objects.map((row) => {
       const rules = limits.map((byKind) => byKind.get(row.kind))
       const allowed = row.allow.filter(
         (a) =>
-          actions.includes(a) &&
+          available.includes(a) &&
           !row.deny.includes(a) &&
           rules.every((r) => r?.allow.includes(a) && !r.deny.includes(a)),
       )

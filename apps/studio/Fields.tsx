@@ -34,6 +34,7 @@ import { FolderField } from './Hierarchy'
 import { keepCapture } from './Captures'
 import { isGroup, valueText } from '../../packages/contracts/structured'
 import { useCapabilities } from './Capabilities'
+import { useDirectory } from './Sharing'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ArrowUp, ArrowDown, Camera, Mic, Plus, Trash2, X, Check, ChevronDown } from 'lucide-react'
@@ -57,6 +58,7 @@ import {
   run,
   useWorkspace,
   sortedObjects,
+  everydayObjects,
   active,
   activeById,
   api,
@@ -550,6 +552,10 @@ type Unfinished = { slug: string; path: string; title: string; data: Data; body:
 const unfinished = new Map<string, Unfinished>()
 export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   const can = useCapabilities()
+  const { data: directory } = useDirectory()
+  const [audience, shareWith] = useState('private')
+  const [people, pick] = useState<string[]>([])
+  const [editable, allowEdit] = useState(false)
   const w = useWorkspace()
   const [slug, parent, field, initial, folder] = kind.split(':')
   const draftKey = [api.namespace, capture, kind].join()
@@ -598,9 +604,18 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
   }, [typed, draftKey, d, path, title, data, body])
   if (!d) return null
   const selected = d
+  const canShare =
+    !parent &&
+    !!directory &&
+    can.allow(d.slug, 'sharing.manage') &&
+    can.allow(d.slug, 'records.read') &&
+    can.fullRead(d.slug)
+  const members = directory?.members.filter((m) => m.id !== directory.id) ?? []
+  const targets = audience === 'everyone' ? ['everyone'] : people.map((id) => 'user:' + id)
+  const sharing = canShare && audience !== 'private'
   const location = !capture && hierarchyEnabled(d) && can.field(d.slug, '$parent')
   function submit(local = false) {
-    if (media || busy) return
+    if (media || busy || (sharing && (!targets.length || local))) return
     load(true)
     const input = {
       kind: selected.slug,
@@ -611,12 +626,36 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       ...(location && path ? { folderPath: path } : {}),
       tags: capture && can.field(selected.slug, '$tags') ? ['inbox'] : [],
     }
-    void (local ? keepCapture(input) : add(input, !capture))
+    void (
+      local
+        ? keepCapture(input)
+        : add(
+            input,
+            !capture,
+            undefined,
+            sharing ? { targets, level: editable ? 'edit' : 'view' } : undefined,
+          )
+    )
       .then(() => unfinished.delete(draftKey))
       .catch((err) => {
         problem(err)
         load(false)
       })
+  }
+  const choices = (can.studio ? sortedObjects(w) : everydayObjects(w)).filter(
+    (x) => x.enabled && can.createKind(x.slug),
+  )
+  function choose(choice: string) {
+    const next = choices.find((x) => x.slug === choice)
+    if (next) {
+      select(next)
+      setPath('')
+      set(starting(next))
+      if (body === selected.template) write(next.template)
+      shareWith('private')
+      pick([])
+      allowEdit(false)
+    }
   }
   return (
     <Form
@@ -644,28 +683,28 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           </Button>
         </div>
       )}
-      <Select
-        aria-label="Object type"
-        disabled={media || busy}
-        value={d.slug}
-        onValueChange={(choice) => {
-          const next = w.objects.find((x) => x.slug === choice)
-          if (next) {
-            select(next)
-            setPath('')
-            set(starting(next))
-            if (body === d.template) write(next.template)
-          }
-        }}
-      >
-        {sortedObjects(w)
-          .filter((x) => x.enabled && can.createKind(x.slug))
-          .map((x) => (
+      {directory && (
+        <small>
+          Saving in {directory.workspaces.find((s) => s.id === directory.tenant)?.name}
+          {parent ? ' · Inherits page sharing' : ''}
+        </small>
+      )}
+      {!can.studio && !media && !busy ? (
+        <SearchPicker
+          label="collection"
+          selected={[d.slug]}
+          items={choices.map((x) => ({ id: x.slug, title: x.singular }))}
+          onSelect={choose}
+        />
+      ) : (
+        <Select aria-label="Object type" disabled={media || busy} value={d.slug} onValueChange={choose}>
+          {choices.map((x) => (
             <Option key={x.slug} value={x.slug}>
               {x.singular}
             </Option>
           ))}
-      </Select>
+        </Select>
+      )}
       <Input
         autoFocus={!capture || finePointer()}
         className="titleField"
@@ -678,7 +717,7 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
       />
       {location && (
         <div>
-          <span className="muted">Folder</span>
+          <span className="muted">Folder path</span>
           <FolderField value={path} rows={active(w, d.slug)} set={setPath} />
         </div>
       )}
@@ -707,8 +746,58 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
             attach={(link) => write((text) => [text, link].filter(Boolean).join('\n'))}
           />
         )}
+      {canShare && members.length > 0 && (
+        <div className="stack">
+          <span className="muted">Who can access this?</span>
+          <Select
+            aria-label="Who can access this?"
+            value={audience}
+            onValueChange={(v) => {
+              shareWith(v)
+              allowEdit(false)
+            }}
+          >
+            <Option value="private">Only you</Option>
+            <Option value="everyone">Everyone except guests</Option>
+            <Option value="people">Choose people</Option>
+          </Select>
+          {audience === 'people' && (
+            <>
+              <SearchPicker
+                label="Share with"
+                selected={people}
+                multiple
+                items={members.map((m) => ({ id: m.id, title: m.name }))}
+                onSelect={(id) =>
+                  pick(people.includes(id) ? people.filter((p) => p !== id) : [...people, id])
+                }
+                trigger={
+                  <Button type="button" variant="outline">
+                    Select members ({people.length})
+                  </Button>
+                }
+              />
+              <small>
+                {members
+                  .filter((m) => people.includes(m.id))
+                  .map((m) => m.name)
+                  .join(', ')}
+              </small>
+            </>
+          )}
+          {sharing && (
+            <label className="row">
+              <Checkbox checked={editable} onChange={(e) => allowEdit(e.target.checked)} />
+              Allow editing for members who can write
+            </label>
+          )}
+        </div>
+      )}
+      {capture && can.captureLocally(d) && !sharing && (
+        <small>Save on device keeps a draft in this browser. Save to inbox sends it to Lifebase.</small>
+      )}
       <div className="row wrap end formFooter">
-        {capture && can.captureLocally(d) && (
+        {capture && can.captureLocally(d) && !sharing && (
           <Button
             type="button"
             variant="outline"
@@ -729,7 +818,13 @@ export function Create({ kind, capture }: { kind: string; capture: boolean }) {
           Cancel
         </Button>
         <Button
-          disabled={busy || media || !title.trim() || (location && !folderPath.safeParse(path).success)}
+          disabled={
+            busy ||
+            media ||
+            !title.trim() ||
+            (sharing && !targets.length) ||
+            (location && !folderPath.safeParse(path).success)
+          }
         >
           {capture ? 'Save to inbox' : `Create ${d.singular.toLowerCase()}`}
         </Button>

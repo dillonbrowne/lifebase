@@ -446,6 +446,25 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
       })
       .parse(await mcp(token, { name, arguments: args }))
   }
+  it('archives through standard MCP without giving the app general update access', async () => {
+    const token = await issue({
+      policy: { objects: [{ kind: 'notes', allow: ['records.read', 'records.archive'] }] },
+      interfaces: ['mcp'],
+    })
+    expect((await listTools(token)).map((t) => t.name).sort()).toEqual([
+      'archive_record',
+      'get_record',
+      'query_records',
+    ])
+    const { id } = z
+      .object({ id: z.uuid() })
+      .parse(await (await call('records', { kind: 'notes', title: 'Archive only' })).json())
+    expect((await callTool(token, 'archive_record', { id })).isError).toBeFalsy()
+    expect(await (await call('records/' + id)).json()).toMatchObject({
+      title: 'Archive only',
+      trashed: true,
+    })
+  })
   it('publishes complete connector metadata and distinguishes reads, additions and replacements', async () => {
     const { secret } = z
       .object({ secret: z.string() })
@@ -457,13 +476,13 @@ describe.runIf(url)('Lifebase API with pgvector', () => {
         .filter((t) => !t.annotations.readOnlyHint)
         .map((t) => t.name)
         .sort(),
-    ).toEqual(['create_record', 'define_object', 'run_module', 'update_record'])
+    ).toEqual(['archive_record', 'create_record', 'define_object', 'run_module', 'update_record'])
     expect(
       tools
         .filter((t) => t.annotations.destructiveHint)
         .map((t) => t.name)
         .sort(),
-    ).toEqual(['define_object', 'update_record'])
+    ).toEqual(['archive_record', 'define_object', 'update_record'])
     for (const tool of tools) expect(tool.annotations.idempotentHint).toBe(tool.annotations.readOnlyHint)
     expect(tools.find((t) => t.name === 'run_module')?.securitySchemes[0]?.scopes).toEqual([
       'records:read',

@@ -285,6 +285,12 @@ export const preferences = z.object({
   coloredIcons: z.boolean().optional(),
   typeface: z.enum(['Sans', 'Serif']).default('Sans'),
   order: z.array(z.string()),
+  shortcutsHome: z
+    .array(key)
+    .max(12)
+    .refine((items) => new Set(items).size === items.length, 'Duplicate shortcut')
+    .optional(),
+  hideShortcuts: z.boolean().optional(),
   widgets: z.array(z.string()),
   fullWidth: z.array(z.string()).default(['Recent']),
   landscape: z.boolean().default(true),
@@ -299,7 +305,12 @@ export const preferences = z.object({
     .prefault({}),
 })
 export const settings = z.object({ prefs: preferences, views: z.array(view), rules: z.array(rule) })
-export const settingsPatch = settings.partial().extend({ desktopMode: studioMode.optional() }).strict()
+export const presentation = preferences.pick({
+  desktopMode: true,
+  shortcutsHome: true,
+  hideShortcuts: true,
+})
+export const settingsPatch = settings.partial().extend(presentation.shape).strict()
 export type Settings = z.infer<typeof settings>
 export const workspace = settings.extend({ objects: z.array(definition), records: z.array(record) })
 export type Workspace = z.infer<typeof workspace>

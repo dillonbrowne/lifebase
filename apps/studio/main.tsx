@@ -26,6 +26,9 @@ import {
 } from 'react'
 import { accentPair, accents, selectedColor } from '../../packages/ui/accent'
 import { Capabilities, capabilities } from './Capabilities'
+import { mobileSession, openingMode } from './mode'
+import type { StudioMode } from '../../packages/contracts'
+import { ModeSwitch } from './ModeSwitch'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { createRootRoute, createRouter, RouterProvider, useLocation } from '@tanstack/react-router'
 import {
@@ -50,7 +53,7 @@ import {
 } from 'lucide-react'
 import { Toaster, toast } from 'sonner'
 import { inventoryObject, placeType } from '../../packages/contracts/inventory'
-import { SignIn, Consent, Join, SharedPage, invitation, shared } from './Accounts'
+import { SignIn, Consent, Join, SharedPage, invitation, shared, WorkspaceUnavailable } from './Accounts'
 import { ShareButton, useDirectory, Notifications } from './Sharing'
 import { closeDrawer, Sidebar, setCollapsed, useDesktop } from './Sidebar'
 import { AccountScreen } from './AccountScreen'
@@ -104,6 +107,7 @@ const titles: Record<string, string> = {
 function Root() {
   if (shared) return <SharedPage />
   if (['/setup', '/reset-password', '/sign-in'].includes(location.pathname)) return <SignIn />
+  if (invitation) return <Join />
   return <Session />
 }
 function Session() {
@@ -135,6 +139,8 @@ function Session() {
       </AccountScreen>
     )
   if (!expired && error instanceof ApiError && error.status === 401) return <SignIn />
+  if (error instanceof ApiError && error.status === 403 && error.message === 'Workspace unavailable')
+    return <WorkspaceUnavailable />
   if (error instanceof ApiError && [403, 409].includes(error.status))
     return (
       <AccountScreen>
@@ -168,7 +174,6 @@ function Session() {
         <img src="/mark.svg" alt="" width={64} height={64} />
       </div>
     )
-  if (invitation) return <Join />
   if (location.pathname === '/consent') return <Consent />
   return <Studio offline={unreachable(error)} expired={expired} />
 }
@@ -228,9 +233,12 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
     path = useLocation().pathname
   const [section = 'home', id = ''] = path.slice(1).split('/')
   const { data: directory } = useDirectory()
+  const [temporary] = useState(mobileSession)
+  const [override, switchMode] = useState<StudioMode>()
+  const mode = override ?? openingMode(temporary, w.prefs.desktopMode, api.account, directory)
   const permissions = useMemo(
-    () => capabilities(api.account, directory, w.objects),
-    [directory, w.objects],
+    () => capabilities(api.account, directory, w.objects, mode),
+    [directory, w.objects, mode],
   )
   const capture = permissions.capture ?? ''
   const canWrite = permissions.create
@@ -334,7 +342,7 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   return (
     <Capabilities value={permissions}>
       <StudioTheme />
-      <div className={cn('app', compact && 'collapsed', drawer && 'mobile')}>
+      <div data-mode={mode} className={cn('app', compact && 'collapsed', drawer && 'mobile')}>
         {drawer && (
           <Action aria-label="Dismiss sidebar" className="scrim" onClick={() => void closeDrawer()} />
         )}
@@ -610,7 +618,9 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
             </nav>
           )}
         </div>
-        <Overlays />
+        <ModeSwitch value={temporary ? switchMode : null}>
+          <Overlays />
+        </ModeSwitch>
       </div>
     </Capabilities>
   )

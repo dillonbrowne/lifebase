@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button, Checkbox, Disclosure, DisclosureTitle, Option, Select } from './index'
 import type { Definition } from '../contracts'
+import { scopeActions, scopeGlobals } from '../contracts/consent'
 import {
   action,
   baseFields,
@@ -57,182 +58,188 @@ type Props = {
   objects: Definition[]
   spaces: { id: string; name: string }[]
   scopes?: string[] | undefined
+  actions?: readonly Action[] | undefined
 }
-export function PermissionMatrix({ value, onChange, objects, spaces, scopes }: Props) {
+export function PermissionMatrix({ value, onChange, objects, spaces, scopes, actions }: Props) {
   const [tab, select] = useState<keyof typeof tabs>('Data')
   const [open, expand] = useState('')
-  const columns: Action[] = tabs[tab]
-  const available = (a: Action) => {
-    if (!scopes) return true
-    if (a.startsWith('schema.'))
-      return (
-        scopes.includes(a === 'schema.read' ? 'objects:read' : 'objects:write') ||
-        scopes.includes(a === 'schema.read' ? 'schema:read' : 'schema:write')
-      )
-    if (a.startsWith('views.')) return scopes.includes('views:write')
-    if (a === 'search.read') return scopes.includes('search:read')
-    if (a === 'records.read') return scopes.includes('records:read')
-    if (a === 'records.create' || a === 'records.update')
-      return scopes.includes('records:write') || scopes.includes(a.replace('.', ':'))
-    return (
-      a === 'records.archive' &&
-      (scopes.includes('records:delete') || scopes.includes('records:archive'))
-    )
-  }
+  const allowed = actions ?? (scopes ? scopeActions(scopes) : action.options)
+  const available = (a: Action) => allowed.includes(a)
+  const visible = (Object.keys(tabs) as Array<keyof typeof tabs>).filter((t) => tabs[t].some(available))
+  const current = visible.includes(tab) ? tab : (visible[0] ?? 'Data')
+  const columns: Action[] = tabs[current].filter(available)
   const patch = (row: ObjectRule) =>
     onChange({ ...value, objects: [...value.objects.filter((x) => x.kind !== row.kind), row] })
   return (
     <div className="permissionMatrix stack">
-      <div className="row wrap">
-        {(Object.keys(tabs) as Array<keyof typeof tabs>).map((t) => (
-          <Button
-            key={t}
-            type="button"
-            size="sm"
-            variant={t === tab ? 'default' : 'ghost'}
-            aria-pressed={tab === t}
-            onClick={() => select(t)}
-          >
-            {t}
-          </Button>
-        ))}
-        <div className="grow" />
-        <Select
-          aria-label="Apply preset to all listed objects"
-          value=""
-          onValueChange={(name) =>
-            onChange({
-              ...value,
-              objects: objects.map((d) => ({
-                kind: d.slug,
-                allow: [...(presets[name] ?? [])].filter(available),
-                deny: [],
-              })),
-            })
-          }
-        >
-          <Option value="">Set all objects…</Option>
-          <Option value="none">Clear selection</Option>
-          {Object.keys(presets).map((name) => (
-            <Option key={name} value={name}>
-              {name}
-            </Option>
+      {(!scopes || visible.length > 1) && (
+        <div className="row wrap">
+          {visible.map((t) => (
+            <Button
+              key={t}
+              type="button"
+              size="sm"
+              variant={t === current ? 'default' : 'ghost'}
+              aria-pressed={current === t}
+              onClick={() => select(t)}
+            >
+              {t}
+            </Button>
           ))}
-        </Select>
-      </div>
-      <div className="permissionRows">
-        <div className="permissionLine permissionHeading">
-          <span>Object</span>
-          {columns.map((a) => (
-            <span key={a}>{label(a.split('.').at(-1) ?? a).replace('Update', 'Edit')}</span>
-          ))}
+          <div className="grow" />
+          {!scopes && (
+            <Select
+              aria-label="Apply preset to all listed objects"
+              value=""
+              onValueChange={(name) =>
+                onChange({
+                  ...value,
+                  objects: objects.map((d) => ({
+                    kind: d.slug,
+                    allow: [...(presets[name] ?? [])].filter(available),
+                    deny: [],
+                  })),
+                })
+              }
+            >
+              <Option value="">Set all objects…</Option>
+              <Option value="none">Clear selection</Option>
+              {Object.keys(presets).map((name) => (
+                <Option key={name} value={name}>
+                  {name}
+                </Option>
+              ))}
+            </Select>
+          )}
         </div>
-        {objects.map((d) => {
-          const row =
-            value.objects.find((x) => x.kind === d.slug) ??
-            ({ kind: d.slug, allow: [], deny: [] } as ObjectRule)
-          const fields = [...baseFields, ...d.fields.map((f) => f.key)]
-          const cell = (a: Action) => (
-            <Checkbox
-              aria-label={`${d.label}: ${label(a)}`}
-              checked={row.allow.includes(a)}
-              disabled={!available(a) || row.deny.includes(a)}
-              onChange={() => patch({ ...row, allow: toggle(row.allow, a) })}
-            />
-          )
-          return (
-            <div className="permissionObject" key={d.slug}>
-              <div className="permissionLine">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={open === d.slug}
-                  onClick={() => expand(open === d.slug ? '' : d.slug)}
-                >
-                  {open === d.slug ? <ChevronDown /> : <ChevronRight />}
-                  <span className="truncate">{d.label}</span>
-                </Button>
-                {columns.map((a) => (
-                  <div key={a}>{cell(a)}</div>
-                ))}
-              </div>
-              {open === d.slug && (
-                <div className="permissionDetails stack">
-                  <div className="permissionChoices">
-                    {action.options
-                      .filter(
-                        (a) =>
-                          available(a) &&
-                          !columns.includes(a) &&
-                          (tab === 'Structure'
-                            ? a.startsWith('schema.')
-                            : tab === 'Views'
-                              ? a === 'layouts.manage'
-                              : !a.startsWith('schema.') &&
-                                !a.startsWith('views.') &&
-                                a !== 'layouts.manage'),
-                      )
-                      .map((a) => (
-                        <label className="row" key={a}>
-                          {cell(a)}
-                          {label(a)}
-                        </label>
-                      ))}
-                  </div>
-                  {tab === 'Data' &&
-                    (['readFields', 'writeFields'] as const).map((k) => (
-                      <div key={k} className="stack">
-                        <label className="row">
-                          <Checkbox
-                            checked={!!row[k]}
-                            onChange={() => patch({ ...row, [k]: row[k] ? undefined : [] })}
-                          />
-                          Limit {k === 'readFields' ? 'readable' : 'writable'} properties
-                        </label>
-                        {row[k] && (
-                          <div className="permissionChoices">
-                            {fields.map((f) => (
-                              <label className="row" key={f}>
-                                <Checkbox
-                                  checked={row[k]?.includes(f)}
-                                  onChange={() => patch({ ...row, [k]: toggle(row[k] ?? [], f) })}
-                                />
-                                {d.fields.find((x) => x.key === f)?.label ?? label(f)}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  {!scopes && (
-                    <Disclosure>
-                      <DisclosureTitle>Explicit denials across groups</DisclosureTitle>
-                      <div className="permissionChoices">
-                        {action.options.map((a) => (
-                          <label key={a} className="row">
-                            <Checkbox
-                              checked={row.deny.includes(a)}
-                              onChange={() =>
-                                patch({
-                                  ...row,
-                                  deny: toggle(row.deny, a),
-                                  allow: row.allow.filter((x) => x !== a),
-                                })
-                              }
-                            />
+      )}
+      {!!columns.length && (
+        <div className="permissionRows" style={{ '--columns': columns.length } as React.CSSProperties}>
+          <div className="permissionLine permissionHeading">
+            <span>Object</span>
+            {columns.map((a) => (
+              <span key={a}>
+                {scopes && a === 'records.archive'
+                  ? 'Trash'
+                  : label(a.split('.').at(-1) ?? a).replace('Update', 'Edit')}
+              </span>
+            ))}
+          </div>
+          {objects.map((d) => {
+            const row =
+              value.objects.find((x) => x.kind === d.slug) ??
+              ({ kind: d.slug, allow: [], deny: [] } as ObjectRule)
+            const fields = [...baseFields, ...d.fields.map((f) => f.key)]
+            const cell = (a: Action) => (
+              <Checkbox
+                aria-label={`${d.label}: ${label(a)}`}
+                checked={row.allow.includes(a)}
+                disabled={!available(a) || row.deny.includes(a)}
+                onChange={() => patch({ ...row, allow: toggle(row.allow, a) })}
+              />
+            )
+            return (
+              <div className="permissionObject" key={d.slug}>
+                <div className="permissionLine">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={open === d.slug}
+                    onClick={() => expand(open === d.slug ? '' : d.slug)}
+                  >
+                    {open === d.slug ? <ChevronDown /> : <ChevronRight />}
+                    <span className="truncate">{d.label}</span>
+                  </Button>
+                  {columns.map((a) => (
+                    <div key={a}>{cell(a)}</div>
+                  ))}
+                </div>
+                {open === d.slug && (
+                  <div className="permissionDetails stack">
+                    <div className="permissionChoices">
+                      {action.options
+                        .filter(
+                          (a) =>
+                            available(a) &&
+                            !columns.includes(a) &&
+                            (current === 'Structure'
+                              ? a.startsWith('schema.')
+                              : current === 'Views'
+                                ? a === 'layouts.manage'
+                                : !a.startsWith('schema.') &&
+                                  !a.startsWith('views.') &&
+                                  a !== 'layouts.manage'),
+                        )
+                        .map((a) => (
+                          <label className="row" key={a}>
+                            {cell(a)}
                             {label(a)}
                           </label>
                         ))}
-                      </div>
-                    </Disclosure>
-                  )}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+                    </div>
+                    {current === 'Data' &&
+                      (['readFields', 'writeFields'] as const)
+                        .filter(
+                          (k) =>
+                            !scopes ||
+                            (k === 'readFields'
+                              ? available('records.read')
+                              : available('records.create') || available('records.update')),
+                        )
+                        .map((k) => (
+                          <div key={k} className="stack">
+                            <label className="row">
+                              <Checkbox
+                                checked={!!row[k]}
+                                onChange={() => patch({ ...row, [k]: row[k] ? undefined : [] })}
+                              />
+                              Limit {k === 'readFields' ? 'readable' : 'writable'} properties
+                            </label>
+                            {row[k] && (
+                              <div className="permissionChoices">
+                                {fields.map((f) => (
+                                  <label className="row" key={f}>
+                                    <Checkbox
+                                      checked={row[k]?.includes(f)}
+                                      onChange={() => patch({ ...row, [k]: toggle(row[k] ?? [], f) })}
+                                    />
+                                    {d.fields.find((x) => x.key === f)?.label ?? label(f)}
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                    {!scopes && (
+                      <Disclosure>
+                        <DisclosureTitle>Explicit denials across groups</DisclosureTitle>
+                        <div className="permissionChoices">
+                          {action.options.map((a) => (
+                            <label key={a} className="row">
+                              <Checkbox
+                                checked={row.deny.includes(a)}
+                                onChange={() =>
+                                  patch({
+                                    ...row,
+                                    deny: toggle(row.deny, a),
+                                    allow: row.allow.filter((x) => x !== a),
+                                  })
+                                }
+                              />
+                              {label(a)}
+                            </label>
+                          ))}
+                        </div>
+                      </Disclosure>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
       <Disclosure>
         <DisclosureTitle>Spaces, records and workspace actions</DisclosureTitle>
         <div className="stack">
@@ -270,13 +277,7 @@ export function PermissionMatrix({ value, onChange, objects, spaces, scopes }: P
           </Select>
           <div className="permissionChoices">
             {workspaceAction.options
-              .filter(
-                (a) =>
-                  !scopes ||
-                  (a === 'mcp.code' && scopes.includes('mcp:code')) ||
-                  (a === 'schema.objects.create' &&
-                    (scopes.includes('objects:write') || scopes.includes('schema:write'))),
-              )
+              .filter((a) => !scopes || scopeGlobals(scopes).includes(a))
               .map((a) => (
                 <label key={a} className="row">
                   <Checkbox
@@ -306,7 +307,7 @@ export function PermissionMatrix({ value, onChange, objects, spaces, scopes }: P
           )}
         </div>
       </Disclosure>
-      <AccessSummary value={value} />
+      {!scopes && <AccessSummary value={value} />}
     </div>
   )
 }

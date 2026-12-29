@@ -13,7 +13,7 @@ const context = await browser.newContext({
 })
 const page = await context.newPage()
 page.setDefaultTimeout(9000)
-const { button, choose } = studioControls(page)
+const { button, choose, switchToStudio } = studioControls(page)
 const label = (name) => page.getByLabel(name, { exact: true })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -382,6 +382,10 @@ try {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1360, height: 900 })
   await page.goto('/#/object/' + slug)
+  // The mobile reload opened User mode. Resizing must not expose design tools.
+  await page.locator('.app[data-mode="user"]').waitFor()
+  assert.equal(await button('Customize object').count(), 0)
+  await switchToStudio()
   await button('Customize object').click()
   await expand('Features & components')
   await choose('Add feature', 'Scan a barcode')

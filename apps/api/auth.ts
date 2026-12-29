@@ -117,9 +117,15 @@ app.use('/api/*', async (c, next) => {
     if (session) {
       authenticated = true
       c.set('verifiedAt', session.session.createdAt.getTime())
-      user = await member(session.principal)
       c.set('actor', session.user.name + ' · ' + session.principal)
       c.set('scope', 'owner')
+      // A shared-only account can accept its first invitation before it has
+      // any workspace. Only this session-bound route runs without a tenant.
+      if (c.req.method === 'POST' && c.req.path === `${base}/account/join`) {
+        c.set('joining', session.principal)
+        return next()
+      }
+      user = await member(session.principal)
     } else {
       if (!(await legacyAvailable()) || (!password && process.env['LIFEBASE_URL'])) {
         challenge()

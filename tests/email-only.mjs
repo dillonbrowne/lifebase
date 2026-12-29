@@ -45,7 +45,11 @@ await isolated(
     assert.equal(primary.id, 'local')
     const invitee = 'guest@example.com'
     async function invite() {
-      const { url } = await owner({ action: 'invite', email: invitee, role: 'viewer' }, 200, directory)
+      const { url } = await owner(
+        { action: 'invite', email: invitee, role: 'viewer', sharedOnly: true },
+        200,
+        directory,
+      )
       const invite = new URL(url).searchParams.get('invite')
       return { invite, confirmation: await request(guest, { email: invitee, invite }) }
     }
@@ -54,10 +58,38 @@ await isolated(
     await guest(cancelled.confirmation, 403)
     const next = await invite()
     await guest(next.confirmation)
-    await guest({ action: 'accept', token: next.invite }, 200, directory)
+    const join = '/api/v1/account/join'
+    await guest(undefined, 403, directory)
+    await owner({ token: next.invite }, 400, join)
+    await guest({ token: next.invite }, 200, join)
+    await guest({ token: next.invite }, 400, join)
     const joined = await guest(undefined, 200, directory)
     assert.equal(joined.tenant, primary.tenant)
     assert.equal(joined.role, 'viewer')
+    assert.equal(joined.personalEnabled, false)
+    assert.equal(joined.workspaces.length, 1)
+    assert.equal(
+      (await sql`select from members where principal=${joined.id} and role='owner'`).length,
+      0,
+    )
+    await guest({ action: 'create', name: 'Private' }, 403, directory)
+    const restore = { action: 'personal', user: joined.id, enabled: true }
+    await guest(restore, 403, directory)
+    await owner({ action: 'member', user: joined.id, role: null }, 200, directory)
+    await guest(undefined, 403, directory)
+    const again = await owner({ action: 'invite', email: invitee, role: 'viewer' }, 200, directory)
+    await guest({ token: new URL(again.url).searchParams.get('invite') }, 200, join)
+    assert.equal((await guest(undefined, 200, directory)).personalEnabled, false)
+    await owner(restore, 200, directory)
+    assert.equal((await guest(undefined, 200, directory)).workspaces.length, 2)
+    const self = { action: 'personal', user: primary.id, enabled: false, sharedName: 'Household' }
+    await owner(self, 200, directory)
+    await owner({ action: 'create', name: 'Private' }, 403, directory)
+    const shared = await owner(undefined, 200, directory)
+    assert(shared.instanceOwner && !shared.personalEnabled)
+    assert.deepEqual(shared.workspaces, [{ id: primary.tenant, name: 'Household', role: 'owner' }])
+    await owner({ action: 'personal', user: primary.id, enabled: true }, 200, directory)
+    assert.equal((await owner(undefined, 200, directory)).workspaces.length, 2)
     assert.equal(
       (await sql`select count(*)::int n from account where "providerId"='credential'`)[0].n,
       0,

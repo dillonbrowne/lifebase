@@ -2,6 +2,12 @@
 
 A running server provides its reference at `/api/docs` and the OpenAPI contract at `/api/v1/openapi.json`.
 
+## Workspace preferences and invitations
+
+With a browser session, `PATCH /api/v1/settings` accepts `{"desktopMode":"user"}` or `{"desktopMode":"studio"}`. This preference belongs to the current account and workspace. Mobile clients switch temporarily without sending this patch.
+
+The installation owner in the original workspace can send `{"action":"personal","user":"local","enabled":false,"sharedName":"Household"}` to `POST /api/v1/collaboration`. For a member use their principal ID and omit `sharedName`. Set `enabled` to `true` to restore private access. Use `sharedOnly: true` on an `invite` command for new shared-only accounts. `POST /api/v1/account/join` accepts `{"token":"…"}` with a matching signed-in account, including one with no active workspace. See [account setup](ACCOUNTS.md#use-shared-workspaces-only).
+
 ## API keys
 
 In **Settings → API**, choose a profile or custom permissions, interfaces, expiry and limits. Copy the secret at creation and send `Authorization: Bearer lb_…`. Each grant is bound to its issuing workspace. Current member, profile and client access are checked against the original ceiling. Reductions take effect immediately; increasing a profile alone does not upgrade an existing key. Replace permissions explicitly to expand a grant. Rotation invalidates the old secret; suspension is reversible. Studio uses HTTP-only session cookies. Manage your sessions under **Settings → Security**.
@@ -29,6 +35,8 @@ Custom REST keys can use `GET /api/v1/collaboration/{id}` to read permitted disc
 
 ## Connect an MCP client
 
+For a walkthrough with example sharing choices, see [What am I sharing?](PERMISSIONS.md#what-am-i-sharing). For Claude, copy the URL from **Settings → Connected apps → Claude**. In Claude, go to **Settings → Connectors → Add custom connector**, name it Lifebase, paste the public HTTPS URL and select **Connect**. Sign in to Lifebase and review the requested permissions.
+
 Copy the URL in **Settings → Connected apps**. An unauthenticated `POST /api/v1/mcp` challenges clients with `/.well-known/oauth-protected-resource/api/v1/mcp`. The issuer is `<LIFEBASE_URL>/api/auth`; metadata is at `/.well-known/oauth-authorization-server/api/auth`. Use a public HTTPS Client ID Metadata Document or RFC 7591 `POST /api/auth/oauth2/register`. Set `LIFEBASE_MCP_DCR=false` to require authenticated registration. The signed-in instance owner can pre-register a native client at `POST /api/auth/oauth2/create-client`, for example:
 
 ```json
@@ -37,7 +45,7 @@ Copy the URL in **Settings → Connected apps**. An unauthenticated `POST /api/v
 
 Use authorization code with PKCE S256 and the full MCP URL as `resource` on authorization, exchange and refresh. Consent limits scopes and can narrow access to a primary space or specific object types. Deleting a space invalidates connections restricted to that space. Each client has one active workspace grant per account. `offline_access` enables rotating refresh tokens. Access tokens expire after ten minutes and are accepted only at MCP. Revoke tokens at `/api/auth/oauth2/revoke` or disconnect an application in Studio to remove consent and invalidate its access.
 
-Consent requires explicit object permissions. Offline access starts unchecked. Reconsent replaces the grant binding, so neither older access tokens nor tokens obtained via an older refresh grant can use the replacement.
+Consent requires an effective grant. Collections and offline access start unchecked. Requests with no permitted actions, including renewal alone, are rejected. Reconsent replaces the grant binding, so neither older access tokens nor tokens obtained via an older refresh grant can use the replacement.
 
 ### Connect ChatGPT
 

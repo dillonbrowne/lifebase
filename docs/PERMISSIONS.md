@@ -1,5 +1,29 @@
 # Permissions, agents and schema review
 
+## What am I sharing?
+
+**Example: Claude can read Notes and Tasks.** It can’t see your other collections, edit anything or run a full-text search. To set this up:
+
+1. In Lifebase, open **Settings → Connected apps → Claude** and copy the address. In Claude, open **Settings → Connectors → Add custom connector**, name it Lifebase, paste the address and choose **Connect**. For ChatGPT, choose **ChatGPT** in Lifebase and follow its instructions instead.
+2. Sign in to Lifebase. Check the app, its return address, your email and the workspace. If anything looks wrong, choose **Deny**.
+3. Choose **what the app can do**. For a read-only request you’ll see **What can this app read?** If several actions are offered, leave only **Read** checked. **Search** allows full-text search, **Create** adds records, **Edit** changes existing records and **Move to Trash** removes them from your active collection.
+4. Choose **which data it can use**. Select **Choose specific types**, find **Notes** and check it. Change the search to **Tasks** and check it too. Searching the list doesn’t change your selection. Leave **Stay connected** off for this example.
+5. Read the sentence above **Allow access**. It should say the app can read Notes and Tasks. Choose **Allow access** to finish.
+
+![Example consent screen with synthetic data. 1: Check the actions. 2: Choose the record types. 3: Decide whether to stay connected. 4: Review the summary before allowing access.](images/consent.png)
+
+**All except one:** choose **All current record types**, then **Choose specific types** and uncheck the exception. Or use **Select all** and **Clear all** in the list. These apply to the whole eligible list, even while searching. Selecting every collection doesn’t turn on search or editing, and future collections aren’t included.
+
+The app gets only what it requested, you approved and the workspace allows. Page permissions still apply. Under **Advanced**, you can narrow individual actions, properties, spaces and records or apply a permission profile. Check the limits in the summary.
+
+**Stay connected** lets the app renew access without another sign-in. It grants no additional permissions. To check the workspace, renewal and last use, open **Settings → Connected apps**. Reconnect and choose again to change access. To stop access, select **Revoke** and confirm.
+
+### Troubleshooting a connection
+
+- **Why can’t I select Edit?** The app must request edits, and your role and workspace must permit them. Check **Read** first. If you only see read access, reconnect with an app that requests edits or ask the administrator to check your permissions.
+- **Why is search missing?** Reading and searching are separate. The app needs to request both. If **Search** is offered, check it along with **Read** and choose the collections to search.
+- **Why is the app connected but can’t see anything?** Check the connected workspace. Open the records yourself there, then reconnect and make sure their collections are checked. If they still don’t appear, check the space, record and field limits with your administrator.
+
 ## Permission profiles
 
 In **Settings → Permissions**, owners and administrators can create named, versioned profiles. Start with a preset or select individual cells in **Data**, **Structure** and **Views**. Expand an object to limit readable and writable properties independently, or to set explicit denials. `$title`, `$body` (including the rich document), `$tags`, `$links`, `$parent` and `$cover` are built-in properties. An omitted field list means all properties; `[]` means none.

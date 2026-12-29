@@ -61,6 +61,7 @@ import { aiProbe, aiModels, aiProfiles, type ConnectionInput, type Purpose } fro
 import type { paths, operations } from './generated'
 import {
   directory,
+  joinWorkspace,
   loginOptions,
   setup,
   result,
@@ -79,6 +80,7 @@ import {
   definition,
   answer,
   settings,
+  type settingsPatch,
   history,
   type Definition,
   type Workspace,
@@ -257,6 +259,9 @@ export class Lifebase {
   }
   directory() {
     return this.request('/collaboration', directory)
+  }
+  joinWorkspace(token: string) {
+    return this.request('/account/join', result, 'POST', joinWorkspace.parse({ token }))
   }
   collaborate(data: DirectoryCommand) {
     return this.request('/collaboration', result, 'POST', data)
@@ -521,7 +526,7 @@ export class Lifebase {
   settings(value: Settings) {
     return this.request('/settings', z.unknown(), 'PUT', settings.parse(value))
   }
-  configure(value: Partial<Settings>) {
+  configure(value: z.infer<typeof settingsPatch>) {
     return this.request('/settings', z.unknown(), 'PATCH', value)
   }
   status() {

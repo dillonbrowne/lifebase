@@ -479,13 +479,15 @@ export function Home() {
           })}
         </div>
       ))}
-      <Action
-        disabled={!can.global('dashboards.manage')}
-        className="more customize"
-        onClick={() => show('layout')}
-      >
-        <SlidersHorizontal /> Customize home
-      </Action>
+      {can.studio && (
+        <Action
+          disabled={!can.global('dashboards.manage')}
+          className="more customize"
+          onClick={() => show('layout')}
+        >
+          <SlidersHorizontal /> Customize home
+        </Action>
+      )}
     </div>
   )
 }

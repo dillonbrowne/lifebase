@@ -4,6 +4,14 @@ import type { Page } from 'playwright'
 export function studioControls(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const nav = (name: string) => page.locator('aside').getByRole('button', { name, exact: true }).click()
+  async function switchToStudio() {
+    await page.locator('.app[data-mode="user"]').waitFor()
+    await page.locator('aside .profile').click()
+    await button('Switch to Studio mode').click()
+    await page.locator('.app[data-mode="studio"]').waitFor()
+    await button('Close').click()
+    await page.locator('.modal').waitFor({ state: 'detached' })
+  }
   async function choose(name: string, option: string) {
     await page.getByRole('combobox', { name, exact: true }).click()
     await page.getByRole('option', { name: option, exact: true }).click()
@@ -16,5 +24,5 @@ export function studioControls(page: Page) {
     await input.press('Enter')
     await input.waitFor({ state: 'hidden' })
   }
-  return { button, nav, choose, pick }
+  return { button, nav, choose, pick, switchToStudio }
 }

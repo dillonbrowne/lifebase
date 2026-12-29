@@ -409,7 +409,7 @@ input.checkbox {
 }
 .permissionLine {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(4, minmax(48px, 14%));
+  grid-template-columns: minmax(0, 1fr) repeat(var(--columns, 4), minmax(48px, 14%));
   align-items: center;
   padding: 3px 8px;
   min-height: 38px;
@@ -455,7 +455,7 @@ input.checkbox {
 @container (max-width:390px) {
   .permissionLine {
     padding-inline: 2px;
-    grid-template-columns: minmax(0, 1fr) repeat(4, 44px);
+    grid-template-columns: minmax(0, 1fr) repeat(var(--columns, 4), 44px);
   }
   .permissionLine .btn {
     padding-inline: 2px;

@@ -10,7 +10,6 @@ import {
   Textarea,
   Select,
   Option,
-  Checkbox,
   TextLink,
   confirmAction,
   Disclosure,
@@ -27,7 +26,7 @@ import {
   updateAuthentication,
 } from './AuthenticationSettings'
 import { openStudio } from './navigation'
-import { GrantEditor, emptyGrant } from './Access'
+import { ConsentChoices } from './ConsentChoices'
 
 const params = new URLSearchParams(location.search)
 export const invitation = params.get('invite')
@@ -188,7 +187,18 @@ export function SignIn() {
     totp: 'Verify code',
     backup: 'Use recovery code',
   }[mode]
-  function done() {
+  function done(result?: unknown) {
+    // Use the provider's verified continuation for every login method.
+    if (
+      params.has('sig') &&
+      result &&
+      typeof result === 'object' &&
+      'url' in result &&
+      typeof result.url === 'string'
+    ) {
+      location.assign(result.url)
+      return
+    }
     if (invitation) location.assign('/?invite=' + encodeURIComponent(invitation))
     else openStudio()
   }
@@ -201,8 +211,9 @@ export function SignIn() {
     wait(true)
     fail('')
     try {
-      if (mode === 'confirm' && mailToken) await passwordless({ action: 'confirm', token: mailToken })
-      else if (mode === 'recover') await passwordless({ action: 'recover', code })
+      if (mode === 'confirm' && mailToken)
+        return done(await passwordless({ action: 'confirm', token: mailToken }))
+      else if (mode === 'recover') return done(await passwordless({ action: 'recover', code }))
       else if (mode === 'email' || method === 'email') {
         await passwordless({
           action: 'email',
@@ -213,15 +224,15 @@ export function SignIn() {
         go('sent')
         return
       } else if (method === 'enroll') {
-        const { ticket } = await passwordless({
+        const enrollment = await passwordless({
           action: 'enroll',
           name,
           email,
           bootstrap,
           ...(invitation ? { invite: invitation } : {}),
         })
-        if (!ticket) throw Error('Could not start registration')
-        await unwrap(auth.passkey.addPasskey({ context: ticket, createSession: true }))
+        if (!('ticket' in enrollment) || !enrollment.ticket) throw Error('Could not start registration')
+        await unwrap(auth.passkey.addPasskey({ context: enrollment.ticket, createSession: true }))
       } else if (mode === 'legacy') await api.login(password)
       else if (mode === 'forgot') {
         await unwrap(
@@ -243,8 +254,8 @@ export function SignIn() {
             fetchOptions: { headers: { 'X-Invitation': invitation ?? '' } },
           }),
         )
-      else if (mode === 'totp') await unwrap(auth.twoFactor.verifyTotp({ code }))
-      else if (mode === 'backup') await unwrap(auth.twoFactor.verifyBackupCode({ code }))
+      else if (mode === 'totp') return done(await unwrap(auth.twoFactor.verifyTotp({ code })))
+      else if (mode === 'backup') return done(await unwrap(auth.twoFactor.verifyBackupCode({ code })))
       else {
         if (mode === 'setup') await api.setup({ email, name, bootstrap, password })
         const user = await unwrap(auth.signIn.email({ email, password }))
@@ -252,10 +263,7 @@ export function SignIn() {
           go('totp')
           return
         }
-        if (params.has('sig') && 'url' in user && typeof user.url === 'string') {
-          location.assign(user.url)
-          return
-        }
+        return done(user)
       }
       done()
     } catch (err) {
@@ -470,20 +478,29 @@ export function SignIn() {
   )
 }
 
+export function WorkspaceUnavailable() {
+  return (
+    <AccountScreen title="No workspace available">
+      <p>Ask the owner for a new invitation or sign in with another account.</p>
+      <Button onClick={() => location.assign('/')}>Try again</Button>
+      <Button
+        variant="outline"
+        onClick={() => run(unwrap(auth.signOut()).then(() => location.assign('/')))}
+      >
+        Sign out
+      </Button>
+    </AccountScreen>
+  )
+}
+
 export function Join() {
-  const d = useDirectory()
+  const session = useQuery({ queryKey: ['invitation-session'], queryFn: () => auth.getSession() })
+  if (session.isPending) return <AccountScreen>Checking invitation…</AccountScreen>
+  if (!session.data?.data) return <SignIn />
   return (
     <AccountScreen title="Workspace invitation">
-      <p>Accept this invitation as {d.data?.email}?</p>
-      <Button
-        onClick={() =>
-          run(
-            api
-              .collaborate({ action: 'accept', token: invitation ?? '' })
-              .then(() => location.assign('/')),
-          )
-        }
-      >
+      <p>Accept this invitation as {session.data.data.user.email}?</p>
+      <Button onClick={() => run(api.joinWorkspace(invitation ?? '').then(() => location.assign('/')))}>
         Join workspace
       </Button>
       <TextLink href="/">Cancel</TextLink>
@@ -494,70 +511,13 @@ export function Consent() {
   const d = useDirectory()
   const query = location.search.slice(1)
   const { data, error } = useQuery({ queryKey: ['consent', query], queryFn: () => api.consent(query) })
-  const [grant, change] = useState(emptyGrant(true))
-  const [excluded, omit] = useState<string[]>(['offline_access'])
-  function respond(accept: boolean) {
-    if (!data) return
-    run(
-      api
-        .approve({
-          accept,
-          scope: data.scopes.filter((x) => !excluded.includes(x)).join(' '),
-          oauth_query: query,
-          ...(accept ? { permissions: grant } : {}),
-        })
-        .then((url) => location.assign(url)),
-    )
-  }
   return (
     <main className="login stack consentPanel">
       <h1>Connect to Lifebase</h1>
-      {error ? (
-        <p role="alert">{error.message}</p>
+      {error || d.error ? (
+        <p role="alert">{error?.message ?? d.error?.message}</p>
       ) : data && d.data ? (
-        <>
-          <p>
-            <strong>{new URL(data.redirect).host}</strong> wants access to{' '}
-            {d.data.workspaces.find((x) => x.id === d.data?.tenant)?.name} as {d.data.email}.
-          </p>
-          <small>Client ID: {data.client}</small>
-          <div className="row wrap">
-            {data.scopes.map((scope) => (
-              <label key={scope} className="row">
-                <Checkbox
-                  checked={!excluded.includes(scope)}
-                  onChange={(e) =>
-                    omit(e.target.checked ? excluded.filter((x) => x !== scope) : [...excluded, scope])
-                  }
-                />
-                {scope === 'offline_access'
-                  ? 'Allow continued access offline'
-                  : scope.replace(':', ' · ')}
-              </label>
-            ))}
-          </div>
-          <strong>Choose object access</strong>
-          <small>
-            Only selected permissions within the requested scopes apply. Empty selections grant no object
-            access.
-          </small>
-          <GrantEditor
-            value={grant}
-            onChange={change}
-            scopes={data.scopes.filter((x) => !excluded.includes(x))}
-          />
-          <div className="row end">
-            <Button variant="outline" onClick={() => respond(false)}>
-              Deny
-            </Button>
-            <Button
-              disabled={!data.scopes.some((x) => !excluded.includes(x)) || !grant.interfaces.length}
-              onClick={() => respond(true)}
-            >
-              Allow access
-            </Button>
-          </div>
-        </>
+        <ConsentChoices request={data} directory={d.data} query={query} />
       ) : (
         'Verifying application…'
       )}
@@ -627,7 +587,7 @@ export function AccountSecurity() {
             ),
           )}
       </div>
-      {can.instanceOwner && <IdentityProviders />}
+      {can.studio && can.instanceOwner && <IdentityProviders />}
       {providers.data?.passkeys && (
         <>
           <h3>Passkeys</h3>

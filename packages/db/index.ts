@@ -565,6 +565,40 @@ const migrations = [
   alter table oidc_members add suspended boolean not null default false;
   create view active_members as select m.* from members m where not exists(
     select from oidc_members o where o.tenant=m.tenant and o.principal=m.principal and o.suspended);`,
+  sql`alter table principals add column personal_enabled boolean not null default true;
+  alter table invitations add column shared_only boolean not null default false;
+  -- The original installation workspace holds instance administration. Other
+  -- workspaces become shared when a second human joins, regardless of name.
+  create view shared_workspaces as select t.id from tenants t where t.id='00000000-0000-4000-8000-000000000001'
+    or exists(select from members m join principals p on p.id=m.principal
+      where m.tenant=t.id and m.role<>'owner' and p.account_id is not null);
+  create view available_workspaces as select t.id from tenants t where
+    exists(select from shared_workspaces s where s.id=t.id)
+    or exists(select from members own join principals p on p.id=own.principal
+        where own.tenant=t.id and own.role='owner' and p.personal_enabled);
+  create or replace view active_members as
+    select m.* from members m join available_workspaces w on w.id=m.tenant where not exists(
+      select from oidc_members o where o.tenant=m.tenant and o.principal=m.principal and o.suspended);
+  -- Membership removal and SSO suspension already reset the active workspace.
+  -- Never let their fallback land on a disabled private workspace.
+  create function lb_shared_fallback() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+    begin
+      if not new.personal_enabled and not exists(select from active_members a join shared_workspaces t on t.id=a.tenant
+        where a.principal=new.id and a.tenant=new.active) then
+        new.active := (select a.tenant from active_members a join shared_workspaces t on t.id=a.tenant
+          where a.principal=new.id order by a.tenant limit 1);
+      end if;
+      return new;
+    end $$;
+  create trigger shared_fallback before update of active,personal_enabled on principals
+    for each row execute function lb_shared_fallback();
+  -- Removing the last other person makes an additional workspace private again.
+  create function lb_recheck_shared() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+    begin
+      update principals set active=active where active=old.tenant and not personal_enabled;
+      return old;
+    end $$;
+  create trigger recheck_shared after delete on members for each row execute function lb_recheck_shared();`,
 ]
 export async function checkCompatibleSchema(client: ReturnType<typeof postgres>) {
   const [row] = await client`select max(version) as version from schema_migrations`

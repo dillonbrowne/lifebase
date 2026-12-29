@@ -88,8 +88,16 @@ function CopyLink({ url }: { url: string }) {
 }
 export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
   const { data } = useDirectory()
+  const can = useCapabilities()
   if (!data) return null
   const name = data.workspaces.find((x) => x.id === data.tenant)?.name
+  if (!can.studio && data.workspaces.length === 1)
+    return compact ? null : (
+      <div className="row workspaceSwitch">
+        <PanelsTopLeft size={16} />
+        <span className="growText">{name}</span>
+      </div>
+    )
   return (
     <Menu
       align="start"
@@ -120,10 +128,12 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
           {w.name} · {w.role}
         </Item>
       ))}
-      <Item onClick={() => show('settings', 'Members')}>
-        <Settings2 />
-        Manage workspaces
-      </Item>
+      {can.studio && (
+        <Item onClick={() => show('settings', 'Members')}>
+          <Settings2 />
+          Manage workspaces
+        </Item>
+      )}
     </Menu>
   )
 }
@@ -228,11 +238,88 @@ function DirectoryRow({
     </div>
   )
 }
+function PersonalAccess({
+  member,
+  directory,
+}: {
+  member: Directory['members'][number]
+  directory: Directory
+}) {
+  const [open, show] = useState(false)
+  const [saving, save] = useState(false)
+  const current = directory.workspaces.find((w) => w.id === directory.tenant)
+  const [name, rename] = useState(current?.name === 'Personal' ? 'Household' : (current?.name ?? ''))
+  if (member.personalEnabled === undefined) return null
+  const enabled = !member.personalEnabled
+  const self = member.id === directory.id
+  const title = enabled ? 'Allow personal workspaces?' : 'Use shared workspaces only?'
+  return (
+    <>
+      <label className="row">
+        <Checkbox
+          aria-label={`Personal workspace for ${member.name}`}
+          checked={member.personalEnabled}
+          onChange={() => show(true)}
+        />
+        Personal workspace
+      </label>
+      {open && (
+        <Dialog title={title} close={() => show(false)}>
+          <Form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save(true)
+              run(
+                command({
+                  action: 'personal',
+                  user: member.id,
+                  enabled,
+                  ...(!enabled && self ? { sharedName: name.trim() } : {}),
+                })
+                  .then(() => show(false))
+                  .finally(() => save(false)),
+              )
+            }}
+          >
+            <p>
+              {enabled
+                ? `Restore private workspaces for ${member.name}, or create an empty one if needed.`
+                : `${self ? 'You' : member.name} will keep access to shared workspaces. Private workspaces and their connected apps and devices will be unavailable until you restore access. No records will be deleted.`}
+            </p>
+            {!enabled && self && (
+              <>
+                <label>
+                  Shared workspace name
+                  <Input value={name} onChange={(e) => rename(e.target.value)} required />
+                </label>
+                <small>
+                  This names the original workspace for everyone. Your instance settings stay here.
+                  Private pages stay private.
+                </small>
+              </>
+            )}
+            <div className="row wrap end">
+              <Button type="button" variant="outline" onClick={() => show(false)}>
+                Cancel
+              </Button>
+              <Button disabled={saving || (!enabled && self && !name.trim())}>
+                {enabled ? 'Allow personal' : 'Use shared only'}
+              </Button>
+            </div>
+          </Form>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
 export function Members() {
   const { data: d, error } = useDirectory()
   const can = useCapabilities()
   const [email, set] = useState('')
   const [access, choose] = useState<(typeof roles)[number]>('editor')
+  const [personal, allowPersonal] = useState(true)
   const [link, copy] = useState('')
   if (!api.account)
     return (
@@ -248,58 +335,68 @@ export function Members() {
   if (!d) return <p>{error?.message ?? 'Loading workspace…'}</p>
   return (
     <div className="stack collaboration">
-      <h3>Workspaces</h3>
-      <NameForm label="New workspace" submit={(name) => command({ action: 'create', name })} />
       <h3>Members</h3>
+      {d.instanceOwner && (
+        <small>Turn off Personal workspace for anyone who only needs shared workspaces.</small>
+      )}
       {d.members.map((m) => (
-        <div key={m.id} className="row">
-          <span className="avatar">{m.name[0]}</span>
-          <div className="growText">
-            <strong>{m.name}</strong>
-            <br />
-            <small>{m.email}</small>
+        <div key={m.id} className="memberRow">
+          <div className="row">
+            <span className="avatar">{m.name[0]}</span>
+            <div className="memberIdentity">
+              <strong>{m.name}</strong>
+              <br />
+              <small>{m.email}</small>
+            </div>
+            {can.manageMember(m) ? (
+              <>
+                <div>
+                  <MemberRole
+                    value={m.role}
+                    onChange={(role) => run(command({ action: 'member', user: m.id, role }))}
+                  />
+                </div>
+                <IconButton
+                  title={'Remove ' + m.name}
+                  onClick={() =>
+                    run(
+                      confirmAction(
+                        'Remove member?',
+                        m.name + ' will lose access to this workspace.',
+                        'Remove',
+                      ).then((yes) =>
+                        yes ? command({ action: 'member', user: m.id, role: null }) : undefined,
+                      ),
+                    )
+                  }
+                >
+                  <Trash2 />
+                </IconButton>
+              </>
+            ) : (
+              <small>{m.role}</small>
+            )}
           </div>
-          {can.manageMember(m) ? (
-            <>
-              <div>
-                <MemberRole
-                  value={m.role}
-                  onChange={(role) => run(command({ action: 'member', user: m.id, role }))}
-                />
-              </div>
-              <IconButton
-                title={'Remove ' + m.name}
-                onClick={() =>
-                  run(
-                    confirmAction(
-                      'Remove member?',
-                      m.name + ' will lose access to this workspace.',
-                      'Remove',
-                    ).then((yes) =>
-                      yes ? command({ action: 'member', user: m.id, role: null }) : undefined,
-                    ),
-                  )
-                }
-              >
-                <Trash2 />
-              </IconButton>
-            </>
-          ) : (
-            <small>{m.role}</small>
-          )}
+          <PersonalAccess member={m} directory={d} />
         </div>
       ))}
       {d.administrator && (
         <>
           {d.invitationsEnabled ? (
             <Form
-              className="stack"
+              className="stack inviteForm"
               onSubmit={(e) => {
                 e.preventDefault()
                 run(
-                  command({ action: 'invite', email, role: access }).then((url) => {
+                  command({
+                    action: 'invite',
+                    email,
+                    role: access,
+                    sharedOnly: d.instanceOwner && !personal,
+                  }).then((url) => {
                     copy(url ?? '')
                     set('')
+                    allowPersonal(true)
                   }),
                 )
               }}
@@ -308,7 +405,13 @@ export function Members() {
                 Invite by email
                 <Input required type="email" value={email} onChange={(e) => set(e.target.value)} />
               </label>
-              <div className="row">
+              {d.instanceOwner && (
+                <label className="row">
+                  <Checkbox checked={personal} onChange={(e) => allowPersonal(e.target.checked)} />
+                  Allow a personal workspace
+                </label>
+              )}
+              <div className="row wrap">
                 <MemberRole value={access} onChange={choose} />
                 <Button disabled={!can.owner && access === 'admin'}>
                   <UserPlus />
@@ -329,6 +432,7 @@ export function Members() {
             <div className="row" key={i.email + i.expires}>
               <small className="growText">
                 {i.email} · {i.role}
+                {i.sharedOnly ? ' · Shared only' : ''}
               </small>
               <Button
                 variant="ghost"
@@ -367,17 +471,77 @@ export function Members() {
           </Disclosure>
         </>
       )}
+      {d.personalEnabled !== false && (
+        <Disclosure>
+          <DisclosureTitle>Create a workspace</DisclosureTitle>
+          <NameForm label="New workspace" submit={(name) => command({ action: 'create', name })} />
+        </Disclosure>
+      )}
     </div>
   )
 }
 export function Connected() {
   const { data: d } = useDirectory()
+  const [app, select] = useState<'ChatGPT' | 'Claude' | 'Other'>('ChatGPT')
   if (!d) return <Members />
+  const server = new URL(d.mcp)
+  const local =
+    server.protocol !== 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(server.hostname)
   return (
     <div className="stack collaboration">
-      <h3>Connect an MCP client</h3>
-      <p>Paste this URL into your client and sign in to choose what it can access.</p>
+      <h3>Connect an app</h3>
+      <div className="row wrap" role="group" aria-label="Choose an app">
+        {(['ChatGPT', 'Claude', 'Other'] as const).map((name) => (
+          <Button
+            key={name}
+            variant={app === name ? 'default' : 'outline'}
+            aria-pressed={app === name}
+            onClick={() => select(name)}
+          >
+            {name}
+          </Button>
+        ))}
+      </div>
+      {local && app !== 'Other' && (
+        <p>
+          Ask your administrator for a public HTTPS address. {app} can’t connect to this local address.
+        </p>
+      )}
+      <p>1. Copy your Lifebase address.</p>
       <CopyLink url={d.mcp} />
+      <p>
+        2.{' '}
+        {app === 'Claude' ? (
+          <>
+            In Claude, go to <strong>Settings → Connectors → Add custom connector</strong>. Name it
+            Lifebase, paste the address and choose Connect.
+          </>
+        ) : app === 'ChatGPT' ? (
+          <>
+            In ChatGPT on the web, open <strong>Settings → Apps</strong>. Enable Developer mode under
+            Advanced settings if needed. Choose Create app, name it Lifebase, paste the address and
+            select OAuth. Choose CIMD if asked.
+          </>
+        ) : (
+          <>Add a remote MCP server in your app, paste the address and choose OAuth.</>
+        )}
+      </p>
+      <p>
+        3. Sign in to Lifebase as {d.email}. Check that the workspace is{' '}
+        <strong>{d.workspaces.find((x) => x.id === d.tenant)?.name}</strong>. Choose what to share and
+        select Allow access.
+      </p>
+      <small>
+        If the option is missing, your app plan or organization may restrict custom connections. To
+        change access, reconnect and choose again.
+      </small>
+      <TextLink
+        href="https://www.lifebase.dev/docs/permissions/#what-am-i-sharing"
+        target="_blank"
+        rel="noreferrer"
+      >
+        What am I sharing?
+      </TextLink>
       <h3>Connected apps</h3>
       {!d.connections.length && <small>No apps connected.</small>}
       {d.connections.map((x) => (
@@ -401,18 +565,23 @@ export function Connected() {
             </Button>
           </div>
           <small>
-            {x.client}
-            <br />
             {x.workspace} ·{' '}
             {x.granular
               ? 'Custom permissions'
               : `${x.space ?? 'All accessible spaces'} · ${x.kinds.length ? x.kinds.join(', ') : 'All object types'}`}
             <br />
-            {x.scopes.join(' · ')}
-            <br />
-            Connected {new Date(x.created).toLocaleDateString()} ·{' '}
+            {x.scopes.includes('offline_access') ? 'Can stay connected' : 'Temporary access'} · Connected{' '}
+            {new Date(x.created).toLocaleDateString()} ·{' '}
             {x.used ? 'Last used ' + new Date(x.used).toLocaleString() : 'Not used yet'}
           </small>
+          <Disclosure>
+            <DisclosureTitle>Connection details</DisclosureTitle>
+            <small>
+              {x.client}
+              <br />
+              {x.scopes.join(' · ')}
+            </small>
+          </Disclosure>
         </div>
       ))}
     </div>

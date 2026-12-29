@@ -27,6 +27,7 @@ const groups: Partial<Record<Requirement, string[]>> = {
     'rotateKey',
     'revokeKey',
     'consentRequest',
+    'joinWorkspace',
     'permissions',
     'profileHistory',
     'editCredential',

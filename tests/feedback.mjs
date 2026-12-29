@@ -20,7 +20,7 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
         return null
       }
     })
-    const { button } = studioControls(page)
+    const { button, switchToStudio } = studioControls(page)
     await page.goto(url)
     await button('Help & feedback').click()
     const source = await page.getByRole('link', { name: /Source code/ }).getAttribute('href')
@@ -117,6 +117,8 @@ for (const engine of cross ? [chromium, firefox, webkit] : [chromium]) {
       await page.setViewportSize({ width: 375, height: 812 })
       await page.reload()
       await button('Menu').click()
+      assert.equal(await link.count(), 0)
+      await switchToStudio()
       await link.getByText(update, { exact: true }).waitFor()
       await scan('update-available-mobile')
       await button('Dismiss update').click()

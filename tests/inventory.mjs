@@ -9,6 +9,7 @@ import sharp from 'sharp'
 import { prepareZXingModule as prepareWriter, writeBarcode } from 'zxing-wasm/writer'
 import { prepareZXingModule as prepareReader, readBarcodes } from 'zxing-wasm/reader'
 import { auditPage } from './accessibility.ts'
+import { studioControls } from './studio-controls.ts'
 import { isolated } from './isolated.mjs'
 import { library, moduleFor } from '../packages/module-sdk/library.ts'
 import { copyModule } from '../packages/module-sdk/index.ts'
@@ -433,6 +434,7 @@ try {
         const start = calls.length
         await meal.page.goto('/#/home')
         await meal.button('Menu').tap()
+        await meal.page.getByRole('button', { name: /^All collections/ }).tap()
         await meal.page.locator('aside').getByText('Food log', { exact: true }).first().tap()
         await meal.button('New food entry').tap()
         await meal.label('Title').fill('Breakfast bowl')
@@ -542,7 +544,10 @@ try {
         for (const width of [1440, 320]) {
           const admin = await studio({ viewport: { width, height: 800 } })
           await admin.page.goto('/#/home')
-          if (width < 700) await admin.button('Menu').click()
+          if (width < 700) {
+            await admin.button('Menu').click()
+            await studioControls(admin.page).switchToStudio()
+          }
           await admin.button('Settings').click()
           await admin.page
             .locator('.settingsWorkspace nav')

@@ -212,6 +212,7 @@ end $$;`
 export const runtimeRole = sql`
 ${runtimeMembership}
 grant usage on schema public to lifebase_runtime;
+grant select,insert,update,delete on sharing_selections,collection_requests to lifebase_runtime;
 grant select,insert,update,delete on workspace,object_types,records,chunks,revisions,attachments,ai_settings,source_records,request_keys,workspace_changes,api_keys,outbox,recurrence,directory,group_users,grants,placements,personal,stars,file_refs,discussions,notices,access_log,share_links,vector_cache to lifebase_runtime;
 grant select,insert,update,delete on personal_rules to lifebase_runtime;
 grant select,insert,delete on sync_connections to lifebase_runtime;

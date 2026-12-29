@@ -160,9 +160,19 @@ try {
       role: 'editor',
     })
     const token = new URL(invitation.url).searchParams.get('invite')
+    await alice(
+      'collaboration',
+      { action: 'invite', email: editor.email.toUpperCase(), role: 'viewer' },
+      409,
+    )
+    await alice('account/invitation', { token }, 400)
     await bob.call('/api/auth/sign-up/email', editor, 403)
     await bob.call('/api/auth/sign-up/email', editor, 200, { 'x-invitation': token })
     const b = await bob('collaboration')
+    const preview = await bob('account/invitation', { token })
+    assert.equal(preview.role, 'editor')
+    assert.equal(preview.sharedOnly, false)
+    assert.equal(preview.inviter, owner.name)
     assert.notEqual(a.tenant, b.tenant)
     assert.equal((await bob('workspace')).records.length, 0)
     const modules = async (user) => (await user('objects')).filter((d) => d.module)
@@ -211,6 +221,7 @@ try {
     await bob('import', { replace: true, workspace: { ...snapshotBefore, records: [], rules: [] } })
     console.log('Daily rule grant and fail-closed replacement import passed')
     await bob('collaboration', { action: 'accept', token })
+    await bob('account/invitation', { token }, 400)
     const privateAccess = { action: 'personal', user: b.id, enabled: false }
     await bob('collaboration', { action: 'switch', tenant: b.tenant })
     const savedPrivate = await bob('records', { kind: 'notes', title: 'Private note' })
@@ -274,9 +285,43 @@ try {
     assert.deepEqual((await bob('workspace')).prefs, { ...custom, desktopMode: 'studio' })
     await bob('settings', { desktopMode: 'user' }, 200, {}, 'PATCH')
     assert.deepEqual((await bob('workspace')).prefs, { ...custom, desktopMode: 'user' })
+    await bob('settings', { shortcutsHome: ['tasks', 'notes'], hideShortcuts: true }, 200, {}, 'PATCH')
+    await bob('settings', { prefs: custom }, 200, {}, 'PATCH')
+    assert.deepEqual((await bob('workspace')).prefs, {
+      ...custom,
+      desktopMode: 'user',
+      shortcutsHome: ['tasks', 'notes'],
+      hideShortcuts: true,
+    })
+    await bob('settings', { hideShortcuts: false }, 200, {}, 'PATCH')
+    assert.deepEqual((await bob('workspace')).prefs.shortcutsHome, ['tasks', 'notes'])
     assert.deepEqual((await alice('workspace')).prefs, ownerPrefs)
     await bob('settings', { prefs: editorPrefs }, 200, {}, 'PATCH')
     console.log('Editor saved a personal accent and mode independently of the workspace owner')
+    await bob('collaboration', { action: 'requestCollection', description: 'Household notes' })
+    const [request] = (await alice('collaboration')).requests
+    assert.equal(request.author, b.id)
+    const fulfill = { action: 'fulfill', id: request.id, collection: 'notes' }
+    await bob('collaboration', fulfill, 403)
+    await alice('collaboration', fulfill)
+    await alice('collaboration', fulfill, 409)
+    assert.equal((await bob('collaboration')).requests[0].collection, 'notes')
+    await bob('collaboration', { action: 'acknowledge', id: request.id })
+    assert.deepEqual((await bob('collaboration')).requests, [])
+    const sharedInput = {
+      input: { kind: 'notes', title: 'Household shopping instructions' },
+      level: 'view',
+      targets: ['user:' + b.id],
+    }
+    await alice('account/shared-record', { ...sharedInput, targets: ['user:missing'] }, 400)
+    assert(!(await alice('workspace')).records.some((x) => x.title === sharedInput.input.title))
+    const shopping = await alice('account/shared-record', sharedInput)
+    assert.equal((await bob('records/' + shopping.id)).title, sharedInput.input.title)
+    const audience = await alice('collaboration/' + shopping.id)
+    assert.deepEqual(audience.audience, sharedInput.targets)
+    await alice('collaboration/' + shopping.id, { action: 'revoke', id: audience.grants[0].id })
+    await bob('records/' + shopping.id, undefined, 404)
+    console.log('Household requests, scoped preferences and atomic creation with sharing passed')
     const r = await alice('records', {
       kind: 'notes',
       title: 'Shared budget',
@@ -1213,18 +1258,102 @@ try {
       302,
       { accept: 'text/html' },
     )
+    const query = again.search.slice(1)
+    const permissions = {
+      policy: { objects: [{ kind: 'tasks', allow: ['records.read', 'search.read'] }] },
+      interfaces: ['mcp'],
+    }
+    const later = await alice('records', { kind: 'tasks', title: 'Outside selection' })
+    const choices = await alice('account/preview', { query, permissions, filter: 'Outside', offset: 0 })
+    assert(choices.items.some((x) => x.id === task.id))
+    assert(choices.items.every((x) => x.kind === 'tasks' && !('body' in x)))
+    const protectedPreview = await alice('account/preview', {
+      query,
+      permissions: {
+        ...permissions,
+        policy: { objects: [{ kind: 'tasks', allow: ['records.read'], readFields: ['$body'] }] },
+      },
+      selected: [task.id],
+      filter: '',
+      offset: 0,
+    })
+    assert.deepEqual(protectedPreview.items, [{ id: task.id, kind: 'tasks', title: 'Restricted' }])
+    const selection = { name: 'Single task', ids: [task.id] }
+    await alice('collaboration', { action: 'saveSelection', ...selection })
+    const pending = await alice('account/consent', { query })
+    assert.deepEqual(pending.selections, [selection])
+    assert(pending.replacing)
+    assert(!pending.records)
+    assert(!('template' in pending.objects[0]))
+    await alice('collaboration', { action: 'forgetSelection', name: selection.name })
+    assert.deepEqual((await alice('account/consent', { query })).selections, [])
+    await alice.call(
+      '/api/auth/oauth2/consent',
+      { oauth_query: query, scope, accept: true, permissions, limits: { recordIds: [r.id] } },
+      400,
+    )
     const reconsent = await alice.call('/api/auth/oauth2/consent', {
       oauth_query: again.search.slice(1),
       scope,
       accept: true,
       permissions: {
-        policy: { objects: [{ kind: 'tasks', allow: ['records.read'] }] },
-        interfaces: ['mcp'],
+        ...permissions,
+        policy: { objects: [...permissions.policy.objects, { kind: 'notes', allow: ['records.read'] }] },
       },
+      limits: { recordIds: [task.id, later.id], until: new Date(Date.now() + 3600000).toISOString() },
     })
     exchange.set('code', new URL(reconsent.url ?? reconsent.redirect_uri).searchParams.get('code'))
     const replacement = await client.call(spec.token_endpoint, exchange)
-    await tools(replacement.access_token)
+    const appRow = (await alice('collaboration')).connections.find((x) => x.client === client_id)
+    assert.equal(appRow.used, null)
+    await alice(
+      'collaboration',
+      { action: 'disconnect', client: client_id, binding: crypto.randomUUID() },
+      409,
+    )
+    const reviewPath = 'account/connections/' + appRow.binding
+    await bob(reviewPath, undefined, 404)
+    assert.deepEqual(
+      (await alice(reviewPath)).policy.objects.map((row) => row.kind),
+      ['tasks'],
+    )
+    assert((await tools(replacement.access_token)).tools.some((t) => t.name === 'search_records'))
+    const readSelected = (id) => mcp(replacement.access_token, { name: 'get_record', arguments: { id } })
+    assert.equal(JSON.parse((await readSelected(task.id)).content[0].text).title, task.title)
+    assert.equal(JSON.parse((await readSelected(later.id)).content[0].text).title, later.title)
+    const futureTask = await alice('records', { kind: 'tasks', title: 'Future task' })
+    assert((await readSelected(futureTask.id)).isError)
+    const restrictIds = {
+      action: 'reduceConnection',
+      binding: appRow.binding,
+      policy: permissions.policy,
+      recordIds: [task.id],
+    }
+    await alice('collaboration', restrictIds)
+    await alice('collaboration', { ...restrictIds, recordIds: [task.id, later.id] }, 403)
+    assert((await readSelected(later.id)).isError)
+    const receipt = await alice(reviewPath)
+    assert.deepEqual(receipt.limits.recordIds, [task.id])
+    assert.deepEqual(receipt.selected, [{ id: task.id, title: task.title, kind: 'tasks' }])
+    assert(receipt.activity.some((x) => x.operation === 'records.get'))
+    const pause = { action: 'pauseConnection', binding: appRow.binding, paused: true }
+    await bob('collaboration', pause, 404)
+    await alice('collaboration', pause)
+    await tools(replacement.access_token, 401)
+    await alice('collaboration', { ...pause, paused: false })
+    const reduce = {
+      action: 'reduceConnection',
+      binding: appRow.binding,
+      policy: { objects: [{ kind: 'tasks', allow: ['records.read', 'records.update'] }] },
+    }
+    await alice('collaboration', reduce)
+    await alice('collaboration', { ...reduce, policy: permissions.policy })
+    assert.deepEqual((await alice(reviewPath)).policy.objects[0].allow, ['records.read'])
+    assert(!(await tools(replacement.access_token)).tools.some((t) => t.name === 'search_records'))
+    assert((await readSelected(later.id)).isError)
+    console.log(
+      'Record selection, effective preview, pause, activity and irreversible access reductions passed',
+    )
     // An administrator can pause someone else's app and undo what it did, within their own access.
     const [{ binding, tenant }] = await rootDB.$client`
       select binding,tenant from app_access where client=${client_id}`
@@ -1280,6 +1409,12 @@ try {
         resource,
       }),
       400,
+    )
+    await rootDB.$client`update app_access set restrictions=jsonb_set(restrictions,'{limits,until}','"2001-01-01T00:00:00Z"') where binding=${binding}`
+    await tools(replacement.access_token, 401)
+    assert.equal(
+      (await alice('collaboration')).connections.find((x) => x.client === client_id).status,
+      'Expired',
     )
     await alice('collaboration', { action: 'disconnect', client: client_id })
     await tools(replacement.access_token, 401)

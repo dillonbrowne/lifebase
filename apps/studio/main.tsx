@@ -2,6 +2,7 @@ import {
   PromptHost,
   Action,
   Button,
+  SearchPicker,
   Menu,
   Item,
   IconButton,
@@ -65,6 +66,7 @@ import {
   queryKey,
   api,
   loadWorkspace,
+  everydayObjects,
   show,
   client,
   useStudio,
@@ -108,6 +110,7 @@ function Root() {
   if (shared) return <SharedPage />
   if (['/setup', '/reset-password', '/sign-in'].includes(location.pathname)) return <SignIn />
   if (invitation) return <Join />
+  if (location.pathname === '/consent') return <Consent />
   return <Session />
 }
 function Session() {
@@ -174,7 +177,6 @@ function Session() {
         <img src="/mark.svg" alt="" width={64} height={64} />
       </div>
     )
-  if (location.pathname === '/consent') return <Consent />
   return <Studio offline={unreachable(error)} expired={expired} />
 }
 import { Captures } from './Captures'
@@ -338,7 +340,10 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
   const visit = (tab: string) =>
     screen === tab ? content.current?.scrollTo({ top: 0, behavior: 'smooth' }) : go(tab)
   const current = r && !r.favorite ? 'object/' + r.kind : path.slice(1) || 'home'
-  const objects = sortedObjects(w).filter((x) => x.enabled)
+  const objects = useMemo(
+    () => (permissions.studio ? sortedObjects(w) : everydayObjects(w)).filter((x) => x.enabled),
+    [w, permissions.studio],
+  )
   return (
     <Capabilities value={permissions}>
       <StudioTheme />
@@ -372,7 +377,7 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
                 <PanelLeftOpen />
               </IconButton>
             )}
-            <div className="crumb row">
+            <div className="crumb row" data-workspace={!desktop && screen === 'home' && !!directory}>
               {screen === 'home' ? <House /> : def ? <Glyph def={def} /> : <Layers />}
               {r && def && (
                 <>
@@ -380,7 +385,11 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
                   <ChevronRight size={14} />
                 </>
               )}
-              <strong className="truncate">{title}</strong>
+              <strong className="truncate">
+                {!desktop && screen === 'home' && directory
+                  ? directory.workspaces.find((x) => x.id === directory.tenant)?.name
+                  : title}
+              </strong>
             </div>
             {r && (
               <>
@@ -423,7 +432,24 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
               <span className="desktop">Ask AI</span>
             </Button>
             {creates && <div className="separator" />}
-            {creates && (
+            {creates && !permissions.studio && (
+              <SearchPicker
+                label="collections"
+                selected={[]}
+                items={objects
+                  .filter((d) => permissions.createKind(d.slug))
+                  .map((d) => ({ id: d.slug, title: d.singular }))}
+                onSelect={(slug) => show('create', slug)}
+                trigger={
+                  <Button className="newButton" size="sm" aria-label="New">
+                    <Plus />
+                    <span className="roomy">New</span>
+                    <ChevronDown className="roomy" />
+                  </Button>
+                }
+              />
+            )}
+            {creates && permissions.studio && (
               <Menu
                 trigger={
                   <Button className="newButton" size="sm" aria-label="New">
@@ -541,7 +567,13 @@ function Studio({ offline, expired }: { offline: boolean; expired: boolean }) {
                   ) : list.length ? (
                     <RecordList key={path} keep={screen} rows={list} inbox={screen === 'inbox'} />
                   ) : (
-                    <p className="muted">Nothing here yet.</p>
+                    <p className="muted">
+                      {screen === 'shared'
+                        ? 'Pages shared with you will appear here. Joining a workspace doesn’t share private pages.'
+                        : screen === 'inbox'
+                          ? 'Use Quick capture to save something for later.'
+                          : 'Nothing here yet.'}
+                    </p>
                   )}
                 </div>
               )}

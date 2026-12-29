@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { appLimits } from '../contracts/access'
 import { principal, rootDB, type Principal } from '../db'
 import { Problem } from '../core/service'
 import {
@@ -19,7 +20,10 @@ import type { Definition, Entry } from '../contracts'
 const identity = z.object({ slug: z.string(), uid: z.uuid(), fields: z.record(z.string(), z.uuid()) })
 const bound = z.object({ value: policy, identities: z.array(identity) })
 type Bound = z.infer<typeof bound>
-export const restrictions = credentialOptions.safeExtend({ ceilings: z.array(bound).min(1) })
+export const restrictions = credentialOptions.safeExtend({
+  ceilings: z.array(bound).min(1),
+  limits: appLimits.optional(),
+})
 type Identity = z.infer<typeof identity>
 const empty = () => policy.parse({ objects: [] })
 const intersect = <T>(a: T[] | undefined, b: T[] | undefined) =>
@@ -287,6 +291,9 @@ export async function authorize(p: Principal, channel?: 'mcp' | 'rest') {
   }
   if (p.restrictions) {
     const options = restrictions.parse(p.restrictions)
+    if (options.limits?.until && Date.parse(options.limits.until) <= Date.now())
+      throw new Problem('Connection expired. Reconnect to continue.', 403)
+    if (options.limits?.recordIds) p.recordIds = options.limits.recordIds
     if (
       channel &&
       !options.interfaces.includes(channel) &&

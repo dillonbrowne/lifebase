@@ -13,6 +13,7 @@ import {
 } from '../../packages/ui'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { useCapabilities } from './Capabilities'
+import { RequestButton } from './ModeSwitch'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUp, Check, Search, Plus, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -104,7 +105,7 @@ function SearchPanel() {
     ...(can.studio && can.global('dashboards.manage')
       ? [{ title: 'Customize home', fn: () => show('layout') }]
       : []),
-    { title: 'Open graph view', fn: () => go('graph') },
+    ...(can.studio ? [{ title: 'Open graph view', fn: () => go('graph') }] : []),
     ...w.objects
       .filter((d) => d.enabled)
       .flatMap((d) => [
@@ -117,7 +118,18 @@ function SearchPanel() {
   ]
   const unique: { title: string; fn: () => void; record?: Entry }[] = commands
     ? actions.filter((x) => x.title.toLowerCase().includes(text.trim().slice(1).trim().toLowerCase()))
-    : Array.from(new Set(rows)).map((x) => ({ title: x.title, fn: () => openRecord(x.id), record: x }))
+    : [
+        ...(!can.studio && term
+          ? w.objects
+              .filter((d) => d.enabled && d.label.toLowerCase().includes(term))
+              .map((d) => ({ title: `Open ${d.label}`, fn: () => go('object/' + d.slug) }))
+          : []),
+        ...Array.from(new Set(rows)).map((x) => ({
+          title: x.title,
+          fn: () => openRecord(x.id),
+          record: x,
+        })),
+      ]
   return (
     <div className="stack searchPanel">
       <div className="row">
@@ -180,6 +192,16 @@ function SearchPanel() {
           </Action>
         ))}
       </div>
+      {!can.studio &&
+        !can.admin &&
+        term &&
+        !commands &&
+        !w.objects.some((d) => d.enabled && d.label.toLowerCase().includes(term)) && (
+          <div className="row wrap">
+            <small>Missing a collection? Send “{text.slice(0, 80)}” to your administrator.</small>
+            <RequestButton text={text} done={close} />
+          </div>
+        )}
       {can.capture && text && !commands && (
         <Button
           variant="outline"

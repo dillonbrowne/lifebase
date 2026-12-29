@@ -120,8 +120,11 @@ app.use('/api/*', async (c, next) => {
       c.set('actor', session.user.name + ' · ' + session.principal)
       c.set('scope', 'owner')
       // A shared-only account can accept its first invitation before it has
-      // any workspace. Only this session-bound route runs without a tenant.
-      if (c.req.method === 'POST' && c.req.path === `${base}/account/join`) {
+      // any workspace. Preview and acceptance are bound to the session.
+      if (
+        c.req.method === 'POST' &&
+        [`${base}/account/join`, `${base}/account/invitation`].includes(c.req.path)
+      ) {
         c.set('joining', session.principal)
         return next()
       }

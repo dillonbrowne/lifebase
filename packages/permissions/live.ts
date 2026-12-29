@@ -27,6 +27,7 @@ export async function revalidate() {
     live.role !== p.role ||
     !isDeepStrictEqual(live.policy, p.policy) ||
     !isDeepStrictEqual(live.recordScopes, p.recordScopes) ||
+    !isDeepStrictEqual(live.recordIds, p.recordIds) ||
     !isDeepStrictEqual(live.interfaces, p.interfaces)
   )
     throw new Problem('Authorization changed; retry', 403)

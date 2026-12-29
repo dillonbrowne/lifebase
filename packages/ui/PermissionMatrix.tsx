@@ -55,7 +55,7 @@ export function AccessSummary({ value }: { value: Policy }) {
 type Props = {
   value: Policy
   onChange: (v: Policy) => void
-  objects: Definition[]
+  objects: Array<Pick<Definition, 'slug' | 'label'> & { fields: Array<{ key: string; label: string }> }>
   spaces: { id: string; name: string }[]
   scopes?: string[] | undefined
   actions?: readonly Action[] | undefined

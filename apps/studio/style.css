@@ -53,6 +53,8 @@
   max-height: calc(100dvh - 40px);
   gap: 12px;
   padding: clamp(16px, 4vw, 24px);
+  scroll-padding-block: 12px min(32dvh, 210px);
+  overflow-wrap: anywhere;
 }
 .consentPanel h1 {
   font-size: clamp(22px, 5vw, 28px);
@@ -100,6 +102,17 @@
     border-radius: 0;
     box-shadow: none;
     padding-bottom: max(16px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .consentOptions {
+    gap: 4px;
+  }
+  .consentPanel .consentTools {
+    row-gap: 0;
+    column-gap: 4px;
+  }
+  .consentTools .btn {
+    padding-inline: 6px;
   }
   .consentOptions .btn {
     flex: 1 1 100%;
@@ -117,6 +130,45 @@
 .consentSummary {
   padding: 12px;
   border-radius: 8px;
+}
+.pinPair {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0 4px 0 12px;
+  max-width: 100%;
+}
+.pinPair > .action:first-child {
+  min-height: 44px;
+  min-width: 0;
+}
+.homePins .sectionHead {
+  margin-bottom: 8px;
+}
+.consentPanel .consentFooter {
+  position: sticky;
+  bottom: -16px;
+  background: var(--paper);
+  padding-block: 8px;
+  z-index: 2;
+  border-top: 1px solid var(--border);
+}
+.consentTypes > label {
+  min-width: 0;
+}
+.consentPanel .consentTypes {
+  scroll-padding: 4px;
+}
+.consentPanel .consentTypes input {
+  flex-shrink: 0;
+}
+.consentFooter .consentSummary {
+  max-height: 20dvh;
+  overflow: auto;
+}
+@media (max-height: 540px) {
+  .consentPanel .consentFooter {
+    position: static;
+  }
 }
 .permissionMatrix .selectTrigger {
   width: auto;

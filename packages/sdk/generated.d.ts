@@ -885,6 +885,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review my app in this workspace
+         * @description Minimum access: owner.
+         */
+        get: operations["connectionInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview visible record titles for consent
+         * @description Minimum access: owner.
+         */
+        post: operations["previewConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/options": {
         parameters: {
             query?: never;
@@ -919,6 +959,46 @@ export interface paths {
          * @description Minimum access: public.
          */
         post: operations["claimOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview my invitation
+         * @description Minimum access: owner.
+         */
+        post: operations["invitationInfo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/shared-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a page and grant access together
+         * @description Minimum access: owner.
+         */
+        post: operations["createShared"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3601,6 +3681,8 @@ export interface operations {
                              */
                             typeface?: "Sans" | "Serif";
                             order: string[];
+                            shortcutsHome?: string[];
+                            hideShortcuts?: boolean;
                             widgets: string[];
                             /**
                              * @default [
@@ -6934,6 +7016,8 @@ export interface operations {
                          */
                         typeface?: "Sans" | "Serif";
                         order: string[];
+                        shortcutsHome?: string[];
+                        hideShortcuts?: boolean;
                         widgets: string[];
                         /**
                          * @default [
@@ -7136,6 +7220,8 @@ export interface operations {
                          */
                         typeface?: "Sans" | "Serif";
                         order: string[];
+                        shortcutsHome?: string[];
+                        hideShortcuts?: boolean;
                         widgets: string[];
                         /**
                          * @default [
@@ -7207,6 +7293,8 @@ export interface operations {
                     }[];
                     /** @enum {string} */
                     desktopMode?: "user" | "studio";
+                    shortcutsHome?: string[];
+                    hideShortcuts?: boolean;
                 };
             };
         };
@@ -8265,6 +8353,8 @@ export interface operations {
                              */
                             typeface?: "Sans" | "Serif";
                             order: string[];
+                            shortcutsHome?: string[];
+                            hideShortcuts?: boolean;
                             widgets: string[];
                             /**
                              * @default [
@@ -8581,6 +8671,8 @@ export interface operations {
                              */
                             typeface?: "Sans" | "Serif";
                             order: string[];
+                            shortcutsHome?: string[];
+                            hideShortcuts?: boolean;
                             widgets: string[];
                             /**
                              * @default [
@@ -10210,6 +10302,304 @@ export interface operations {
             };
         };
     };
+    connectionInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy?: {
+                            objects: {
+                                kind: string;
+                                allow: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                /** @default [] */
+                                deny?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                readFields?: string[];
+                                writeFields?: string[];
+                            }[];
+                            /** @default [] */
+                            global?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            /** @default [] */
+                            deny?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            spaces?: string[];
+                            /**
+                             * @default accessible
+                             * @enum {string}
+                             */
+                            records?: "accessible" | "owned" | "shared" | "assigned" | "created";
+                            /** @default [] */
+                            future?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                        };
+                        records: ("accessible" | "owned" | "shared" | "assigned" | "created")[];
+                        limits: {
+                            recordIds?: string[];
+                            /** Format: date-time */
+                            until?: string;
+                        };
+                        selected?: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                        }[];
+                        activity: {
+                            operation: string;
+                            decision: string;
+                            created: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    previewConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query: string;
+                    permissions: {
+                        /** Format: uuid */
+                        profile?: string;
+                        policy?: {
+                            objects: {
+                                kind: string;
+                                allow: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                /** @default [] */
+                                deny?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                                readFields?: string[];
+                                writeFields?: string[];
+                            }[];
+                            /** @default [] */
+                            global?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            /** @default [] */
+                            deny?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                            spaces?: string[];
+                            /**
+                             * @default accessible
+                             * @enum {string}
+                             */
+                            records?: "accessible" | "owned" | "shared" | "assigned" | "created";
+                            /** @default [] */
+                            future?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                        };
+                        /**
+                         * @default [
+                         *       "rest",
+                         *       "mcp"
+                         *     ]
+                         */
+                        interfaces?: ("rest" | "mcp" | "code")[];
+                        /** @default 120 */
+                        rate?: number;
+                        /** @default 50 */
+                        bulk?: number;
+                    };
+                    filter: string;
+                    offset: number;
+                    selected?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                        }[];
+                        more: boolean;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     loginOptions: {
         parameters: {
             query?: never;
@@ -10353,6 +10743,316 @@ export interface operations {
                     "application/json": {
                         /** @enum {boolean} */
                         ok: true;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    invitationInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        workspace: string;
+                        /** @enum {string} */
+                        role: "admin" | "editor" | "viewer" | "guest";
+                        inviter: string;
+                        sharedOnly: boolean;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description SERVER_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createShared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    input: {
+                        kind: string;
+                        title: string;
+                        /** @default  */
+                        body?: string;
+                        /** @default null */
+                        doc?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /** @default {} */
+                        data?: {
+                            [key: string]: string | number | boolean | string[] | {
+                                rows: {
+                                    [key: string]: string | number | boolean;
+                                }[];
+                            };
+                        };
+                        /** @default [] */
+                        tags?: string[];
+                        /** @default [] */
+                        links?: {
+                            /** Format: uuid */
+                            to: string;
+                            label: string;
+                            /** Format: date */
+                            fromDate?: string;
+                            /** Format: date */
+                            toDate?: string;
+                        }[];
+                        /**
+                         * Format: uuid
+                         * @default null
+                         */
+                        parent?: string | null;
+                        folderPath?: string;
+                        /** @default false */
+                        favorite?: boolean;
+                        /** @default false */
+                        trashed?: boolean;
+                        /** @default  */
+                        cover?: string;
+                    };
+                    targets: string[];
+                    /** @enum {string} */
+                    level: "view" | "comment" | "edit";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        title: string;
+                        /** @default  */
+                        body?: string;
+                        /** @default null */
+                        doc?: {
+                            [key: string]: unknown;
+                        } | null;
+                        /** @default {} */
+                        data?: {
+                            [key: string]: string | number | boolean | string[] | {
+                                rows: {
+                                    [key: string]: string | number | boolean;
+                                }[];
+                            };
+                        };
+                        /** @default [] */
+                        tags?: string[];
+                        /** @default [] */
+                        links?: {
+                            /** Format: uuid */
+                            to: string;
+                            label: string;
+                            /** Format: date */
+                            fromDate?: string;
+                            /** Format: date */
+                            toDate?: string;
+                        }[];
+                        /**
+                         * Format: uuid
+                         * @default null
+                         */
+                        parent?: string | null;
+                        folderPath?: string;
+                        /** @default false */
+                        favorite?: boolean;
+                        /** @default false */
+                        trashed?: boolean;
+                        /** @default  */
+                        cover?: string;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        updated: string;
+                        created: string;
                     };
                 };
             };
@@ -10645,7 +11345,21 @@ export interface operations {
                         };
                         editableOwned?: string[];
                         assigned: string[];
+                        requests: {
+                            /** Format: uuid */
+                            id: string;
+                            author: string;
+                            description: string;
+                            collection: string | null;
+                            seen: boolean;
+                        }[];
                         connections: {
+                            /** Format: uuid */
+                            binding: string;
+                            /** Format: uuid */
+                            tenant: string;
+                            /** @enum {string} */
+                            status: "Available" | "Paused" | "Blocked" | "Workspace unavailable" | "Expired";
                             client: string;
                             name: string;
                             scopes: string[];
@@ -10771,6 +11485,64 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
+                    action: "requestCollection";
+                    description: string;
+                } | {
+                    /** @enum {string} */
+                    action: "fulfill";
+                    /** Format: uuid */
+                    id: string;
+                    collection: string;
+                } | {
+                    /** @enum {string} */
+                    action: "acknowledge";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @enum {string} */
+                    action: "saveSelection";
+                    name: string;
+                    ids: string[];
+                } | {
+                    /** @enum {string} */
+                    action: "forgetSelection";
+                    name: string;
+                } | {
+                    /** @enum {string} */
+                    action: "pauseConnection";
+                    /** Format: uuid */
+                    binding: string;
+                    paused: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "reduceConnection";
+                    /** Format: uuid */
+                    binding: string;
+                    policy: {
+                        objects: {
+                            kind: string;
+                            allow: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                            /** @default [] */
+                            deny?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                            readFields?: string[];
+                            writeFields?: string[];
+                        }[];
+                        /** @default [] */
+                        global?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                        /** @default [] */
+                        deny?: ("schema.objects.create" | "dashboards.manage" | "navigation.manage" | "modules.install" | "records.export" | "automations.manage" | "ai.ask" | "mcp.code")[];
+                        spaces?: string[];
+                        /**
+                         * @default accessible
+                         * @enum {string}
+                         */
+                        records?: "accessible" | "owned" | "shared" | "assigned" | "created";
+                        /** @default [] */
+                        future?: ("records.read" | "records.create" | "records.update" | "records.archive" | "records.restore" | "records.duplicate" | "records.convert" | "records.move" | "records.history.read" | "records.history.restore" | "records.bulk" | "search.read" | "comments.read" | "comments.create" | "files.read" | "files.upload" | "sharing.manage" | "sharing.links" | "sharing.transfer" | "finance.post" | "codex.approve" | "schema.read" | "schema.objects.update" | "schema.objects.disable" | "schema.fields.create" | "schema.fields.update" | "schema.fields.delete" | "schema.fields.retype" | "schema.relations.manage" | "schema.formulas.manage" | "schema.templates.manage" | "schema.migrate" | "views.read" | "views.create" | "views.update" | "views.delete" | "layouts.manage")[];
+                    };
+                    recordIds?: string[];
+                } | {
+                    /** @enum {string} */
                     action: "create";
                     name: string;
                 } | {
@@ -10829,6 +11601,8 @@ export interface operations {
                     /** @enum {string} */
                     action: "disconnect";
                     client: string;
+                    /** Format: uuid */
+                    binding?: string;
                 } | {
                     /** @enum {string} */
                     action: "seen";
@@ -10971,6 +11745,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        audience?: string[];
                         reminder: string | null;
                         /** @enum {string|null} */
                         repeat?: "Daily" | "Weekly" | "Monthly" | null;
@@ -11289,6 +12064,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        objects: {
+                            slug: string;
+                            label: string;
+                            fields: {
+                                key: string;
+                                label: string;
+                            }[];
+                            enabled: boolean;
+                        }[];
+                        workspace: string;
+                        email: string;
+                        spaces: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        selections: {
+                            name: string;
+                            ids: string[];
+                        }[];
+                        replacing?: string;
                         client: string;
                         name?: string;
                         ceiling?: {

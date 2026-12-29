@@ -12,6 +12,8 @@ Choose **Set up owner account** or visit `/setup`. Enter the owner setup code (`
 
 In [Studio mode](STUDIO.md#user-mode-and-studio-mode), open **Settings → Members**. Enter the person's email, choose a role and select **Create invitation**. Send the seven-day link privately to that address. The recipient signs in or creates an account, checks the address and chooses **Join workspace**. The shared workspace opens immediately. Switching workspaces in the sidebar changes the account’s active workspace; reload older tabs.
 
+Before joining, check who invited you, your role, the workspace and whether joining will disable personal workspaces. If the address is wrong, select **Use another account**. To change a pending invitation, cancel it before sending a replacement to the same address.
+
 Registration defaults to `LIFEBASE_REGISTRATION=invite`; `open` allows self-registration and `disabled` blocks new sign-ups and invitations.
 
 ### Use shared workspaces only

@@ -60,6 +60,7 @@ export const tools = [
   ['get_record', 'Read one record with its fields, document and links'],
   ['create_record', 'Save a note, task, person or any other record'],
   ['update_record', 'Change a record, with conflict checks'],
+  ['archive_record', 'Move a record to Trash without granting general edits'],
   ['list_objects', 'See which collections and fields exist'],
   ['define_object', 'Create or change a collection'],
   ['resolve_codex', 'Get the approved coding standards for a file'],
